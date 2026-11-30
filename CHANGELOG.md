@@ -3,6 +3,20 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
+## v0.4.0
+
+### New
+
+- **Trade journal** (`/journal`, in the top bar as Journal). Drop in your broker's file and see every trade you made, on its chart, with the numbers that tell you what's working.
+  - **Import:** Zerodha's tradebook (Console, CSV or Excel), Interactive Brokers (Activity Statement CSV, or a Flex Query's Trades section), or any CSV with Date, Time, Symbol, Side, Quantity and Price (Fees, Currency and Exchange optional). Shares from all six markets and crypto. Buys and sells are matched into complete trades by themselves: flat to flat, with scaling in and out, shorts, and a fill that goes through zero closing one trade and opening the next. Importing the same file again adds nothing.
+  - **Every trade on the chart:** entry and exit markers, lines at the entry, exit and stop, and how far price went against you (MAE) and in your favour (MFE) while you were in, in R or %. MAE and MFE come from the finest bars still kept for the trade's dates (5-minute for the last 60 days, hourly for two years, daily before that). The main chart shows your trades too (Settings → Events turns them off).
+  - **Stats:** win rate, expectancy (average R a trade), average win and loss in R, profit factor, total R, max drawdown, net P&L per currency, and an equity curve in R or money. Broken down by setup, symbol, weekday, time of day (in each exchange's own hours), mistake and long/short. Filter by period, symbol, setup or tag.
+  - **R:** type a stop price on a trade to set its 1R; trades without one use a default stop distance (2% of the entry, changeable in the journal's Settings).
+  - **Review:** replay any trade bar by bar from before the entry (play, step, three speeds; the open P&L in R as it goes), or open it on the full chart with Replay already started at the entry. Tag the setup and mistakes ("Moved stop", "FOMO entry", "Early exit", your own), and add a note. A "Mistakes cost" card shows the R lost on tagged trades and your expectancy without them.
+  - **Export** the trades with their R, MAE, MFE, tags and notes as a CSV.
+  - The file is read in your browser; the trades are kept in `data/journal.json` on your computer.
+- **Try the journal without installing anything:** the same page runs on the website with 30 sample trades on made-up prices (https://openwick.netlify.app/demo/). Your own file can be dropped in there too; it stays in your browser.
+
 ## v0.3.0
 
 ### New
