@@ -1,14 +1,15 @@
 // Journal page: import trades from a broker file, see each one on its chart with MAE/MFE, replay it
-// bar by bar, tag setups and mistakes, and read win rate, R, expectancy and the equity curve,
-// broken down by setup, symbol, weekday and time of day.
+// bar by bar, tag setups and mistakes, and read win rate, R, expectancy, the equity curve, a P&L
+// calendar, the spread of R and an MAE/MFE map, broken down by setup, symbol, weekday and time of day.
 //
-// The page talks to a "source": the local server in the app, or sample data in the browser for the
-// website demo (/journal?demo=1, or <html data-demo="1"> as the website's copy has). Only the source
-// differs, so the demo is the real page. No inline scripts or style attributes: the website's
-// security policy blocks them.
+// Layout: the key numbers on top, then the trade list beside the picked trade (chart, replay, tags),
+// then the performance views. The page talks to a "source": the local server in the app, or sample
+// data in the browser for the website demo (/journal?demo=1, or <html data-demo="1"> as the website's
+// copy has). Only the source differs, so the demo is the real page. No inline scripts or style
+// attributes: the website's security policy blocks them.
 import {
-  readFills, detectBroker, mergeFills, matchTrades, riskOf, rOf, excursion, candlePlan, tradeStats, equityCurve,
-  breakdown, GROUPS, BROKERS, summarise, tzOf, DEFAULT_SETTINGS,
+  readFills, detectBroker, mergeFills, matchTrades, applyCharges, riskOf, rOf, excursion, candlePlan, tradeStats, equityCurve,
+  breakdown, dailyPnl, streaks, holdTimes, rHistogram, dayKey, isDerivative, GROUPS, BROKERS, summarise, tzOf, DEFAULT_SETTINGS,
 } from "../lib/journal.js";
 import { readRowsFile } from "./holdings-import.js";
 import { localTime, countryOf, currencySign, plainTicker, exchangeOf } from "../lib/markets.js";
@@ -18,6 +19,11 @@ const $ = (s, el = document) => el.querySelector(s);
 const DEMO = document.documentElement.dataset.demo === "1" || new URLSearchParams(location.search).has("demo");
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const ICON = {
+  up: `<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg>`,
+  left: `<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>`,
+  right: `<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>`,
+};
 
 // ---------- where the data comes from ----------
 async function req(method, url, body) {
@@ -36,6 +42,7 @@ let source;
 if (DEMO) {
   const D = await import("./journal-demo.js");
   const KEY = "ow-journal-demo-v1";
+  const USD = { USD: 1, INR: 1 / 84, EUR: 1.08, GBP: 1.27, JPY: 1 / 150, HKD: 1 / 7.8 }; // fixed, for the demo
   source = {
     demo: true,
     load: async () => {
@@ -55,6 +62,7 @@ if (DEMO) {
       if (!D.DEMO_SYMBOLS[sym]) throw new Error("This demo only has prices for its sample symbols. In the app, your own trades chart on real prices.");
       return D.demoCandles(sym, tf, limit, D.DEMO_NOW);
     },
+    fx: async (curs, base) => Object.fromEntries(curs.filter((c) => USD[c] && USD[base]).map((c) => [c, USD[c] / USD[base]])),
     now: () => D.DEMO_NOW,
     name: (sym) => D.DEMO_SYMBOLS[sym]?.name,
   };
@@ -63,6 +71,15 @@ if (DEMO) {
     load: () => req("GET", "/api/journal"),
     save: (d) => req("PUT", "/api/journal", d),
     candles: (sym, tf, limit) => req("GET", `/api/candles?symbol=${encodeURIComponent(sym)}&tf=${encodeURIComponent(tf)}&limit=${limit}`),
+    // What one unit of each currency is worth in `base`, at today's rate.
+    fx: async (curs, base) => {
+      const need = curs.filter((c) => c !== base);
+      const out = { [base]: 1 };
+      if (!need.length) return out;
+      const q = await req("GET", `/api/quotes?symbols=${encodeURIComponent(need.map((c) => `YAHOO:${c}${base}=X`).join(","))}`);
+      for (const c of need) if (q?.[`YAHOO:${c}${base}=X`]?.price > 0) out[c] = q[`YAHOO:${c}${base}=X`].price;
+      return out;
+    },
     now: () => Date.now() / 1000,
     name: () => null,
   };
@@ -82,6 +99,7 @@ if (DEMO) {
     document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
     onTheme();
   };
+  $("#tryDemo").hidden = true;
 } else {
   const site = await import("./site.js");
   await site.mountSite("journal");
@@ -92,10 +110,13 @@ if (DEMO) {
 
 // ---------- state ----------
 let doc = await source.load();
-let trades = [], rows = [], shown = [];
-const ui = { period: "all", q: "", side: "", group: "setup", curve: "R", sort: { k: "entry", dir: -1 } };
+doc.days ||= {};
+let trades = [], rows = [], shown = [], order = [];
+let selId = null; // the picked trade
+const ui = { period: "all", q: "", side: "", group: "setup", curve: "R", perf: "equity", month: "", sort: { k: "entry", dir: -1 } };
 try { Object.assign(ui, JSON.parse(localStorage.getItem("ow-journal-ui") || "{}")); } catch { /* defaults */ }
-const remember = () => { try { localStorage.setItem("ow-journal-ui", JSON.stringify({ period: ui.period, group: ui.group, curve: ui.curve, sort: ui.sort })); } catch { /* fine */ } };
+ui.q = ""; ui.side = ""; ui.month = "";
+const remember = () => { try { localStorage.setItem("ow-journal-ui", JSON.stringify({ period: ui.period, group: ui.group, curve: ui.curve, perf: ui.perf, sort: ui.sort })); } catch { /* fine */ } };
 
 const metaOf = (id) => doc.meta[id] || {};
 function setMeta(id, patch) {
@@ -105,14 +126,30 @@ function setMeta(id, patch) {
   else delete doc.meta[id];
 }
 let saveTimer = null;
+const saved = (busy) => {
+  const el = $("#saveState");
+  el.textContent = busy ? "Saving…" : DEMO ? "Saved in this browser" : "Saved";
+  el.classList.toggle("busy", !!busy);
+};
+async function save() {
+  saved(true);
+  try {
+    await source.save(doc);
+    saved(false);
+  } catch (e) {
+    $("#saveState").textContent = "";
+    msg(`Couldn't save: ${esc(e.message)}`, "bad");
+  }
+}
 function flush() {
   if (!saveTimer) return;
   clearTimeout(saveTimer);
   saveTimer = null;
-  source.save(doc).catch((e) => msg(`Couldn't save: ${esc(e.message)}`, "bad"));
+  save();
 }
 function saveSoon(ms = 600) {
   clearTimeout(saveTimer);
+  saved(true);
   saveTimer = setTimeout(flush, ms);
 }
 // Unsaved edits go out when the tab is hidden or closed.
@@ -120,14 +157,46 @@ document.addEventListener("visibilitychange", () => document.visibilityState ===
 window.addEventListener("pagehide", flush);
 
 function rebuild() {
-  trades = matchTrades(doc.fills);
+  trades = applyCharges(matchTrades(doc.fills), doc.settings);
   rows = trades.map((trade) => ({ trade, meta: metaOf(trade.id), r: rOf(trade, metaOf(trade.id), doc.settings) }));
+}
+
+// ---------- totals in one currency ----------
+let fx = {}, fxBase = "";
+// The currency totals are shown in: the setting, or the one most trades are in.
+function baseCur() {
+  if (doc.settings.base) return doc.settings.base;
+  const n = {};
+  for (const t of trades) n[t.cur] = (n[t.cur] || 0) + 1;
+  return Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0] || "USD";
+}
+async function loadFx() {
+  const base = baseCur(), curs = [...new Set(trades.map((t) => t.cur))];
+  if (fxBase === base && curs.every((c) => c in fx)) return false;
+  try {
+    fx = { ...(await source.fx(curs, base)), [base]: 1 };
+    fxBase = base;
+    return true;
+  } catch {
+    return false;
+  }
+}
+// { USD: 120, INR: -3000 } -> one number in the base currency, or null while a rate is missing.
+function toBase(byCur) {
+  let sum = 0;
+  for (const [c, v] of Object.entries(byCur || {})) {
+    if (!v) continue;
+    if (fxBase !== baseCur() || !(c in fx)) return null;
+    sum += v * fx[c];
+  }
+  return sum;
 }
 
 // ---------- formatting ----------
 const NOW = () => source.now();
-const label = (sym) => plainTicker(String(sym).split(":").pop()).replace(/USDT$/, "-USDT");
+const label = (sym) => (isDerivative(sym) ? String(sym).split(":")[1] : plainTicker(String(sym).split(":").pop()).replace(/USDT$/, "-USDT"));
 const market = (sym) => {
+  if (isDerivative(sym)) return "F&O";
   const c = countryOf(sym);
   return c ? c.short || c.name : String(sym).split(":")[0];
 };
@@ -136,10 +205,12 @@ const fmtPx = (v) => {
   const a = Math.abs(v), d = a >= 100 ? 2 : a >= 1 ? 3 : a >= 0.01 || a === 0 ? 4 : 6;
   return v.toLocaleString("en-US", { minimumFractionDigits: Math.min(2, d), maximumFractionDigits: d });
 };
-const money = (v, cur, signed = true) => {
+const money = (v, cur, signed = true, short = false) => {
   if (v == null || !Number.isFinite(v)) return "—";
-  const s = `${currencySign(cur)}${Math.abs(v).toLocaleString(cur === "INR" ? "en-IN" : "en-US", { maximumFractionDigits: Math.abs(v) >= 100 ? 0 : 2 })}`;
-  return signed && Math.abs(v) >= 0.005 ? `${v > 0 ? "+" : "−"}${s}` : s;
+  const a = Math.abs(v);
+  const body = short && a >= 1e5 ? `${(a / 1e3).toLocaleString("en-US", { maximumFractionDigits: 0 })}k` : short && a >= 1e4 ? `${(a / 1e3).toFixed(1)}k` : a.toLocaleString(cur === "INR" ? "en-IN" : "en-US", { maximumFractionDigits: a >= 100 ? 0 : 2 });
+  const s = `${currencySign(cur)}${body}`;
+  return signed && a >= 0.005 ? `${v > 0 ? "+" : "−"}${s}` : s;
 };
 const fmtR = (r, d = 2) => (r == null || !Number.isFinite(r) ? "—" : `${r >= 0 ? "+" : "−"}${Math.abs(r).toFixed(d)}R`);
 const pct = (v) => (v == null ? "—" : `${Math.round(v * 100)}%`);
@@ -151,14 +222,14 @@ function when(t, sym, withTime = true) {
   if (!dateFmt.has(k)) dateFmt.set(k, new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "short", year: "2-digit", ...(withTime ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : {}) }));
   return dateFmt.get(k).format(new Date(t * 1000));
 }
-function held(t) {
-  if (t.open) return "open";
-  const s = t.exitTime - t.entryTime;
-  if (t.dateOnly) return `${Math.max(0, Math.round(s / 86400))} d`;
+function dur(s, dateOnly = false) {
+  if (s == null) return "—";
+  if (dateOnly) return `${Math.max(0, Math.round(s / 86400))} d`;
   if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min`;
   if (s < 86400 * 2) return `${(s / 3600).toFixed(s < 36000 ? 1 : 0)} h`;
   return `${Math.round(s / 86400)} d`;
 }
+const held = (t) => (t.open ? "open" : dur(t.exitTime - t.entryTime, t.dateOnly));
 const msg = (html, kind = "info") => ($("#msg").innerHTML = html ? `<div class="pf-msg ${kind}">${html}<button class="jn-x" title="Close">×</button></div>` : "");
 $("#msg").addEventListener("click", (e) => e.target.closest(".jn-x") && msg(""));
 
@@ -170,6 +241,7 @@ function excText(x, which) {
   const t = risk ? `${(v / risk.perUnit).toFixed(2)}R` : `${((v / x.trade.avgEntry) * 100).toFixed(1)}%`;
   return `${e.approx ? "≈" : ""}${which === "mae" ? "−" : "+"}${t}`;
 }
+const zerodhaNoCharges = () => doc.settings.indiaCharges === false && trades.some((t) => t.src === "zerodha");
 
 // ---------- filters ----------
 const PERIODS = [["all", "All"], ["365", "1Y"], ["182", "6M"], ["91", "3M"], ["30", "1M"]];
@@ -180,7 +252,7 @@ function applyFilters() {
     if ((x.trade.exitTime ?? x.trade.entryTime) < since) return false;
     if (ui.side && String(x.trade.side) !== ui.side) return false;
     if (!q) return true;
-    const hay = [x.trade.sym, label(x.trade.sym), x.meta.setup, ...(x.meta.mistakes || []), x.meta.note, x.trade.side > 0 ? "long" : "short"].join(" ").toLowerCase();
+    const hay = [x.trade.sym, label(x.trade.sym), x.meta.setup, ...(x.meta.mistakes || []), x.meta.note, x.trade.side > 0 ? "long" : "short", BROKERS[x.trade.src]].join(" ").toLowerCase();
     return q.split(/\s+/).every((w) => hay.includes(w));
   });
 }
@@ -192,164 +264,96 @@ function draw() {
   const any = doc.fills.length > 0;
   $("#empty").hidden = any;
   $("#content").hidden = !any;
-  const last = doc.imports?.at(-1);
-  $("#source").textContent = DEMO ? "Sample trades on made-up prices. Edits stay in this browser." : last ? `Last import: ${last.name} (${BROKERS[last.broker] || last.broker})` : "";
+  $("#filters").hidden = !any;
   $("#exportBtn").hidden = !any;
   if (!any) return drawHowTo();
   drawCards();
-  drawCurve();
-  drawBreakdown();
   drawTable();
+  drawPerf();
+  drawBreakdown();
+  select(order.some((x) => x.trade.id === selId) ? selId : order[0]?.trade.id);
+}
+// After an edit to the picked trade: everything but its chart, a moment later.
+let refreshTimer = null;
+function refreshSoon() {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    rebuild();
+    applyFilters();
+    drawCards();
+    drawTable();
+    drawPerf();
+    drawBreakdown();
+  }, 350);
 }
 
 function drawHowTo() {
-  $("#howTo").innerHTML = `<h3>Where to get the file</h3>
-    <ol>
-      <li><b>Zerodha</b>: Console → Reports → Tradebook → Equity → pick dates from your first trade → Download (CSV or Excel).</li>
-      <li><b>Interactive Brokers</b>: Performance &amp; Reports → Statements → Activity → CSV. Or a Flex Query with the Trades section (Executions), as CSV. IBKR writes times in your account's time zone: ${esc(doc.settings.ibkrTz || "America/New_York")}, which you can change in Settings.</li>
-      <li><b>Any broker</b>: a CSV with <code>Date</code>, <code>Time</code>, <code>Symbol</code>, <code>Side</code> (Buy / Sell), <code>Quantity</code> and <code>Price</code>; <code>Fees</code>, <code>Currency</code> and <code>Exchange</code> are optional. Write symbols with their exchange: <code>NASDAQ:AAPL</code>, <code>SHEL.L</code>, <code>7203.T</code>, <code>SAP.DE</code>, <code>0700.HK</code>, <code>BINANCE:BTCUSDT</code>. Plain symbols count as NSE. Times are the exchange's local time unless they carry a zone.</li>
-    </ol>
-    <p class="muted">Buys and sells are matched into complete trades by themselves: a trade opens when you go from flat to a position and closes when you're flat again, with scaling in and out in between.</p>
-    <p class="muted">${DEMO ? "The file is read in your browser and stays there." : "The file is read in your browser. The trades are kept in <code>data/journal.json</code> on this computer. Nothing is sent to your broker or anywhere else."}</p>`;
+  const tz = esc(doc.settings.ibkrTz || "America/New_York");
+  const b = (name, how) => `<div><b>${name}</b>${how}</div>`;
+  $("#howTo").innerHTML = [
+    b("Zerodha", "Console → Reports → Tradebook → Equity, or F&amp;O. Pick dates from your first trade, then Download (CSV or Excel)."),
+    b("Interactive Brokers", `Statements → Activity → CSV, or a Flex Query with Trades (Executions). Times are read as ${tz} (Settings).`),
+    b("Binance · Coinbase", "Binance: Orders → Trade History → Export. Coinbase: Statements → Transaction history (CSV)."),
+    b("Robinhood · Schwab · Webull", "Robinhood: Reports and statements → Reports. Schwab: History → Export. Webull: Orders → Export."),
+    b("Trading 212 · Groww", "Trading 212: History → Export (CSV). Groww: Reports → Stocks order history."),
+    b("Any other broker", "A CSV with <code>Date</code>, <code>Time</code>, <code>Symbol</code>, <code>Side</code>, <code>Quantity</code>, <code>Price</code>; <code>Fees</code> and <code>Currency</code> optional. Symbols like <code>AAPL</code> (US) or <code>SHEL.L</code>, <code>7203.T</code>, <code>BINANCE:BTCUSDT</code>."),
+    `<div class="full">Buys and sells become trades by themselves: one opens when you go from flat to a position and closes when you're flat again. ${DEMO ? "Files are read in your browser and stay there." : "Files are read in your browser; the trades are kept in <code>data/journal.json</code> on this computer and sent nowhere."}</div>`,
+  ].join("");
 }
 
+// ---------- key numbers ----------
+function spark(values) {
+  if (values.length < 2) return "";
+  const lo = Math.min(0, ...values), hi = Math.max(0, ...values), span = hi - lo || 1;
+  const X = (i) => ((i / (values.length - 1)) * 100).toFixed(2), Y = (v) => (22 - ((v - lo) / span) * 22).toFixed(2);
+  const d = values.map((v, i) => `${i ? "L" : "M"}${X(i)} ${Y(v)}`).join("");
+  return `<svg class="spark" viewBox="0 0 100 22" preserveAspectRatio="none"><line x1="0" x2="100" y1="${Y(0)}" y2="${Y(0)}" /><path class="${values.at(-1) >= 0 ? "u" : "d"}" d="${d}" /></svg>`;
+}
 function drawCards() {
   const s = tradeStats(shown);
   const eq = equityCurve(shown);
   const tagged = shown.filter((x) => !x.trade.open && x.meta.mistakes?.length && x.r != null);
   const cost = tagged.reduce((a, x) => a + Math.min(0, x.r), 0);
   const clean = tradeStats(shown.filter((x) => !x.meta.mistakes?.length));
-  const net = Object.entries(s.byCur).sort((a, b) => Math.abs(b[1].net) - Math.abs(a[1].net));
-  const card = (lbl, val, sub = "", c = "") => `<div class="panel pf-card"><div class="lbl">${lbl}</div><div class="val ${c}">${val}</div><div class="sub">${sub}</div></div>`;
-  $("#cards").innerHTML = [
-    card("Net P&amp;L", net.length ? net.map(([cur, v]) => `<span class="${cls(v.net)}">${money(v.net, cur)}</span>`).join(" <span class='muted'>·</span> ") : "—", net.length > 1 ? "after fees, per currency" : "after fees"),
-    card("Trades", s.trades, `${s.wins} won · ${s.losses} lost${s.open ? ` · ${s.open} open` : ""}`),
-    card("Win rate", pct(s.winRate), s.trades ? `${s.wins} of ${s.trades}` : ""),
-    card("Expectancy", fmtR(s.expectancy), `average R a trade · win ${fmtR(s.avgWinR, 1)} · loss ${fmtR(s.avgLossR, 1)}`, cls(s.expectancy)),
-    card("Profit factor", s.profitFactor == null ? "—" : s.profitFactor === Infinity ? "∞" : s.profitFactor.toFixed(2), "R won ÷ R lost"),
-    card("Total", fmtR(s.totalR, 1), `max drawdown ${eq.maxDrawdownR ? `−${eq.maxDrawdownR.toFixed(1)}R` : "0R"}`, cls(s.totalR)),
-    card("Mistakes cost", tagged.length ? fmtR(cost, 1) : "0R", tagged.length ? `${tagged.length} tagged trade${tagged.length === 1 ? "" : "s"} · without them ${fmtR(clean.expectancy)} a trade` : "tag mistakes on a trade to see this", cost < 0 ? "down" : ""),
-  ].join("");
-}
-
-// ---------- equity curve ----------
-let curveChart = null, curveSeries = null;
-// "#18a57b" -> "rgba(24, 165, 123, a)": the chart library draws on a canvas, which needs plain colours.
-const tint = (hex, a) => {
-  const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? [...h].map((c) => c + c).join("") : h.slice(0, 6), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
-};
-function chartTheme() {
-  return {
-    layout: { background: { type: "solid", color: css("--chart-bg") }, textColor: css("--chart-text"), fontSize: 11, attributionLogo: false },
-    grid: { vertLines: { color: css("--chart-grid") }, horzLines: { color: css("--chart-grid") } },
-    rightPriceScale: { borderColor: css("--chart-border") },
-    timeScale: { borderColor: css("--chart-border") },
-  };
-}
-function drawCurve() {
-  const s = tradeStats(shown);
+  const base = baseCur();
   const curs = Object.keys(s.byCur);
-  if (!curs.includes(ui.curve)) ui.curve = "R";
-  $("#curveMode").innerHTML = ["R", ...curs].map((k) => `<button data-k="${k}" class="${ui.curve === k ? "active" : ""}" title="${k === "R" ? "Cumulative R" : `Cumulative ${k} profit`}">${k === "R" ? "R" : esc(k)}</button>`).join("");
-  if (!LW) return ($("#curve").innerHTML = `<p class="muted">The chart library didn't load. An ad blocker is the usual cause.</p>`);
-  if (!curveChart) {
-    curveChart = LW.createChart($("#curve"), { autoSize: true, ...chartTheme(), timeScale: { borderColor: css("--chart-border"), timeVisible: false }, handleScroll: false, handleScale: false, crosshair: { mode: LW.CrosshairMode.Magnet } });
-    curveSeries = curveChart.addSeries(LW.BaselineSeries, { baseValue: { type: "price", price: 0 }, lineWidth: 2, priceLineVisible: false });
-  }
-  curveSeries.applyOptions({
-    topLineColor: css("--up"), bottomLineColor: css("--down"),
-    topFillColor1: tint(css("--up"), 0.28), topFillColor2: tint(css("--up"), 0),
-    bottomFillColor1: tint(css("--down"), 0), bottomFillColor2: tint(css("--down"), 0.28),
-    priceFormat: ui.curve === "R" ? { type: "custom", formatter: (v) => `${v.toFixed(1)}R`, minMove: 0.01 } : { type: "custom", formatter: (v) => money(v, ui.curve), minMove: 1 },
-  });
-  const pts = equityCurve(ui.curve === "R" ? shown : shown.filter((x) => x.trade.cur === ui.curve)).points;
-  const data = [];
-  let lastT = 0;
-  const start = pts.length ? pts[0].time - 86400 : 0;
-  if (pts.length) data.push({ time: start, value: 0 });
-  lastT = start;
-  for (const p of pts) {
-    const t = Math.max(p.time, lastT + 1);
-    lastT = t;
-    data.push({ time: t, value: ui.curve === "R" ? p.r : p.money[ui.curve] || 0 });
-  }
-  curveSeries.setData(data);
-  curveChart.timeScale().fitContent();
+  const net = toBase(Object.fromEntries(curs.map((c) => [c, s.byCur[c].net])));
+  const netText = net != null ? `<span class="${cls(net)}">${money(net, base, true, true)}</span>`
+    : curs.map((c) => `<span class="${cls(s.byCur[c].net)}">${money(s.byCur[c].net, c, true, true)}</span>`).join(" <small>·</small> ") || "—";
+  const charges = shown.reduce((a, x) => a + (x.trade.estCharges || 0), 0);
+  const netSub = zerodhaNoCharges() ? "Zerodha trades before charges" : charges ? `after fees · ₹${Math.round(charges).toLocaleString("en-IN")} est. charges` : curs.length > 1 && net != null ? `in ${base}, at today's rates` : "after fees";
+  const kpi = (lbl, val, sub = "", extra = "", c = "") => `<div class="jn-kpi ${c}"><div class="jn-label">${lbl}</div><div class="v">${val}</div>${extra}<div class="s" title="${esc(sub.replace(/<[^>]+>/g, ""))}">${sub}</div></div>`;
+  $("#cards").innerHTML = [
+    kpi("Net P&amp;L", netText, netSub),
+    kpi("Trades", `${s.trades}${s.open ? ` <small>+${s.open} open</small>` : ""}`, `${s.wins} won · ${s.losses} lost`),
+    kpi("Win rate", pct(s.winRate), "", `<div class="meter"><i data-w="${Math.round((s.winRate || 0) * 100)}"></i></div>`),
+    kpi("Expectancy", `<span class="${cls(s.expectancy)}">${fmtR(s.expectancy)}</span>`, `win ${fmtR(s.avgWinR, 1)} · loss ${fmtR(s.avgLossR, 1)}`),
+    kpi("Profit factor", s.profitFactor == null ? "—" : s.profitFactor === Infinity ? "∞" : s.profitFactor.toFixed(2), "R won ÷ R lost"),
+    kpi("Total R", `<span class="${cls(s.totalR)}">${fmtR(s.totalR, 1)}</span>`, `max drawdown ${eq.maxDrawdownR ? `−${eq.maxDrawdownR.toFixed(1)}R` : "0R"}`, spark(eq.points.map((p) => p.r))),
+    kpi("Mistakes cost", tagged.length ? fmtR(cost, 1) : "0R", tagged.length ? `without them ${fmtR(clean.expectancy)} a trade` : "tag mistakes to see this", "", tagged.length ? "gold" : ""),
+  ].join("");
+  $("#cards").querySelectorAll("[data-w]").forEach((el) => (el.style.width = `${el.dataset.w}%`));
 }
-$("#curveMode").onclick = (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  ui.curve = b.dataset.k;
-  remember();
-  drawCurve();
-};
 
-// ---------- breakdown ----------
-function drawBreakdown() {
-  $("#groupBy").innerHTML = Object.entries(GROUPS).map(([k, g]) => `<button data-k="${k}" class="${ui.group === k ? "active" : ""}">${g.label}</button>`).join("");
-  const groups = breakdown(shown, ui.group);
-  if (!groups.length) return ($("#breakdown").innerHTML = `<p class="muted">${ui.group === "hour" ? "No times of day in these trades: the file had dates only." : "No closed trades in this view."}</p>`);
-  const single = new Set(shown.map((x) => x.trade.cur)).size === 1 ? shown[0].trade.cur : null;
-  const maxAbs = Math.max(...groups.map((g) => Math.abs(g.totalR)), 0.0001);
-  const name = (k) => (ui.group === "symbol" ? `${esc(label(k))} <small>${esc(market(k))}</small>` : esc(k));
-  $("#breakdown").innerHTML = `<table class="sc"><thead><tr><th class="l">${GROUPS[ui.group].label}</th><th>Trades</th><th>Win rate</th><th>Avg R</th><th>Total R</th>${single ? `<th>Net</th>` : ""}<th class="jn-barh"></th></tr></thead><tbody>${groups.map((g) => `<tr data-filter="${esc(ui.group === "symbol" ? label(g.key) : ui.group === "setup" || ui.group === "mistake" ? (/^No /.test(g.key) ? "" : g.key) : "")}">
-      <td class="l">${name(g.key)}</td><td>${g.trades}</td><td>${pct(g.winRate)}</td><td class="${cls(g.expectancy)}">${fmtR(g.expectancy)}</td><td class="${cls(g.totalR)}">${fmtR(g.totalR, 1)}</td>${single ? `<td class="${cls(g.byCur[single]?.net)}">${money(g.byCur[single]?.net, single)}</td>` : ""}
-      <td class="jn-bar"><span class="${g.totalR >= 0 ? "up" : "down"}" data-w="${Math.round((Math.abs(g.totalR) / maxAbs) * 100)}"></span></td></tr>`).join("")}</tbody></table>`;
-  $("#breakdown").querySelectorAll("[data-w]").forEach((el) => (el.style.width = `${el.dataset.w}%`));
-  if (ui.group === "hour" || ui.group === "weekday") $("#breakdown").insertAdjacentHTML("beforeend", `<p class="muted jn-small-note">At entry, in each exchange's own time (crypto in UTC).</p>`);
-}
-$("#groupBy").onclick = (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  ui.group = b.dataset.k;
-  remember();
-  drawBreakdown();
-};
-$("#breakdown").onclick = (e) => {
-  const tr = e.target.closest("tr[data-filter]");
-  if (!tr || !tr.dataset.filter) return;
-  ui.q = tr.dataset.filter;
-  $("#filterQ").value = ui.q;
-  draw();
-};
-
-// ---------- trade table ----------
-const COLS = [
-  ["entry", "Opened", "l"], ["sym", "Symbol", "l"], ["side", "Side", "l"], ["qty", "Qty"], ["in", "Entry"], ["out", "Exit"], ["held", "Held"],
-  ["net", "Net P&amp;L"], ["r", "R"], ["mae", "MAE"], ["mfe", "MFE"], ["setup", "Setup", "l"], ["tags", "Mistakes", "l"],
-];
-const sortVal = {
-  entry: (x) => x.trade.entryTime, sym: (x) => label(x.trade.sym), side: (x) => x.trade.side, qty: (x) => x.trade.qty,
-  in: (x) => x.trade.avgEntry, out: (x) => x.trade.avgExit ?? -Infinity, held: (x) => (x.trade.exitTime ?? NOW()) - x.trade.entryTime,
-  net: (x) => x.trade.net, r: (x) => x.r ?? -Infinity, mae: (x) => x.meta.exc?.mae ?? -Infinity, mfe: (x) => x.meta.exc?.mfe ?? -Infinity,
-  setup: (x) => x.meta.setup || "", tags: (x) => (x.meta.mistakes || []).join(","),
-};
+// ---------- the trade list ----------
+const COLS = [["entry", "Trade", "l"], ["net", "Net"], ["r", "R"]];
+const sortVal = { entry: (x) => x.trade.entryTime, net: (x) => toBase({ [x.trade.cur]: x.trade.net }) ?? x.trade.net, r: (x) => x.r ?? -Infinity };
 function sorted() {
   const f = sortVal[ui.sort.k] || sortVal.entry, d = ui.sort.dir;
-  return [...shown].sort((a, b) => {
-    const x = f(a), y = f(b);
-    return (typeof x === "string" ? x.localeCompare(y) : x - y) * d || (b.trade.entryTime - a.trade.entryTime);
-  });
+  return [...shown].sort((a, b) => (f(a) - f(b)) * d || (b.trade.entryTime - a.trade.entryTime));
 }
-let order = [];
 function drawTable() {
   order = sorted();
-  $("#tradeCount").textContent = shown.length === rows.length ? `${rows.length}` : `${shown.length} of ${rows.length}`;
-  $("#trades").innerHTML = `<thead><tr>${COLS.map(([k, t, c]) => `<th data-k="${k}" class="${c || ""} ${ui.sort.k === k ? "sorted" : ""}">${t}${ui.sort.k === k ? (ui.sort.dir > 0 ? " ▴" : " ▾") : ""}</th>`).join("")}</tr></thead>
+  $("#tradeCount").textContent = shown.length === rows.length ? `${rows.length}` : `${shown.length} / ${rows.length}`;
+  $("#trades").innerHTML = `<thead><tr>${COLS.map(([k, t, c]) => `<th data-k="${k}" class="${c || ""} ${ui.sort.k === k ? "sorted" : ""}">${t}${ui.sort.k === k ? (ui.sort.dir > 0 ? " ↑" : " ↓") : ""}</th>`).join("")}</tr></thead>
     <tbody>${order.map((x, i) => {
-      const t = x.trade;
-      return `<tr data-i="${i}">
-        <td class="l">${when(t.entryTime, t.sym, !t.dateOnly)}</td>
-        <td class="l"><b>${esc(label(t.sym))}</b> <small class="muted">${esc(market(t.sym))}</small></td>
-        <td class="l"><span class="jn-side ${t.side > 0 ? "long" : "short"}">${t.side > 0 ? "Long" : "Short"}</span></td>
-        <td>${qtyText(t.qty)}</td><td>${fmtPx(t.avgEntry)}</td><td>${t.open ? `<span class="muted">open ${qtyText(t.openQty)}</span>` : fmtPx(t.avgExit)}</td><td class="muted">${held(t)}</td>
-        <td class="${cls(t.net)}">${t.open && !t.exits.length ? "—" : money(t.net, t.cur)}</td>
-        <td class="${cls(x.r)}">${fmtR(x.r)}${x.r != null && riskOf(t, x.meta, doc.settings)?.from === "default" ? "<sup title='From the default stop distance'>*</sup>" : ""}</td>
-        <td class="muted">${excText(x, "mae")}</td><td class="muted">${excText(x, "mfe")}</td>
-        <td class="l">${x.meta.setup ? esc(x.meta.setup) : "<span class='muted'>—</span>"}</td>
-        <td class="l"><span class="jn-tagcell">${(x.meta.mistakes || []).map((m) => `<span class="jn-tag bad">${esc(m)}</span>`).join("")}${x.meta.note ? `<span class="jn-notedot" title="${esc(x.meta.note)}">✎</span>` : ""}</span></td>
+      const t = x.trade, m = x.meta;
+      const dots = `${m.setup ? `<i title="${esc(m.setup)}"></i>` : ""}${(m.mistakes || []).map((s) => `<i class="bad" title="${esc(s)}"></i>`).join("")}`;
+      return `<tr data-i="${i}" data-id="${esc(t.id)}" class="${t.id === selId ? "sel" : ""}">
+        <td class="l sym"><b>${esc(label(t.sym))}</b><span class="jn-side ${t.side > 0 ? "long" : "short"}">${t.side > 0 ? "L" : "S"}</span>${dots ? `<span class="jn-dots">${dots}</span>` : ""}
+          <span class="sub">${when(t.entryTime, t.sym, !t.dateOnly)} · ${held(t)}</span></td>
+        <td class="${cls(t.net)}">${t.open && !t.exits.length ? "—" : money(t.net, t.cur, true, true)}</td>
+        <td class="r ${cls(x.r)}">${fmtR(x.r)}</td>
       </tr>`;
     }).join("")}</tbody>`;
 }
@@ -357,12 +361,15 @@ $("#trades").onclick = (e) => {
   const th = e.target.closest("th[data-k]");
   if (th) {
     const k = th.dataset.k;
-    ui.sort = ui.sort.k === k ? { k, dir: -ui.sort.dir } : { k, dir: ["sym", "setup", "tags", "side"].includes(k) ? 1 : -1 };
+    ui.sort = ui.sort.k === k ? { k, dir: -ui.sort.dir } : { k, dir: -1 };
     remember();
     return drawTable();
   }
-  const tr = e.target.closest("tr[data-i]");
-  if (tr) openTrade(Number(tr.dataset.i));
+  const tr = e.target.closest("tr[data-id]");
+  if (tr) {
+    select(tr.dataset.id);
+    if (matchMedia("(max-width: 1100px)").matches) $("#detail").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 };
 
 // ---------- tools row ----------
@@ -382,23 +389,301 @@ $("#filterQ").oninput = (e) => {
 };
 $("#filterSide").onchange = (e) => { ui.side = e.target.value; draw(); };
 
+// ---------- performance: equity, calendar, R spread, MAE / MFE ----------
+const PERF = [["equity", "Equity"], ["calendar", "Calendar"], ["dist", "R spread"], ["excursion", "MAE / MFE"]];
+$("#perfTabs").innerHTML = PERF.map(([k, t]) => `<button data-k="${k}">${t}</button>`).join("");
+$("#perfBody").innerHTML = `<div id="pEquity"><div class="jn-curve" id="curve"></div><p class="jn-caption" id="curveNote"></p></div><div id="pCalendar" hidden></div><div id="pDist" hidden></div><div id="pExcursion" hidden></div>`;
+$("#perfTabs").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  ui.perf = b.dataset.k;
+  remember();
+  drawPerf();
+};
+function drawPerf() {
+  if (!PERF.some(([k]) => k === ui.perf)) ui.perf = "equity";
+  $("#perfTabs").querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.k === ui.perf));
+  for (const [k] of PERF) $(`#p${k[0].toUpperCase()}${k.slice(1)}`).hidden = k !== ui.perf;
+  if (ui.perf !== "calendar") $("#dayBox").hidden = true;
+  if (ui.perf === "equity") drawCurve();
+  if (ui.perf === "calendar") drawCalendar();
+  if (ui.perf === "dist") drawDist();
+  if (ui.perf === "excursion") drawScatter();
+}
+
+// Equity curve
+let curveChart = null, curveSeries = null;
+// "#18a57b" -> "rgba(24, 165, 123, a)": the chart library draws on a canvas, which needs plain colours.
+const tint = (hex, a) => {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? [...h].map((c) => c + c).join("") : h.slice(0, 6), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+};
+function chartTheme() {
+  return {
+    layout: { background: { type: "solid", color: css("--chart-bg") }, textColor: css("--chart-text"), fontSize: 11, attributionLogo: false },
+    grid: { vertLines: { color: css("--chart-grid") }, horzLines: { color: css("--chart-grid") } },
+    rightPriceScale: { borderColor: css("--chart-border") },
+    timeScale: { borderColor: css("--chart-border") },
+  };
+}
+function drawCurve() {
+  const base = baseCur();
+  const canMoney = toBase(Object.fromEntries(Object.keys(tradeStats(shown).byCur).map((c) => [c, 1]))) != null;
+  if (ui.curve !== "R" && !canMoney) ui.curve = "R";
+  const mode = ui.curve === "R" ? "R" : base;
+  $("#curveNote").innerHTML = `<span class="seg small jn-curvemode">${["R", ...(canMoney ? [base] : [])].map((k) => `<button data-k="${k}" class="${mode === k ? "active" : ""}">${k === "R" ? "In R" : `In ${esc(k)}`}</button>`).join("")}</span>`;
+  if (!LW) return ($("#curve").innerHTML = `<p class="jn-chartmsg">The chart library didn't load. An ad blocker is the usual cause.</p>`);
+  if (!curveChart) {
+    curveChart = LW.createChart($("#curve"), { autoSize: true, ...chartTheme(), timeScale: { borderColor: css("--chart-border"), timeVisible: false }, handleScroll: false, handleScale: false, crosshair: { mode: LW.CrosshairMode.Magnet } });
+    curveSeries = curveChart.addSeries(LW.BaselineSeries, { baseValue: { type: "price", price: 0 }, lineWidth: 2, priceLineVisible: false });
+  }
+  curveSeries.applyOptions({
+    topLineColor: css("--up"), bottomLineColor: css("--down"),
+    topFillColor1: tint(css("--up"), 0.28), topFillColor2: tint(css("--up"), 0),
+    bottomFillColor1: tint(css("--down"), 0), bottomFillColor2: tint(css("--down"), 0.28),
+    priceFormat: mode === "R" ? { type: "custom", formatter: (v) => `${v.toFixed(1)}R`, minMove: 0.01 } : { type: "custom", formatter: (v) => money(v, base, true, true), minMove: 1 },
+  });
+  const pts = equityCurve(shown).points;
+  const data = [];
+  let lastT = pts.length ? pts[0].time - 86400 : 0;
+  if (pts.length) data.push({ time: lastT, value: 0 });
+  for (const p of pts) {
+    const t = Math.max(p.time, lastT + 1);
+    lastT = t;
+    data.push({ time: t, value: mode === "R" ? p.r : toBase(p.money) ?? 0 });
+  }
+  curveSeries.setData(data);
+  curveChart.timeScale().fitContent();
+}
+$("#curveNote").onclick = (e) => {
+  const b = e.target.closest("button[data-k]");
+  if (!b) return;
+  ui.curve = b.dataset.k === "R" ? "R" : "money";
+  remember();
+  drawCurve();
+};
+
+// Calendar of daily P&L, with a note and a mood for each day
+let pickedDay = "";
+function drawCalendar() {
+  const days = dailyPnl(shown);
+  const keys = Object.keys(days).sort();
+  if (!keys.length) return ($("#pCalendar").innerHTML = `<p class="jn-caption">No closed trades in this view.</p>`);
+  if (!ui.month || (!keys.some((k) => k.startsWith(ui.month)) && !Object.keys(doc.days).some((k) => k.startsWith(ui.month)))) ui.month = keys.at(-1).slice(0, 7);
+  const [y, mo] = ui.month.split("-").map(Number);
+  const first = new Date(Date.UTC(y, mo - 1, 1)), startDow = (first.getUTCDay() + 6) % 7; // weeks start on Monday
+  const inMonth = keys.filter((k) => k.startsWith(ui.month));
+  const val = (d) => toBase(d.net) ?? d.r;
+  const useMoney = inMonth.every((k) => toBase(days[k].net) != null);
+  const fmt = (v) => (useMoney ? money(v, baseCur(), true, true) : fmtR(v, 1));
+  const maxAbs = Math.max(...inMonth.map((k) => Math.abs(val(days[k]))), 1e-9);
+  const total = inMonth.reduce((a, k) => a + val(days[k]), 0);
+  const green = inMonth.filter((k) => val(days[k]) > 0).length;
+  let cells = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => `<div class="h">${d}</div>`).join("") + `<div class="h wkh">Week</div>`;
+  let week = 0, weekN = 0;
+  for (let i = 0; i < 42; i++) {
+    const date = new Date(Date.UTC(y, mo - 1, 1 + i - startDow));
+    const key = date.toISOString().slice(0, 10), d = days[key], out = date.getUTCMonth() !== mo - 1;
+    if (!out && d) { week += val(d); weekN += d.n; }
+    const note = doc.days[key]?.note || doc.days[key]?.mood;
+    if (d && !out) {
+      const v = val(d);
+      cells += `<button class="d has ${v > 0 ? "win" : v < 0 ? "loss" : ""} ${key === pickedDay ? "sel" : ""}" data-day="${key}" data-a="${Math.round(12 + (Math.abs(v) / maxAbs) * 38)}" title="${d.n} trade${d.n === 1 ? "" : "s"} · ${fmtR(d.r, 1)}">${date.getUTCDate()}${note ? `<i class="note"></i>` : ""}<span class="n">${d.n}</span><span class="p ${cls(v)}">${fmt(v)}</span></button>`;
+    } else cells += `<button class="d ${out ? "out" : "has"} ${key === pickedDay ? "sel" : ""}" ${out ? "disabled" : `data-day="${key}"`}>${date.getUTCDate()}${note && !out ? `<i class="note"></i>` : ""}</button>`;
+    if (i % 7 === 6) {
+      cells += `<div class="wk">${weekN ? `<span class="${cls(week)}">${fmt(week)}</span><small>${weekN} trade${weekN === 1 ? "" : "s"}</small>` : ""}</div>`;
+      week = 0; weekN = 0;
+      if (i >= 34 && new Date(Date.UTC(y, mo - 1, 2 + i - startDow)).getUTCMonth() !== mo - 1) break;
+    }
+  }
+  const monthName = first.toLocaleString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  $("#pCalendar").innerHTML = `<div class="jn-cal-nav"><button class="jn-ibtn" data-m="-1" title="Previous month">${ICON.left}</button><b>${monthName}</b><button class="jn-ibtn" data-m="1" title="Next month">${ICON.right}</button>
+      <span class="sum"><span class="${cls(total)}">${fmt(total)}</span> · ${green} of ${inMonth.length} days green</span></div>
+    <div class="jn-cal">${cells}</div>
+    <p class="jn-caption">By the day each trade closed, in the exchange's own date. Click a day for its trades and a note.</p>`;
+  $("#pCalendar").querySelectorAll("[data-a]").forEach((el) => el.style.setProperty("--a", `${el.dataset.a}%`));
+  if (pickedDay) drawDay();
+}
+$("#perfBody").addEventListener("click", (e) => {
+  const m = e.target.closest("[data-m]");
+  if (m) {
+    const [y, mo] = ui.month.split("-").map(Number);
+    const d = new Date(Date.UTC(y, mo - 1 + Number(m.dataset.m), 1));
+    ui.month = d.toISOString().slice(0, 7);
+    pickedDay = "";
+    $("#dayBox").hidden = true;
+    return drawCalendar();
+  }
+  const day = e.target.closest("[data-day]");
+  if (day) {
+    pickedDay = pickedDay === day.dataset.day ? "" : day.dataset.day;
+    $("#pCalendar").querySelectorAll(".d").forEach((el) => el.classList.toggle("sel", el.dataset.day === pickedDay));
+    return drawDay();
+  }
+  const dot = e.target.closest("circle[data-id]");
+  if (dot) select(dot.dataset.id, true);
+});
+function drawDay() {
+  const box = $("#dayBox");
+  if (!pickedDay) return (box.hidden = true);
+  box.hidden = false;
+  const list = shown.filter((x) => !x.trade.open && dayKey(x.trade.exitTime, x.trade.sym) === pickedDay);
+  const d = doc.days[pickedDay] || {};
+  const title = new Date(`${pickedDay}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  box.innerHTML = `<div class="jn-day-head"><b>${title}</b><span class="jn-mood" id="mood">${[["good", "Good day"], ["ok", "OK"], ["bad", "Off day"]].map(([k, t]) => `<button data-mood="${k}" class="${d.mood === k ? "on" : ""}">${t}</button>`).join("")}</span></div>
+    ${list.length ? `<div class="jn-day-trades">${list.map((x) => `<button data-pick="${esc(x.trade.id)}">${esc(label(x.trade.sym))}<b class="${cls(x.r ?? x.trade.net)}">${x.r != null ? fmtR(x.r, 1) : money(x.trade.net, x.trade.cur)}</b></button>`).join("")}</div>` : `<span class="jn-caption">No trades closed this day.</span>`}
+    <textarea id="dayNote" rows="2" placeholder="Plan, market mood, how you felt…">${esc(d.note || "")}</textarea>`;
+}
+function setDay(patch) {
+  const d = { ...(doc.days[pickedDay] || {}), ...patch };
+  for (const k of Object.keys(d)) if (!d[k]) delete d[k];
+  if (Object.keys(d).length) doc.days[pickedDay] = d;
+  else delete doc.days[pickedDay];
+  saveSoon(800);
+}
+$("#dayBox").addEventListener("click", (e) => {
+  const mood = e.target.closest("[data-mood]");
+  if (mood) {
+    setDay({ mood: doc.days[pickedDay]?.mood === mood.dataset.mood ? undefined : mood.dataset.mood });
+    drawDay();
+    return drawCalendarDots();
+  }
+  const pick = e.target.closest("[data-pick]");
+  if (pick) select(pick.dataset.pick, true);
+});
+$("#dayBox").addEventListener("input", (e) => {
+  if (e.target.id !== "dayNote") return;
+  setDay({ note: e.target.value.slice(0, 4000) });
+  drawCalendarDots();
+});
+function drawCalendarDots() {
+  $("#pCalendar").querySelectorAll(".d[data-day]").forEach((el) => {
+    const d = doc.days[el.dataset.day], has = !!(d?.note || d?.mood), dot = el.querySelector(".note");
+    if (has && !dot) el.insertAdjacentHTML("afterbegin", `<i class="note"></i>`);
+    if (!has && dot) dot.remove();
+  });
+}
+
+// The SVG charts are drawn at the panel's own width, so text and dots keep their shape.
+const plotWidth = () => Math.max(260, Math.round($("#perfBody").clientWidth - 28));
+let plotW = 0;
+new ResizeObserver(() => {
+  const w = plotWidth();
+  if (Math.abs(w - plotW) < 8) return;
+  plotW = w;
+  if (ui.perf === "dist") drawDist();
+  if (ui.perf === "excursion") drawScatter();
+}).observe($("#perfBody"));
+
+// R spread: how many trades ended in each band of R
+function drawDist() {
+  const bins = rHistogram(shown, 0.5);
+  if (!bins.length) return ($("#pDist").innerHTML = `<p class="jn-caption">No closed trades with an R in this view.</p>`);
+  const W = plotWidth(), H = 300, L = 30, B = 26, T = 10, max = Math.max(...bins.map((b) => b.n));
+  const bw = (W - L - 6) / bins.length;
+  const Y = (n) => T + (H - T - B) * (1 - n / max);
+  let svg = "";
+  for (let n = 0; n <= max; n += Math.max(1, Math.ceil(max / 4))) svg += `<line x1="${L}" x2="${W}" y1="${Y(n)}" y2="${Y(n)}" /><text x="${L - 6}" y="${Y(n) + 3.5}" text-anchor="end">${n}</text>`;
+  bins.forEach((b, i) => {
+    const x = L + i * bw;
+    if (b.n) svg += `<rect class="${b.from >= 0 ? "u" : "d"}" x="${(x + 2).toFixed(1)}" y="${Y(b.n).toFixed(1)}" width="${Math.max(1, bw - 4).toFixed(1)}" height="${(H - B - Y(b.n)).toFixed(1)}" rx="2"><title>${b.from}R to ${b.to}R: ${b.n} trade${b.n === 1 ? "" : "s"}</title></rect>`;
+    if (Number.isInteger(b.from)) svg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="middle">${b.from > 0 ? "+" : ""}${b.from}R</text>`;
+  });
+  const zero = bins.findIndex((b) => b.from === 0);
+  if (zero >= 0) svg += `<line class="zero" x1="${L + zero * bw}" x2="${L + zero * bw}" y1="${T}" y2="${H - B}" />`;
+  // Do a few big winners carry the whole result?
+  const rs = shown.filter((x) => !x.trade.open && x.r != null).map((x) => x.r).sort((a, b) => b - a);
+  const total = rs.reduce((a, b) => a + b, 0), top = rs.slice(0, 3).reduce((a, b) => a + b, 0);
+  const bigLoss = rs.filter((r) => r < -1.2).length;
+  $("#pDist").innerHTML = `<svg class="jn-hist" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${svg}</svg>
+    <p class="jn-caption">Your best ${Math.min(3, rs.length)} trade${rs.length === 1 ? "" : "s"} made <b>${fmtR(top, 1)}</b>; without ${rs.length === 1 ? "it" : "them"} the total is <b class="${cls(total - top)}">${fmtR(total - top, 1)}</b>.
+    ${bigLoss ? `<b>${bigLoss}</b> loss${bigLoss === 1 ? "" : "es"} went past −1.2R: the stop wasn't kept.` : "No loss went much past −1R: stops were kept."}</p>`;
+}
+
+// MAE / MFE map: how far each trade went against you and for you, in R
+function drawScatter() {
+  const pts = shown.filter((x) => !x.trade.open && x.meta.exc && x.r != null).map((x) => {
+    const risk = riskOf(x.trade, x.meta, doc.settings);
+    return { x, mae: x.meta.exc.mae / risk.perUnit, mfe: x.meta.exc.mfe / risk.perUnit };
+  });
+  if (pts.length < 2) return ($("#pExcursion").innerHTML = `<p class="jn-caption">${excRunning ? "Working out MAE and MFE…" : "MAE and MFE show here once trades have them (worked out from the price history after an import)."}</p>`);
+  const W = plotWidth(), H = 300, L = 34, B = 30, T = 10, R = 10;
+  const mx = Math.min(4, Math.max(1.5, ...pts.map((p) => p.mae)) * 1.05), my = Math.min(8, Math.max(2, ...pts.map((p) => p.mfe)) * 1.05);
+  const X = (v) => L + (Math.min(v, mx) / mx) * (W - L - R), Y = (v) => T + (1 - Math.min(v, my) / my) * (H - T - B);
+  let svg = "";
+  for (let v = 0; v <= mx + 1e-9; v += 0.5) svg += `<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H - B}" /><text x="${X(v)}" y="${H - B + 14}" text-anchor="middle">${v}R</text>`;
+  for (let v = 0; v <= my + 1e-9; v += my > 4 ? 2 : 1) svg += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" /><text x="${L - 6}" y="${Y(v) + 3.5}" text-anchor="end">${v}R</text>`;
+  svg += `<line class="zero" x1="${X(1)}" x2="${X(1)}" y1="${T}" y2="${H - B}" /><text x="${X(1) + 4}" y="${T + 10}" text-anchor="start">1R stop</text>`;
+  svg += `<text x="${W - R}" y="${H - 4}" text-anchor="end">went against you (MAE) →</text>`;
+  for (const p of pts) svg += `<circle class="${p.x.trade.net > 0 ? "u" : "d"}" cx="${X(p.mae).toFixed(1)}" cy="${Y(p.mfe).toFixed(1)}" r="${p.x.trade.id === selId ? 7 : 5}" data-id="${esc(p.x.trade.id)}"><title>${esc(label(p.x.trade.sym))} ${when(p.x.trade.entryTime, p.x.trade.sym, false)}: MAE ${p.mae.toFixed(2)}R, MFE ${p.mfe.toFixed(2)}R, result ${fmtR(p.x.r)}</title></circle>`;
+  const wins = pts.filter((p) => p.x.trade.net > 0).map((p) => p.mae).sort((a, b) => a - b);
+  const p80 = wins.length ? wins[Math.min(wins.length - 1, Math.floor(wins.length * 0.8))] : null;
+  const gaveBack = pts.filter((p) => p.x.trade.net <= 0 && p.mfe >= 1).length;
+  $("#pExcursion").innerHTML = `<svg class="jn-scatter" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${svg}</svg>
+    <p class="jn-caption">Up: how far each trade went your way (MFE). ${p80 != null ? `4 in 5 winners never went more than <b>${p80.toFixed(2)}R</b> against you${p80 < 0.6 ? ", so your stops could be tighter" : ""}.` : ""}
+    ${gaveBack ? `<b>${gaveBack}</b> losing trade${gaveBack === 1 ? " was" : "s were"} up 1R or more first: exits came too late.` : "No loser was up 1R first."} Click a dot to open the trade.</p>`;
+}
+
+// ---------- breakdown ----------
+function drawBreakdown() {
+  $("#groupBy").innerHTML = Object.entries(GROUPS).map(([k, g]) => `<button data-k="${k}" class="${ui.group === k ? "active" : ""}">${g.label}</button>`).join("");
+  const groups = breakdown(shown, ui.group);
+  const name = (k) => (ui.group === "symbol" ? `${esc(label(k))} <small>${esc(market(k))}</small>` : esc(k));
+  const maxAbs = Math.max(...groups.map((g) => Math.abs(g.totalR)), 0.0001);
+  $("#breakdown").innerHTML = !groups.length
+    ? `<p class="jn-caption">&nbsp;${ui.group === "hour" ? "No times of day in these trades: the file had dates only." : "No closed trades in this view."}</p>`
+    : `<table class="jn-table"><thead><tr><th class="l">${GROUPS[ui.group].label}</th><th>Trades</th><th>Win</th><th>Avg R</th><th>Total</th><th class="jn-hbar"></th></tr></thead><tbody>${groups.map((g) => `<tr data-filter="${esc(ui.group === "symbol" ? label(g.key) : ui.group === "setup" || ui.group === "mistake" ? (/^No /.test(g.key) ? "" : g.key) : "")}">
+      <td class="l">${name(g.key)}</td><td>${g.trades}</td><td>${pct(g.winRate)}</td><td class="${cls(g.expectancy)}">${fmtR(g.expectancy)}</td><td class="${cls(g.totalR)}">${fmtR(g.totalR, 1)}</td>
+      <td class="jn-hbar"><span class="${g.totalR >= 0 ? "up" : "down"}" data-w="${Math.round((Math.abs(g.totalR) / maxAbs) * 100)}"></span></td></tr>`).join("")}</tbody></table>`;
+  $("#breakdown").querySelectorAll("[data-w]").forEach((el) => (el.style.width = `${el.dataset.w}%`));
+  const st = streaks(shown), h = holdTimes(shown);
+  const fact = (lbl, v, sub, c = "") => `<div><span class="jn-label">${lbl}</span><b class="${c}">${v}</b><small>${sub}</small></div>`;
+  $("#facts").innerHTML = [
+    fact("Best streak", `${st.bestWin} won`, st.current > 0 ? `now ${st.current} in a row` : "in a row", st.bestWin ? "up" : ""),
+    fact("Worst streak", `${st.worstLoss} lost`, st.current < 0 ? `now ${-st.current} in a row` : "in a row", st.worstLoss ? "down" : ""),
+    fact("Winners held", dur(h.winners), "on average"),
+    fact("Losers held", dur(h.losers), h.winners && h.losers && h.losers > h.winners * 1.5 ? "longer than winners" : "on average"),
+  ].join("");
+}
+$("#groupBy").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  ui.group = b.dataset.k;
+  remember();
+  drawBreakdown();
+};
+$("#breakdown").onclick = (e) => {
+  const tr = e.target.closest("tr[data-filter]");
+  if (!tr || !tr.dataset.filter) return;
+  ui.q = tr.dataset.filter;
+  $("#filterQ").value = ui.q;
+  draw();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 // ---------- MAE / MFE: work them out once from the bars, then keep them ----------
 const candleCache = new Map();
 async function candlesFor(sym, tf, limit) {
   const k = `${sym}|${tf}`;
   const have = candleCache.get(k);
   if (have && have.limit >= limit) return have.res;
-  const p = source.candles(sym, tf, limit).then((res) => res);
+  const p = source.candles(sym, tf, limit);
   candleCache.set(k, { limit, res: p });
   p.catch(() => candleCache.delete(k));
   return p;
 }
 const excFailed = new Set();
 let excRunning = false;
+const status = (text) => {
+  const el = $("#excStatus") || $("#saveState").insertAdjacentElement("afterend", Object.assign(document.createElement("span"), { id: "excStatus", className: "jn-status" }));
+  el.textContent = text;
+  el.hidden = !text;
+};
 async function fillExcursions() {
   if (excRunning) return;
-  const need = trades.filter((t) => !t.open && !metaOf(t.id).exc && !excFailed.has(t.id));
-  if (!need.length) return ($("#excStatus").textContent = "");
+  const need = trades.filter((t) => !t.open && !isDerivative(t.sym) && !metaOf(t.id).exc && !excFailed.has(t.id));
+  if (!need.length) return;
   excRunning = true;
   const groups = new Map();
   for (const t of need) {
@@ -414,7 +699,7 @@ async function fillExcursions() {
   const work = async () => {
     while (queue.length) {
       const g = queue.shift();
-      $("#excStatus").textContent = `Working out MAE and MFE from the price history: ${done} of ${need.length} trades…`;
+      status(`MAE / MFE ${done} of ${need.length}`);
       try {
         const res = await candlesFor(g.sym, g.plan.tf, g.plan.limit);
         for (const t of g.list) {
@@ -430,7 +715,8 @@ async function fillExcursions() {
   };
   await Promise.all([work(), work()]);
   excRunning = false;
-  $("#excStatus").textContent = excFailed.size ? `MAE and MFE couldn't be worked out for ${excFailed.size} trade${excFailed.size === 1 ? "" : "s"}: no price history for those dates.` : "";
+  status("");
+  if (excFailed.size) msg(`MAE and MFE couldn't be worked out for ${excFailed.size} trade${excFailed.size === 1 ? "" : "s"}: no price history for those dates.`);
   saveSoon(200);
   draw();
 }
@@ -441,18 +727,27 @@ async function importFile(file) {
   msg(`Reading ${esc(file.name)}…`);
   try {
     const rows0 = await readRowsFile(file);
-    // IBKR writes times in the account's time zone (Settings); the others in the exchange's.
+    // IBKR writes times in the account's time zone (Settings); the others in the exchange's or UTC.
     const res = readFills(rows0, /^ibkr/.test(detectBroker(rows0) || "") ? { tz: doc.settings.ibkrTz || "America/New_York" } : {});
+    const imp = `i${Date.now().toString(36)}`;
     const before = matchTrades(doc.fills).length;
-    const m = mergeFills(doc.fills, res.fills);
+    const m = mergeFills(doc.fills, res.fills.map((f) => ({ ...f, imp })));
     doc.fills = m.fills;
-    doc.imports = [...(doc.imports || []), { name: file.name, broker: res.broker, added: m.added, at: new Date().toISOString() }];
-    await source.save(doc);
+    doc.imports = [...(doc.imports || []), { id: imp, name: file.name, broker: res.broker, added: m.added, at: new Date().toISOString() }];
+    await save();
     draw();
+    if (await loadFx()) draw();
     const made = trades.length - before;
-    const tzNote = res.broker === "ibkr" ? ` Times were read as ${esc(doc.settings.ibkrTz)} time (change it in Settings if your IBKR account uses another zone, then import again).` : "";
+    const fo = res.fills.filter((f) => f.kind).length;
+    const notes = [
+      m.dupes ? `${m.dupes} were already in the journal.` : "",
+      summarise(res.skipped),
+      res.broker === "ibkr" ? `Times were read as ${doc.settings.ibkrTz} time (Settings, if your account uses another zone).` : "",
+      res.broker === "zerodha" && doc.settings.indiaCharges !== false ? "Charges aren't in the tradebook, so estimated ones were added (Settings)." : "",
+      fo ? `${fo} futures and options fills count in the stats, without a chart.` : "",
+    ].filter(Boolean).join(" ");
     msg(m.added
-      ? `Added ${m.added} fill${m.added === 1 ? "" : "s"} from ${esc(BROKERS[res.broker])}, making ${made} new trade${made === 1 ? "" : "s"}.${m.dupes ? ` ${m.dupes} were already in the journal.` : ""} ${esc(summarise(res.skipped))}${tzNote}`
+      ? `Added ${m.added} fill${m.added === 1 ? "" : "s"} from ${esc(BROKERS[res.broker])}, making ${made} new trade${made === 1 ? "" : "s"}. ${esc(notes)}`
       : `Everything in ${esc(file.name)} is already in the journal.`, m.added ? "ok" : "info");
     fillExcursions();
   } catch (e) {
@@ -475,10 +770,10 @@ document.addEventListener("drop", (e) => {
 // ---------- export ----------
 $("#exportBtn").onclick = () => {
   const q = (v) => (/[",\n]/.test(String(v ?? "")) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ""));
-  const head = ["Opened", "Closed", "Symbol", "Side", "Quantity", "Entry", "Exit", "Currency", "Fees", "Net", "R", "Stop", "MAE", "MFE", "Setup", "Mistakes", "Note"];
+  const head = ["Opened", "Closed", "Symbol", "Side", "Quantity", "Entry", "Exit", "Currency", "Fees", "Estimated charges", "Net", "R", "Stop", "MAE", "MFE", "Setup", "Mistakes", "Note"];
   const lines = order.map((x) => {
     const t = x.trade;
-    return [new Date(t.entryTime * 1000).toISOString(), t.exitTime ? new Date(t.exitTime * 1000).toISOString() : "", t.sym, t.side > 0 ? "Long" : "Short", t.qty, t.avgEntry, t.avgExit ?? "", t.cur, t.fees.toFixed(2), t.net.toFixed(2), x.r == null ? "" : x.r.toFixed(3), x.meta.stop ?? "", x.meta.exc?.mae ?? "", x.meta.exc?.mfe ?? "", x.meta.setup || "", (x.meta.mistakes || []).join("; "), x.meta.note || ""].map(q).join(",");
+    return [new Date(t.entryTime * 1000).toISOString(), t.exitTime ? new Date(t.exitTime * 1000).toISOString() : "", t.sym, t.side > 0 ? "Long" : "Short", t.qty, t.avgEntry, t.avgExit ?? "", t.cur, t.fees.toFixed(2), t.estCharges ? t.estCharges.toFixed(2) : "", t.net.toFixed(2), x.r == null ? "" : x.r.toFixed(3), x.meta.stop ?? "", x.meta.exc?.mae ?? "", x.meta.exc?.mfe ?? "", x.meta.setup || "", (x.meta.mistakes || []).join("; "), x.meta.note || ""].map(q).join(",");
   });
   const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
   const a = document.createElement("a");
@@ -491,15 +786,21 @@ $("#exportBtn").onclick = () => {
 
 // ---------- settings ----------
 const TZS = ["America/New_York", "America/Chicago", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Asia/Kolkata", "Asia/Tokyo", "Asia/Hong_Kong", "Asia/Singapore", "Australia/Sydney", "UTC"];
+const CURS = ["USD", "INR", "GBP", "EUR", "JPY", "HKD"];
+function drawImports() {
+  const list = (doc.imports || []).slice(-12).reverse();
+  $("#sImports").innerHTML = list.length ? `<span class="jn-label">Imports</span><ul>${list.map((x) => `<li><span>${esc(x.name)} <span class="muted">· ${esc(BROKERS[x.broker] || x.broker)} · ${x.added} fills · ${esc(String(x.at).slice(0, 10))}</span></span><span class="spacer"></span>${x.id && doc.fills.some((f) => f.imp === x.id) ? `<button type="button" data-imp="${esc(x.id)}" title="Take out the fills this import added">Remove</button>` : ""}</li>`).join("")}</ul>` : "";
+}
 $("#settingsBtn").onclick = () => {
   const s = doc.settings;
   $("#sStop").value = s.defaultStopPct;
   $("#sSetups").value = (s.setups || []).join("\n");
   $("#sMistakes").value = (s.mistakes || []).join("\n");
-  const tzs = [...new Set([s.ibkrTz || "America/New_York", ...TZS])];
-  $("#sImports").innerHTML = `<label class="jn-field">Interactive Brokers time zone <small>the zone your IBKR statements use (account settings); New York unless you changed it</small>
-      <select id="sTz">${tzs.map((z) => `<option ${z === s.ibkrTz ? "selected" : ""}>${esc(z)}</option>`).join("")}</select></label>
-    ${doc.imports?.length ? `<div class="jn-field">Imports<ul>${doc.imports.slice(-8).reverse().map((x) => `<li>${esc(x.name)} <span class="muted">· ${esc(BROKERS[x.broker] || x.broker)} · ${x.added} fills · ${esc(String(x.at).slice(0, 10))}</span></li>`).join("")}</ul></div>` : ""}`;
+  $("#sTz").innerHTML = [...new Set([s.ibkrTz || "America/New_York", ...TZS])].map((z) => `<option ${z === s.ibkrTz ? "selected" : ""}>${esc(z)}</option>`).join("");
+  const curs = [...new Set([...trades.map((t) => t.cur), ...CURS])];
+  $("#sBase").innerHTML = `<option value="">Automatic (${esc(baseCur() && !s.base ? baseCur() : "most used")})</option>${curs.map((c) => `<option ${c === s.base ? "selected" : ""}>${esc(c)}</option>`).join("")}`;
+  $("#sCharges").checked = s.indiaCharges !== false;
+  drawImports();
   $("#sClear").textContent = DEMO ? "Reset the demo" : "Delete all trades";
   $("#setDlg").showModal();
 };
@@ -511,46 +812,79 @@ $("#setDlg").addEventListener("close", async () => {
     defaultStopPct: Math.max(0, Math.min(50, Number($("#sStop").value) || 0)),
     setups: lines($("#sSetups").value),
     mistakes: lines($("#sMistakes").value),
-    ibkrTz: $("#sTz")?.value || doc.settings.ibkrTz,
+    ibkrTz: $("#sTz").value || doc.settings.ibkrTz,
+    base: $("#sBase").value,
+    indiaCharges: $("#sCharges").checked,
   };
-  await source.save(doc);
+  await save();
   draw();
+  if (await loadFx()) draw();
 });
+$("#sImports").onclick = async (e) => {
+  const b = e.target.closest("button[data-imp]");
+  if (!b) return;
+  const imp = doc.imports.find((x) => x.id === b.dataset.imp);
+  const n = doc.fills.filter((f) => f.imp === imp.id).length;
+  $("#setDlg").close();
+  if (!(await ask(`Take out the ${n} fill${n === 1 ? "" : "s"} added from ${imp.name}? Tags and notes stay, and come back if you import the file again.`, { ok: "Remove", danger: true }))) return;
+  doc.fills = doc.fills.filter((f) => f.imp !== imp.id);
+  doc.imports = doc.imports.filter((x) => x.id !== imp.id);
+  await save();
+  msg(`Removed ${esc(imp.name)}.`, "ok");
+  draw();
+};
 $("#sClear").onclick = async () => {
   $("#setDlg").close();
   if (DEMO) {
     await source.reset();
     doc = await source.load();
+    doc.days ||= {};
     return draw();
   }
   if (!(await ask(`Delete all ${trades.length} trades, with their tags and notes? This can't be undone.`, { ok: "Delete", danger: true }))) return;
-  doc = { ...doc, fills: [], meta: {}, imports: [] };
-  await source.save(doc);
+  doc = { ...doc, fills: [], meta: {}, imports: [], days: {} };
+  await save();
   msg("");
   draw();
 };
 
-// ---------- one trade: chart, replay, tags ----------
-let cur = -1, tChart = null, tSeries = null, tMarkers = null, tLines = [], view = null, playTimer = null;
+// ---------- the picked trade: chart, replay, tags ----------
+let cur = -1, tChart = null, tSeries = null, tMarkers = null, tLines = [], view = null, playTimer = null, loadedId = null;
 const shift = (t, tz) => t + localTime(tz, t * 1000).offset; // the chart shows the exchange's own clock
 
-function openTrade(i) {
-  if (i < 0 || i >= order.length) return;
+// Picks a trade: highlights its row and fills the panel. `reveal` scrolls the panel into view.
+function select(id, reveal = false) {
+  const i = order.findIndex((x) => x.trade.id === id);
+  $("#detail").hidden = i < 0;
+  if (i < 0) return;
+  if (selId !== id) flush();
+  selId = id;
   cur = i;
+  $("#trades").querySelectorAll("tr.sel").forEach((tr) => tr.classList.remove("sel"));
+  const row = $("#trades").querySelector(`tr[data-i="${i}"]`);
+  if (row) {
+    row.classList.add("sel");
+    const box = $(".jn-scroll"), top = row.offsetTop - box.querySelector("thead").offsetHeight;
+    if (top < box.scrollTop || row.offsetTop + row.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = top - box.clientHeight / 3;
+  }
+  if (ui.perf === "excursion") $("#pExcursion").querySelectorAll("circle").forEach((c) => c.setAttribute("r", c.dataset.id === id ? 7 : 5));
   const x = order[i], t = x.trade;
-  const dlg = $("#tradeDlg");
-  if (!dlg.open) dlg.showModal();
   const name = source.name(t.sym);
-  $("#dTitle").innerHTML = `<b>${esc(label(t.sym))}</b> <span class="muted">${esc(name || market(t.sym))}</span> <span class="jn-side ${t.side > 0 ? "long" : "short"}">${t.side > 0 ? "Long" : "Short"}</span> <span class="muted">${when(t.entryTime, t.sym, !t.dateOnly)}${t.exitTime ? ` → ${when(t.exitTime, t.sym, !t.dateOnly)}` : " · still open"}</span>`;
+  const pnl = t.open && !t.exits.length ? "" : `<span class="pnl ${cls(t.net)}">${money(t.net, t.cur)}</span>`;
+  $("#dTitle").innerHTML = `<b>${esc(label(t.sym))}</b><span class="jn-side big ${t.side > 0 ? "long" : "short"}">${t.side > 0 ? "LONG" : "SHORT"}</span>${pnl}<span class="muted">${esc(name || market(t.sym))} · ${when(t.entryTime, t.sym, !t.dateOnly)}${t.exitTime ? ` → ${when(t.exitTime, t.sym, !t.dateOnly)}` : " · still open"}</span>`;
   $("#dPrev").disabled = i === 0;
   $("#dNext").disabled = i === order.length - 1;
-  const plan = candlePlan(t, NOW());
   const a = $("#dOpenChart");
-  a.hidden = DEMO;
+  a.hidden = DEMO || isDerivative(t.sym);
   a.href = `/chart?symbol=${encodeURIComponent(t.sym)}&tf=${chartTf(t)}&replay=${t.entryTime}`;
   drawSide();
-  loadTradeChart(x, plan);
+  if (loadedId !== id) {
+    loadedId = id;
+    loadTradeChart(x, candlePlan(t, NOW()));
+  }
+  if (reveal) $("#detail").scrollIntoView({ behavior: "smooth", block: "start" });
 }
+const move = (d) => cur >= 0 && order[cur + d] && select(order[cur + d].trade.id);
 
 // The finest timeframe on which the main chart (3000 bars by default) still reaches back to the trade.
 function chartTf(t) {
@@ -569,31 +903,33 @@ function drawSide() {
   x.r = rOf(t, m, doc.settings);
   const risk = riskOf(t, m, doc.settings);
   const e = m.exc;
-  const move = t.exitTime ? t.side * (t.avgExit - t.avgEntry) : null;
+  const mv = t.exitTime ? t.side * (t.avgExit - t.avgEntry) : null;
   // How much of the best price the trade saw it kept: only meaningful for a trade that made money.
-  const captured = e && e.mfe > 0 && move > 0 ? Math.min(1, move / e.mfe) : null;
-  const row = (k, v, c = "") => `<div><span>${k}</span><b class="${c}">${v}</b></div>`;
+  const captured = e && e.mfe > 0 && mv > 0 ? Math.min(1, mv / e.mfe) : null;
+  const cell = (k, v, c = "", wide = false) => `<div class="${wide ? "wide" : ""}"><span>${k}</span><b class="${c}">${v}</b></div>`;
   $("#dNums").innerHTML = [
-    row("Net P&amp;L", t.open && !t.exits.length ? "—" : money(t.net, t.cur), cls(t.net)),
-    row("R", `${fmtR(x.r)}${risk?.from === "default" ? ` <small class="muted">from the ${doc.settings.defaultStopPct}% default stop</small>` : ""}`, cls(x.r)),
-    row("Entry", `${fmtPx(t.avgEntry)} <small class="muted">× ${qtyText(t.qty)}</small>`),
-    row("Exit", t.open ? `<span class="muted">open, ${qtyText(t.openQty)} left</span>` : fmtPx(t.avgExit)),
-    row("1R", risk ? `${money(risk.risk, t.cur, false)} <small class="muted">(${fmtPx(risk.perUnit)} a unit)</small>` : "—"),
-    row("MAE", e ? `${e.approx ? "≈" : ""}${fmtPx(e.mae)} <small class="muted">${excText(x, "mae")}</small>` : "—"),
-    row("MFE", e ? `${e.approx ? "≈" : ""}${fmtPx(e.mfe)} <small class="muted">${excText(x, "mfe")}</small>` : "—"),
-    ...(captured == null ? [] : [row("Captured", `${Math.round(captured * 100)}% <small class="muted">of the best move</small>`)]),
-    row("Held", held(t)),
-    row("Fees", money(t.fees, t.cur, false)),
-  ].join("") + (e?.approx ? `<p class="muted jn-small-note">≈ ${t.dateOnly ? "The file has dates only, so" : `Only ${e.tf} bars are kept for these dates, so`} MAE and MFE include each whole bar.</p>` : "");
+    cell("R", `${fmtR(x.r)}${risk?.from === "default" ? ` <small>${doc.settings.defaultStopPct}% stop</small>` : ""}`, cls(x.r)),
+    cell("Net", t.open && !t.exits.length ? "—" : money(t.net, t.cur), cls(t.net)),
+    cell("Entry", `${fmtPx(t.avgEntry)} <small>× ${qtyText(t.qty)}</small>`),
+    cell("Exit", t.open ? `<small>open, ${qtyText(t.openQty)} left</small>` : fmtPx(t.avgExit)),
+    cell("MAE", e ? `<span class="down">${excText(x, "mae")}</span>` : "—"),
+    cell("MFE", e ? `<span class="up">${excText(x, "mfe")}</span>` : "—"),
+    cell("1R", risk ? money(risk.risk, t.cur, false) : "—"),
+    cell("Held", held(t)),
+    cell(t.estCharges ? "Fees + charges" : "Fees", `${money(t.fees, t.cur, false)}${t.estCharges ? " <small>est.</small>" : ""}`),
+    cell("Captured", captured == null ? "—" : `${Math.round(captured * 100)}% <small>of best</small>`),
+  ].join("") + (e?.approx ? `<p class="jn-small-note">≈ ${t.dateOnly ? "The file has dates only, so" : `Only ${e.tf} bars are kept for these dates, so`} MAE and MFE include each whole bar.</p>` : "")
+    + (t.src === "zerodha" && doc.settings.indiaCharges === false ? `<p class="jn-small-note">Before charges: the Zerodha tradebook doesn't include them.</p>` : "");
   $("#dStop").value = m.stop ?? "";
-  $("#dStop").placeholder = risk?.from === "default" ? `none (default ${fmtPx(t.avgEntry - t.side * risk.perUnit)})` : "none";
+  $("#dStop").placeholder = risk?.from === "default" ? `${fmtPx(t.avgEntry - t.side * risk.perUnit)} (default)` : "none";
   const setups = [...new Set([...(doc.settings.setups || []), ...(m.setup ? [m.setup] : [])])];
   $("#dSetups").innerHTML = setups.map((s) => `<button class="chip ${m.setup === s ? "active" : ""}" data-s="${esc(s)}">${esc(s)}</button>`).join("") + `<button class="chip jn-add" data-add="setup" title="A new setup">+</button>`;
   const mis = [...new Set([...(doc.settings.mistakes || []), ...(m.mistakes || [])])];
   $("#dMistakes").innerHTML = mis.map((s) => `<button class="chip jn-mis ${m.mistakes?.includes(s) ? "active" : ""}" data-m="${esc(s)}">${esc(s)}</button>`).join("") + `<button class="chip jn-add" data-add="mistake" title="A new mistake tag">+</button>`;
   if (document.activeElement !== $("#dNote")) $("#dNote").value = m.note || "";
   const fills = [...t.entries.map((f) => ({ ...f, in: true })), ...t.exits.map((f) => ({ ...f, in: false }))].sort((a, b) => a.t - b.t);
-  $("#dFills").innerHTML = `<div class="lbl">Fills</div>${fills.map((f) => `<div><span>${when(f.t, t.sym, !t.dateOnly)}</span><span>${(f.in ? t.side : -t.side) > 0 ? "Buy" : "Sell"} ${qtyText(f.qty)} @ ${fmtPx(f.price)}</span></div>`).join("")}`;
+  $("#dFills").innerHTML = `<div class="jn-fills">${fills.map((f) => `<div><span>${when(f.t, t.sym, !t.dateOnly)}</span><span>${(f.in ? t.side : -t.side) > 0 ? "Buy" : "Sell"} ${qtyText(f.qty)} @ ${fmtPx(f.price)}</span></div>`).join("")}</div>`;
+  $(".jn-fillbox summary").textContent = `Fills · ${fills.length}`;
 }
 
 function edited() {
@@ -603,7 +939,7 @@ function edited() {
   drawSide();
   drawPriceLines();
   saveSoon();
-  // The page behind updates once the dialog closes, so the open trade doesn't jump in the order.
+  refreshSoon();
 }
 $("#dStop").oninput = (e) => {
   const v = Number(e.target.value);
@@ -662,24 +998,15 @@ $("#dMistakes").onclick = (e) => {
   setMeta(id, { mistakes: [...set] });
   edited();
 };
-$("#dPrev").onclick = () => openTrade(cur - 1);
-$("#dNext").onclick = () => openTrade(cur + 1);
-$("#dClose").onclick = () => $("#tradeDlg").close();
-$("#tradeDlg").addEventListener("close", () => {
-  stopPlay();
-  flush();
-  draw();
-});
-$("#tradeDlg").addEventListener("click", (e) => {
-  if (e.target === $("#tradeDlg")) $("#tradeDlg").close(); // a click on the backdrop
-});
+$("#dPrev").onclick = () => move(-1);
+$("#dNext").onclick = () => move(1);
 document.addEventListener("keydown", (e) => {
-  if (!$("#tradeDlg").open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
-  if (e.key === "ArrowLeft") openTrade(cur - 1);
-  else if (e.key === "ArrowRight") openTrade(cur + 1);
+  if ($("#content").hidden || $("#setDlg").open || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === "ArrowUp" || e.key === "ArrowLeft" || e.key === "k") move(-1);
+  else if (e.key === "ArrowDown" || e.key === "ArrowRight" || e.key === "j") move(1);
   else if (e.key === ",") step(-1);
   else if (e.key === ".") step(1);
-  else if (e.key === " ") { e.preventDefault(); togglePlay(); }
+  else if (e.key === " ") togglePlay();
   else return;
   e.preventDefault();
 });
@@ -691,7 +1018,7 @@ async function loadTradeChart(x, plan) {
   const t = x.trade, tz = tzOf(t.sym), el = $("#dChart");
   view = null;
   $("#dReplay").hidden = true;
-  if (!LW) return (el.innerHTML = `<p class="muted jn-chartmsg">The chart library didn't load. An ad blocker is the usual cause.</p>`);
+  if (!LW) return (el.innerHTML = `<p class="jn-chartmsg">The chart library didn't load. An ad blocker is the usual cause.</p>`);
   if (!tChart) {
     tChart = LW.createChart(el, { autoSize: true, ...chartTheme(), crosshair: { mode: LW.CrosshairMode.Normal }, timeScale: { borderColor: css("--chart-border"), timeVisible: plan.sec < 86400, secondsVisible: false, rightOffset: 6 } });
     tSeries = tChart.addSeries(LW.CandlestickSeries, { upColor: css("--up"), downColor: css("--down"), borderVisible: false, wickUpColor: css("--up"), wickDownColor: css("--down"), priceLineVisible: false, lastValueVisible: false });
@@ -702,19 +1029,20 @@ async function loadTradeChart(x, plan) {
   tMarkers.setMarkers([]);
   tLines.forEach((l) => tSeries.removePriceLine(l));
   tLines = [];
+  if (isDerivative(t.sym)) return el.insertAdjacentHTML("beforeend", `<p class="jn-chartmsg">OpenWick has no price history for futures and options contracts, so this trade has no chart. Its numbers, tags and stats work as usual.</p>`);
   const token = {};
   loadTradeChart.token = token;
   let res;
   try {
     res = await candlesFor(t.sym, plan.tf, plan.limit);
   } catch (e) {
-    if (loadTradeChart.token === token) el.insertAdjacentHTML("beforeend", `<p class="muted jn-chartmsg">${esc(e.message)}</p>`);
+    if (loadTradeChart.token === token) el.insertAdjacentHTML("beforeend", `<p class="jn-chartmsg">${esc(e.message)}</p>`);
     return;
   }
   if (loadTradeChart.token !== token) return;
   const all = res.candles;
   const entryIdx = all.findLastIndex((b) => b.time <= t.entryTime);
-  if (entryIdx < 0) return el.insertAdjacentHTML("beforeend", `<p class="muted jn-chartmsg">The price history for ${esc(label(t.sym))} on ${plan.tf} bars doesn't go back to this trade.</p>`);
+  if (entryIdx < 0) return el.insertAdjacentHTML("beforeend", `<p class="jn-chartmsg">The price history for ${esc(label(t.sym))} on ${plan.tf} bars doesn't go back to this trade.</p>`);
   const exitIdx = t.exitTime ? Math.max(entryIdx, all.findLastIndex((b) => b.time <= t.exitTime)) : all.length - 1;
   const from = Math.max(0, entryIdx - 60), to = Math.min(all.length - 1, exitIdx + 25);
   const bars = all.slice(from, to + 1);
@@ -724,8 +1052,8 @@ async function loadTradeChart(x, plan) {
   const data = bars.map((b) => ({ time: shift(b.time, tz), open: b.open, high: b.high, low: b.low, close: b.close }));
   const at = (time) => data[Math.max(0, bars.findLastIndex((b) => b.time <= time))]?.time;
   const markers = [];
-  for (const f of t.entries) markers.push({ raw: f.t, time: at(f.t), position: t.side > 0 ? "belowBar" : "aboveBar", shape: t.side > 0 ? "arrowUp" : "arrowDown", color: css("--accent"), text: `${t.side > 0 ? "Buy" : "Short"} ${qtyText(f.qty)}` });
-  for (const f of t.exits) markers.push({ raw: f.t, time: at(f.t), position: t.side > 0 ? "aboveBar" : "belowBar", shape: t.side > 0 ? "arrowDown" : "arrowUp", color: t.net >= 0 ? css("--up") : css("--down"), text: `${t.side > 0 ? "Sell" : "Cover"} ${qtyText(f.qty)}` });
+  for (const f of t.entries) markers.push({ time: at(f.t), position: t.side > 0 ? "belowBar" : "aboveBar", shape: t.side > 0 ? "arrowUp" : "arrowDown", color: css("--accent"), text: `${t.side > 0 ? "Buy" : "Short"} ${qtyText(f.qty)}` });
+  for (const f of t.exits) markers.push({ time: at(f.t), position: t.side > 0 ? "aboveBar" : "belowBar", shape: t.side > 0 ? "arrowDown" : "arrowUp", color: t.net >= 0 ? css("--up") : css("--down"), text: `${t.side > 0 ? "Sell" : "Cover"} ${qtyText(f.qty)}` });
   markers.sort((a, b) => a.time - b.time);
   view = { x, plan, data, markers, unit, entryAt: entryIdx - from, exitAt: exitIdx - from, n: data.length, shown: data.length, tz };
   tChart.applyOptions({ timeScale: { timeVisible: plan.sec < 86400 } });
@@ -761,19 +1089,19 @@ function showUpTo(n) {
   view.shown = Math.max(1, Math.min(view.n, n));
   const last = view.data[view.shown - 1];
   tSeries.setData(view.data.slice(0, view.shown));
-  tMarkers.setMarkers(view.markers.filter((mk) => mk.time <= last.time).map(({ raw, ...mk }) => mk));
+  tMarkers.setMarkers(view.markers.filter((mk) => mk.time <= last.time));
   drawPriceLines();
   const t = view.x.trade;
   const i = view.shown - 1;
   let info = "";
-  if (view.shown >= view.n) info = "The whole trade. Replay it bar by bar with the buttons, or the , and . keys.";
-  else if (i < view.entryAt) info = `${view.entryAt - i} bar${view.entryAt - i === 1 ? "" : "s"} before the entry`;
+  if (view.shown >= view.n) info = `${view.plan.tf} bars · whole trade · press space to replay`;
+  else if (i < view.entryAt) info = `${view.entryAt - i} bar${view.entryAt - i === 1 ? "" : "s"} to entry`;
   else if (i <= view.exitAt || t.open) {
     const close = last.close / view.unit;
     const risk = riskOf(t, metaOf(t.id), doc.settings);
     const open = t.side * (close - t.avgEntry);
-    info = `In the trade, bar ${i - view.entryAt + 1}${t.open ? "" : ` of ${view.exitAt - view.entryAt + 1}`} · open ${risk ? fmtR(open / risk.perUnit) : `${((open / t.avgEntry) * 100).toFixed(2)}%`}`;
-  } else info = `${i - view.exitAt} bar${i - view.exitAt === 1 ? "" : "s"} after the exit`;
+    info = `bar ${i - view.entryAt + 1}${t.open ? "" : `/${view.exitAt - view.entryAt + 1}`} in trade · open ${risk ? fmtR(open / risk.perUnit) : `${((open / t.avgEntry) * 100).toFixed(2)}%`}`;
+  } else info = `${i - view.exitAt} bar${i - view.exitAt === 1 ? "" : "s"} after exit`;
   $("#dReplayInfo").textContent = info;
   if (view.shown < view.n) {
     const r = tChart.timeScale().getVisibleLogicalRange();
@@ -789,12 +1117,14 @@ function stopPlay() {
   clearInterval(playTimer);
   playTimer = null;
   $(".jn-play").classList.remove("on");
+  $(".jn-play").innerHTML = `<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg>`;
 }
 function togglePlay() {
   if (!view) return;
   if (playTimer) return stopPlay();
   if (view.shown >= view.n) replayStart();
   $(".jn-play").classList.add("on");
+  $(".jn-play").innerHTML = `<svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>`;
   playTimer = setInterval(() => {
     if (view.shown >= view.n) return stopPlay();
     showUpTo(view.shown + 1);
@@ -825,14 +1155,12 @@ onTheme = () => {
   for (const c of [curveChart, tChart]) c?.applyOptions(chartTheme());
   tSeries?.applyOptions({ upColor: css("--up"), downColor: css("--down"), wickUpColor: css("--up"), wickDownColor: css("--down") });
   if (view) showUpTo(view.shown);
-  if (curveChart) drawCurve();
+  if (curveChart && ui.perf === "equity") drawCurve();
 };
 
+// /journal?trade=<id> picks one trade (from the chart's trade markers); otherwise the newest.
+selId = new URLSearchParams(location.search).get("trade");
 draw();
+if (doc.fills.length) saved(false);
+if (await loadFx()) draw();
 fillExcursions();
-// /journal?trade=<id> opens one trade (from the chart's trade markers).
-const want = new URLSearchParams(location.search).get("trade");
-if (want) {
-  const i = order.findIndex((x) => x.trade.id === want);
-  if (i >= 0) openTrade(i);
-}

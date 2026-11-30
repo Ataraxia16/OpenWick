@@ -11,10 +11,15 @@
 import { fromExchangeTicker } from "../js/watchlist-io.js";
 import { EXCHANGES, exchangeOf, localTime } from "./markets.js";
 
-export const BROKERS = { zerodha: "Zerodha", ibkr: "Interactive Brokers", generic: "CSV" };
+export const BROKERS = {
+  zerodha: "Zerodha", ibkr: "Interactive Brokers", binance: "Binance", coinbase: "Coinbase", robinhood: "Robinhood",
+  schwab: "Charles Schwab", webull: "Webull", trading212: "Trading 212", groww: "Groww", generic: "CSV",
+};
 export const DEFAULT_SETTINGS = {
   defaultStopPct: 2, // trades without a stop count 1R as this far from the entry
+  indiaCharges: true, // add estimated Indian charges (brokerage, STT, stamp duty, GST…) to Zerodha trades
   ibkrTz: "America/New_York", // the time zone IBKR writes times in: your account's, New York by default
+  base: "", // the currency totals are shown in; empty = the one most of your trades are in
   setups: ["Breakout", "Pullback", "Reversal", "Gap and go", "Range"],
   mistakes: ["Moved stop", "FOMO entry", "Early exit", "Oversized", "No plan", "Revenge trade", "Chased"],
 };
@@ -22,14 +27,17 @@ export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 const num = (v) => {
-  const n = parseFloat(String(v ?? "").replace(/[₹$£€¥,\s]|HK\$/g, ""));
-  return Number.isFinite(n) ? n : NaN;
+  const t = String(v ?? "").trim();
+  const n = parseFloat(t.replace(/[₹$£€¥,\s()]|HK\$/g, ""));
+  return Number.isFinite(n) ? (/^\(.*\)$/.test(t) ? -n : n) : NaN;
 };
 const bad = (m) => new Error(m);
 
 // ---------- time ----------
 // The exchange's time zone for a symbol; crypto, forex and unknown markets use UTC.
-export const tzOf = (sym) => EXCHANGES[exchangeOf(sym)]?.tz || "UTC";
+export const tzOf = (sym) => (/^(NFO|BFO):/.test(sym) ? "Asia/Kolkata" : EXCHANGES[exchangeOf(sym)]?.tz || "UTC");
+// Futures and options (Zerodha's NFO/BFO rows): counted in the stats, but no price history to chart.
+export const isDerivative = (sym) => /^(NFO|BFO):/.test(String(sym));
 
 // A wall-clock time in a time zone -> unix seconds.
 export function zonedToUnix(y, mo, d, h = 0, mi = 0, s = 0, tz = "UTC") {
@@ -148,16 +156,19 @@ const colOf = (h, ...names) => {
   }
   return -1;
 };
+// "Buy", "BOT", "Market buy", "Advanced Trade Sell", "Sell Short", "Buy to Cover" -> +1 / -1; 0 for
+// anything else (dividends, deposits, transfers).
 const sideOf = (v) => {
   const s = norm(v);
-  if (/^(b|buy|bot|bought|long|buytoopen|buytocover|cover)/.test(s)) return 1;
-  if (/^(s|sell|sld|sold|short|selltoclose|sellshort)/.test(s)) return -1;
+  if (/^(b|bot|bought|long)$/.test(s) || /buy|cover/.test(s)) return 1;
+  if (/^(s|sld|sold)$/.test(s) || /sell|short/.test(s)) return -1;
   return 0;
 };
 
-// Which broker wrote these rows: "zerodha", "ibkr", "ibkr-statement", "generic" or null.
+// Which broker wrote these rows: "zerodha", "ibkr", "ibkr-statement", one of FILES, "generic" or null.
 export function detectBroker(rows) {
   if (rows.some((r) => r[0] === "Trades" && r[1] === "Header")) return "ibkr-statement";
+  for (const [id, f] of Object.entries(FILES)) if (headerAt(rows, f.test) >= 0) return id;
   const i = headerAt(rows, (h) => h.includes("symbol") || h.includes("instrument") || h.includes("ticker"));
   if (i < 0) return null;
   const h = rows[i].map(norm);
@@ -170,7 +181,8 @@ export function detectBroker(rows) {
 export function readFills(rows, opts = {}) {
   const broker = detectBroker(rows);
   if (!broker) throw bad("Couldn't find a header row with a Symbol column. See the formats listed next to the import button.");
-  const out = broker === "ibkr-statement" ? ibStatement(rows, opts) : broker === "ibkr" ? ibFlex(rows, opts) : broker === "zerodha" ? zerodha(rows, opts) : generic(rows, opts);
+  const out = broker === "ibkr-statement" ? ibStatement(rows, opts) : broker === "ibkr" ? ibFlex(rows, opts) : broker === "zerodha" ? zerodha(rows, opts)
+    : FILES[broker] ? tabular(rows, FILES[broker].test, FILES[broker].row, opts) : generic(rows, opts);
   if (!out.fills.length) throw bad(`No trades found in this ${BROKERS[broker.replace("-statement", "")]} file.${out.skipped.length ? ` ${summarise(out.skipped)}` : ""}`);
   return { broker: broker.replace("-statement", ""), ...out };
 }
@@ -194,13 +206,19 @@ function zerodha(rows, { tz } = {}) {
   const fills = [], skipped = [];
   for (const r of rows.slice(i + 1)) {
     if (!r[c.sym]) continue;
-    if (c.seg >= 0 && r[c.seg] && !/^eq$/i.test(String(r[c.seg]).trim())) { skipped.push("futures and options rows"); continue; }
+    const seg = String(c.seg >= 0 ? r[c.seg] || "EQ" : "EQ").trim().toUpperCase();
     const ex = String(r[c.ex] || "NSE").trim().toUpperCase();
-    const sym = symbolId(String(r[c.sym]).trim(), { exchange: ex === "BSE" ? "BSE" : "NSE" });
+    const code = String(r[c.sym]).trim().toUpperCase();
+    let sym, kind;
+    if (seg === "EQ") sym = symbolId(code, { exchange: ex === "BSE" ? "BSE" : "NSE" });
+    else if (/^(FO|F&O|NFO|BFO)$/.test(seg) || ["NFO", "BFO"].includes(ex)) {
+      sym = `${ex === "BFO" ? "BFO" : "NFO"}:${code}`;
+      kind = /FUT$/.test(code) ? "fut" : "opt";
+    } else { skipped.push("currency and commodity rows"); continue; }
     const when = parseWhen((c.time >= 0 && r[c.time]) || r[c.date], tz || "Asia/Kolkata", "dmy");
     const qty = Math.abs(num(r[c.qty])), price = num(r[c.px]), side = sideOf(r[c.side]);
     if (!sym || !when || !(qty > 0) || !(price > 0) || !side) { skipped.push("unreadable rows"); continue; }
-    fills.push({ sym, t: when.t, dateOnly: when.dateOnly, side, qty, price, fee: 0, cur: "INR", src: "zerodha", id: r[c.id] ? String(r[c.id]).trim() : undefined });
+    fills.push({ sym, t: when.t, dateOnly: when.dateOnly, side, qty, price, fee: 0, cur: "INR", src: "zerodha", id: r[c.id] ? String(r[c.id]).trim() : undefined, ...(kind ? { kind } : {}) });
   }
   return { fills, skipped };
 }
@@ -297,6 +315,111 @@ function generic(rows, { tz } = {}) {
   return { fills, skipped };
 }
 
+// ---------- other brokers' files ----------
+// Each reads one row through `at(...column names)` and returns a fill, a reason to leave the row out,
+// or nothing (a row that isn't a trade at all). Written from each broker's documented export.
+function tabular(rows, test, readRow, opts = {}) {
+  const i = headerAt(rows, test);
+  const h = rows[i].map(norm);
+  const fills = [], skipped = [];
+  for (const r of rows.slice(i + 1)) {
+    if (!r.some((x) => String(x ?? "").trim())) continue;
+    const at = (...n) => { const k = colOf(h, ...n); return k >= 0 ? r[k] : undefined; };
+    const f = readRow(at, opts);
+    if (!f) continue;
+    if (typeof f === "string") { skipped.push(f); continue; }
+    if (!f.sym || !f.when || !(f.qty > 0) || !(f.price > 0) || !f.side) { skipped.push("unreadable rows"); continue; }
+    fills.push({ sym: f.sym, t: f.when.t, dateOnly: f.when.dateOnly, side: f.side, qty: f.qty, price: f.price, fee: Math.abs(f.fee || 0), cur: f.cur, src: f.src, ...(f.id ? { id: String(f.id).trim() } : {}) });
+  }
+  return { fills, skipped };
+}
+const usStock = (code) => {
+  const c = String(code || "").trim().toUpperCase();
+  if (!c) return null;
+  if (/\s/.test(c.trim()) || /\d{6}[CP]\d/.test(c)) return "options rows";
+  return `US:${c.replace(/\./g, "-")}`;
+};
+const QUOTES = ["USDT", "USDC", "FDUSD", "BUSD", "TUSD", "USD", "EUR", "BTC", "ETH", "BNB"];
+export const FILES = {
+  // Binance → Orders → Trade History → Export (spot). Times are UTC; the fee is in the coin it names.
+  binance: {
+    test: (h) => h.includes("pair") && h.includes("executed") && h.some((x) => x.startsWith("date")),
+    row: (at) => {
+      const pair = String(at("pair") || "").toUpperCase().replace(/[-/_]/g, "");
+      const quote = QUOTES.find((q) => pair.endsWith(q) && pair.length > q.length);
+      const price = num(at("price")), qty = num(at("executed"));
+      const feeText = String(at("fee") || ""), feeUnit = feeText.replace(/[\d.,\s-]/g, "").toUpperCase();
+      const fee = num(feeText) * (feeUnit === quote ? 1 : quote && feeUnit === pair.slice(0, -quote.length) ? price : 0);
+      return { sym: `BINANCE:${pair}`, when: parseWhen(at("dateutc", "date", "time"), "UTC"), side: sideOf(at("side")), qty, price, fee: fee || 0, cur: /^USD/.test(quote || "") ? "USD" : quote || "USD", src: "binance" };
+    },
+  },
+  // Coinbase → Statements → Transaction history (CSV). Only buys and sells; sends, receives and converts are left out.
+  coinbase: {
+    test: (h) => h.includes("transactiontype") && h.includes("asset") && h.includes("quantitytransacted"),
+    row: (at) => {
+      const side = sideOf(at("transactiontype"));
+      if (!side) return "transfers and other rows";
+      const cur = String(at("spotpricecurrency", "pricecurrency") || "USD").toUpperCase();
+      return { sym: `COINBASE:${String(at("asset")).toUpperCase()}-${cur}`, when: parseWhen(at("timestamp"), "UTC"), side, qty: Math.abs(num(at("quantitytransacted"))), price: num(at("spotpriceattransaction", "priceattransaction")), fee: num(at("feesandorspread", "fees")) || 0, cur, src: "coinbase", id: at("id") };
+    },
+  },
+  // Robinhood → Account → Reports and statements → Reports (CSV). Dates only, no times.
+  robinhood: {
+    test: (h) => h.includes("activitydate") && h.includes("transcode") && h.includes("instrument"),
+    row: (at) => {
+      const code = String(at("transcode") || "").trim().toUpperCase();
+      if (!["BUY", "SELL"].includes(code)) return code ? "dividends, transfers and other rows" : null;
+      const sym = usStock(at("instrument"));
+      if (sym === "options rows") return sym;
+      return { sym, when: parseWhen(at("activitydate"), "America/New_York", "mdy"), side: code === "BUY" ? 1 : -1, qty: Math.abs(num(at("quantity"))), price: num(at("price")), fee: 0, cur: "USD", src: "robinhood" };
+    },
+  },
+  // Charles Schwab → Accounts → History → Export (CSV). Dates only.
+  schwab: {
+    test: (h) => h.includes("action") && h.includes("feescomm") && h.includes("symbol"),
+    row: (at) => {
+      const side = sideOf(at("action"));
+      if (!side || /reinvest|dividend|interest|journal/i.test(at("action"))) return "dividends, transfers and other rows";
+      const sym = usStock(at("symbol"));
+      if (sym === "options rows" || /option|call|put/i.test(at("action"))) return "options rows";
+      return { sym, when: parseWhen(String(at("date") || "").split(" as of ")[0], "America/New_York", "mdy"), side, qty: Math.abs(num(at("quantity"))), price: num(at("price")), fee: num(at("feescomm")) || 0, cur: "USD", src: "schwab" };
+    },
+  },
+  // Webull → Orders → Export (CSV): filled orders, New York time.
+  webull: {
+    test: (h) => h.includes("filledtime") && h.includes("side") && (h.includes("avgprice") || h.includes("price")),
+    row: (at) => {
+      if (at("status") && !/^filled/i.test(at("status"))) return null;
+      const sym = usStock(at("symbol"));
+      if (sym === "options rows") return sym;
+      return { sym, when: parseWhen(at("filledtime"), "America/New_York", "mdy"), side: sideOf(at("side")), qty: Math.abs(num(at("filled", "filledqty", "totalqty"))), price: num(at("avgprice", "price")), fee: 0, cur: "USD", src: "webull" };
+    },
+  },
+  // Trading 212 → History → Export (CSV). Times are UTC; London prices in pence become pounds.
+  trading212: {
+    test: (h) => h.includes("action") && h.includes("noofshares") && h.includes("priceshare"),
+    row: (at) => {
+      const side = /buy|sell/i.test(at("action")) ? sideOf(at("action")) : 0;
+      if (!side) return "dividends, deposits and other rows";
+      let cur = String(at("currencypriceshare") || "USD").toUpperCase(), price = num(at("priceshare"));
+      if (cur === "GBX") { cur = "GBP"; price /= 100; }
+      const sym = symbolId(at("ticker"), { currency: cur === "GBP" ? "GBP" : cur });
+      const fee = ["currencyconversionfee", "transactionfee", "stampdutyreservetax", "frenchtransactiontax", "finrafee"].reduce((a, k) => a + (Math.abs(num(at(k))) || 0), 0);
+      return { sym, when: parseWhen(at("time"), "UTC"), side, qty: num(at("noofshares")), price, fee, cur, src: "trading212", id: at("id") };
+    },
+  },
+  // Groww → Reports → Stocks order history. Indian time; the price is the order's value over its quantity.
+  groww: {
+    test: (h) => h.includes("executiondateandtime") && h.includes("symbol") && h.includes("value"),
+    row: (at) => {
+      if (at("orderstatus") && !/execut|complete/i.test(at("orderstatus"))) return null;
+      const qty = num(at("quantity"));
+      const ex = String(at("exchange") || "NSE").toUpperCase();
+      return { sym: symbolId(at("symbol"), { exchange: ex === "BSE" ? "BSE" : "NSE" }), when: parseWhen(at("executiondateandtime"), "Asia/Kolkata", "dmy"), side: sideOf(at("type")), qty, price: num(at("value")) / qty, fee: 0, cur: "INR", src: "groww", id: at("exchangeorderid") };
+    },
+  },
+};
+
 // ---------- merging an import into what's saved ----------
 const fillKey = (f) => (f.id ? `${f.src}|${f.id}` : `${f.sym}|${f.t}|${f.side}|${f.qty}|${f.price}`);
 // New fills not already saved. Identical fills without a broker id count as a multiset, so a file
@@ -325,7 +448,7 @@ export function matchTrades(fills) {
     list.sort((a, b) => a.t - b.t || a.k - b.k);
     let pos = 0, cur = null;
     const open = (f, qty) => {
-      cur = { sym, side: f.side, cur: f.cur, entries: [], exits: [], dateOnly: false };
+      cur = { sym, side: f.side, cur: f.cur, src: f.src, ...(f.kind ? { kind: f.kind } : {}), entries: [], exits: [], dateOnly: false };
       add(f, qty, "entries");
     };
     const add = (f, qty, kind) => {
@@ -392,6 +515,43 @@ function finish(t, isOpen = false) {
     fees,
     net: gross - fees,
   };
+}
+
+// ---------- Indian charges (an estimate) ----------
+// Zerodha's tradebook has no charges in it, so P&L would look better than it was. This adds what the
+// published rates come to (late 2024 onwards): brokerage, STT, exchange and SEBI fees, stamp duty,
+// GST and the DP charge on delivery sales. Intraday = bought and sold the same Indian day. The
+// contract note is exact; this is usually within a few rupees of it.
+const istDay = (t) => Math.floor((t + 19800) / 86400);
+export function indiaCharges(t) {
+  const buys = t.side > 0 ? t.entries : t.exits, sells = t.side > 0 ? t.exits : t.entries;
+  const tv = (xs) => xs.reduce((a, x) => a + x.qty * x.price, 0);
+  const B = tv(buys), S = tv(sells), T = B + S;
+  const fills = [...t.entries, ...t.exits];
+  const capped = fills.reduce((a, x) => a + Math.min(20, 0.0003 * x.qty * x.price), 0);
+  const bse = /\.BO$|^BFO:/.test(t.sym);
+  const intraday = !t.open && istDay(t.entryTime) === istDay(t.exitTime);
+  let brokerage, stt, txn, stamp, dp = 0;
+  if (t.kind === "opt") [brokerage, stt, txn, stamp] = [20 * fills.length, 0.001 * S, 0.0003503 * T, 0.00003 * B];
+  else if (t.kind === "fut") [brokerage, stt, txn, stamp] = [capped, 0.0002 * S, 0.0000173 * T, 0.00002 * B];
+  else if (intraday) [brokerage, stt, txn, stamp] = [capped, 0.00025 * S, (bse ? 0.0000375 : 0.0000297) * T, 0.00003 * B];
+  else {
+    [brokerage, stt, txn, stamp] = [0, 0.001 * T, (bse ? 0.0000375 : 0.0000297) * T, 0.00015 * B];
+    dp = 15.34 * new Set(sells.map((x) => istDay(x.t))).size;
+  }
+  const sebi = T * 1e-6;
+  return brokerage + stt + txn + stamp + sebi + 0.18 * (brokerage + txn + sebi) + dp;
+}
+// Adds the estimate to Zerodha trades (in place) when the setting is on.
+export function applyCharges(trades, settings = DEFAULT_SETTINGS) {
+  if (settings.indiaCharges === false) return trades;
+  for (const t of trades) {
+    if (t.src !== "zerodha" || t.cur !== "INR") continue;
+    t.estCharges = indiaCharges(t);
+    t.fees += t.estCharges;
+    t.net -= t.estCharges;
+  }
+  return trades;
 }
 
 // ---------- risk and R ----------
@@ -494,6 +654,54 @@ export function equityCurve(rows) {
     return { time: x.trade.exitTime, r, money: { ...money }, id: x.trade.id };
   });
   return { points, maxDrawdownR: maxDd };
+}
+
+// The exchange's calendar date of a moment, "2026-11-18".
+export function dayKey(t, sym) {
+  return new Date((t + localTime(tzOf(sym), t * 1000).offset) * 1000).toISOString().slice(0, 10);
+}
+// Closed trades by the day they closed: { "2026-11-18": { n, wins, r, net: { USD: … } } }.
+export function dailyPnl(rows) {
+  const days = {};
+  for (const x of rows) {
+    if (x.trade.open) continue;
+    const d = (days[dayKey(x.trade.exitTime, x.trade.sym)] ||= { n: 0, wins: 0, r: 0, net: {} });
+    d.n++;
+    if (x.trade.net > 0) d.wins++;
+    if (x.r != null) d.r += x.r;
+    d.net[x.trade.cur] = (d.net[x.trade.cur] || 0) + x.trade.net;
+  }
+  return days;
+}
+// Longest and current runs of winning and losing trades, in the order they closed.
+export function streaks(rows) {
+  const closed = rows.filter((x) => !x.trade.open).sort((a, b) => a.trade.exitTime - b.trade.exitTime);
+  let win = 0, loss = 0, bestWin = 0, worstLoss = 0;
+  for (const x of closed) {
+    if (x.trade.net > 0) { win++; loss = 0; } else { loss++; win = 0; }
+    bestWin = Math.max(bestWin, win);
+    worstLoss = Math.max(worstLoss, loss);
+  }
+  return { bestWin, worstLoss, current: win ? win : -loss };
+}
+// Average time in a trade for winners and for losers, in seconds.
+export function holdTimes(rows) {
+  const avg = (xs) => (xs.length ? xs.reduce((a, x) => a + (x.trade.exitTime - x.trade.entryTime), 0) / xs.length : null);
+  const closed = rows.filter((x) => !x.trade.open);
+  return { winners: avg(closed.filter((x) => x.trade.net > 0)), losers: avg(closed.filter((x) => x.trade.net <= 0)) };
+}
+// How many trades ended in each band of R: [{ from: -1.5, to: -1, n }, …], `step` R wide.
+export function rHistogram(rows, step = 0.5) {
+  const rs = rows.filter((x) => !x.trade.open && x.r != null).map((x) => x.r);
+  if (!rs.length) return [];
+  const lo = Math.max(-5, Math.floor(Math.min(...rs) / step) * step), hi = Math.min(10, Math.ceil(Math.max(...rs) / step) * step);
+  const bins = [];
+  for (let a = lo; a < hi || bins.length === 0; a += step) bins.push({ from: +a.toFixed(4), to: +(a + step).toFixed(4), n: 0 });
+  for (const r of rs) {
+    const k = Math.min(bins.length - 1, Math.max(0, Math.floor((Math.min(Math.max(r, lo), hi - 1e-9) - lo) / step)));
+    bins[k].n++;
+  }
+  return bins;
 }
 
 // Group key for each breakdown. Weekday and hour are the exchange's local time at entry.

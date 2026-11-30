@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseCsv } from "../public/js/holdings-import.js";
 import {
+  indiaCharges, applyCharges, dailyPnl, streaks, holdTimes, rHistogram, dayKey, tzOf,
   readFills, detectBroker, parseWhen, zonedToUnix, symbolId, mergeFills, matchTrades, riskOf, rOf,
   excursion, candlePlan, tradeStats, equityCurve, breakdown,
 } from "../public/lib/journal.js";
@@ -18,13 +19,15 @@ const ZERODHA = `symbol,isin,trade_date,exchange,segment,series,trade_type,aucti
   TCS,INE467B01029,2025-03-17,BSE,EQ,A,buy,false,4.000000,3500.00,55004,1100004,2025-03-17T10:00:00
   NIFTY25MARFUT,,2025-03-17,NFO,FO,,buy,false,75,22500,55005,1100005,2025-03-17T10:01:00`;
 
-test("Zerodha tradebook: equity trades in Indian time, F&O left out", () => {
+test("Zerodha tradebook: equity and F&O trades in Indian time", () => {
   const rows = csv(ZERODHA);
   assert.equal(detectBroker(rows), "zerodha");
   const r = readFills(rows);
   assert.equal(r.broker, "zerodha");
-  assert.equal(r.fills.length, 4);
-  assert.deepEqual(r.skipped, ["futures and options rows"]);
+  assert.equal(r.fills.length, 5);
+  assert.deepEqual(r.skipped, []);
+  assert.equal(r.fills[4].sym, "NFO:NIFTY25MARFUT");
+  assert.equal(r.fills[4].kind, "fut");
   const f = r.fills[0];
   assert.equal(f.sym, "YAHOO:RELIANCE.NS");
   assert.equal(f.t, Date.UTC(2025, 2, 14, 3, 50, 11) / 1000); // 09:20:11 IST
@@ -261,4 +264,102 @@ test("the server keeps only clean journal data", async () => {
   assert.deepEqual(out.settings.setups, ["A"]);
   assert.equal(out.settings.ibkrTz, "America/New_York");
   assert.throws(() => clean({}), /fills/);
+});
+
+const brokerFile = (name, text) => {
+  const rows = csv(text);
+  const r = readFills(rows);
+  assert.equal(r.broker, name, `${name} detected`);
+  return r;
+};
+
+test("Binance trade history: pairs, UTC times, fees in the quote or the coin", () => {
+  const r = brokerFile("binance", `Date(UTC),Pair,Side,Price,Executed,Amount,Fee
+    2026-11-18 10:15:00,BTCUSDT,BUY,90000,0.0100BTC,900USDT,0.00001BTC
+    2026-11-18 14:00:00,BTCUSDT,SELL,91000,0.0100BTC,910USDT,0.91USDT`);
+  assert.deepEqual(r.fills.map((f) => [f.sym, f.side, f.qty, f.price]), [["BINANCE:BTCUSDT", 1, 0.01, 90000], ["BINANCE:BTCUSDT", -1, 0.01, 91000]]);
+  assert.equal(r.fills[0].t, Date.UTC(2026, 10, 18, 10, 15) / 1000);
+  assert.ok(Math.abs(r.fills[0].fee - 0.9) < 1e-9);
+  assert.equal(r.fills[1].fee, 0.91);
+});
+
+test("Coinbase transaction history: buys and sells only", () => {
+  const r = brokerFile("coinbase", `You can use this transaction report to inform your likely tax obligations.
+    ID,Timestamp,Transaction Type,Asset,Quantity Transacted,Price Currency,Price at Transaction,Subtotal,Total (inclusive of fees and/or spread),Fees and/or Spread,Notes
+    a1,2026-11-18 10:15:00 UTC,Buy,ETH,0.5,USD,$3000.00,$1500.00,$1510.00,$10.00,
+    a2,2026-11-19 10:15:00 UTC,Send,ETH,0.1,USD,$3100.00,,,,
+    a3,2026-11-20 10:15:00 UTC,Advanced Trade Sell,ETH,0.5,USD,$3200.00,$1600.00,$1595.00,$5.00,`);
+  assert.deepEqual(r.fills.map((f) => [f.sym, f.side, f.price, f.fee]), [["COINBASE:ETH-USD", 1, 3000, 10], ["COINBASE:ETH-USD", -1, 3200, 5]]);
+  assert.deepEqual(r.skipped, ["transfers and other rows"]);
+});
+
+test("Robinhood, Schwab and Webull: US shares, options and dividends left out", () => {
+  const rh = brokerFile("robinhood", `"Activity Date","Process Date","Settle Date","Instrument","Description","Trans Code","Quantity","Price","Amount"
+    "11/18/2026","11/18/2026","11/19/2026","AAPL","Apple","Buy","10","$230.00","($2,300.00)"
+    "11/19/2026","11/19/2026","11/20/2026","AAPL","Apple","Sell","10","$233.50","$2,335.00"
+    "11/20/2026","11/20/2026","11/20/2026","AAPL","Cash Div","CDIV","","","$2.50"`);
+  assert.deepEqual(rh.fills.map((f) => [f.sym, f.side, f.price, f.dateOnly]), [["US:AAPL", 1, 230, true], ["US:AAPL", -1, 233.5, true]]);
+  const sw = brokerFile("schwab", `"Date","Action","Symbol","Description","Quantity","Price","Fees & Comm","Amount"
+    "11/18/2026","Buy","MSFT","MICROSOFT","5","$410.00","","-$2,050.00"
+    "11/19/2026 as of 11/18/2026","Sell Short","TSLA","TESLA","3","$350.00","$0.02","$1,049.98"
+    "11/20/2026","Buy to Open","MSFT 12/18/2026 420.00 C","CALL","1","$5.00","$0.65","-$500.65"
+    "11/20/2026","Qualified Dividend","MSFT","MICROSOFT","","","","$4.00"`);
+  assert.deepEqual(sw.fills.map((f) => [f.sym, f.side, f.qty]), [["US:MSFT", 1, 5], ["US:TSLA", -1, 3]]);
+  assert.equal(sw.skipped.length, 2);
+  const wb = brokerFile("webull", `Name,Symbol,Side,Status,Filled,Total Qty,Price,Avg Price,Time-in-Force,Placed Time,Filled Time
+    NVIDIA,NVDA,Buy,Filled,20,20,@MKT,140.25,DAY,11/18/2026 09:31:00 EST,11/18/2026 09:31:02 EST
+    NVIDIA,NVDA,Sell,Cancelled,0,20,150,,GTC,11/18/2026 10:00:00 EST,`);
+  assert.equal(wb.fills.length, 1);
+  assert.equal(wb.fills[0].t, Date.UTC(2026, 10, 18, 14, 31, 2) / 1000);
+});
+
+test("Trading 212 and Groww", () => {
+  const t2 = brokerFile("trading212", `Action,Time,ISIN,Ticker,Name,No. of shares,Price / share,Currency (Price / share),Exchange rate,Total,Currency (Total),Stamp duty reserve tax,ID
+    Deposit,2026-11-17 09:00:00,,,,,,,,1000,GBP,,d1
+    Market buy,2026-11-18 09:15:00,GB00BP6MXD84,SHEL,Shell,10,2650,GBX,1,265.00,GBP,1.33,EOF1
+    Limit sell,2026-11-19 14:00:00,US0378331005,AAPL,Apple,2.5,233.5,USD,0.79,461.20,GBP,,EOF2`);
+  assert.deepEqual(t2.fills.map((f) => [f.sym, f.side, f.qty, f.price, f.cur]), [["YAHOO:SHEL.L", 1, 10, 26.5, "GBP"], ["US:AAPL", -1, 2.5, 233.5, "USD"]]);
+  assert.equal(t2.fills[0].fee, 1.33);
+  const gw = brokerFile("groww", `Stock name,Symbol,ISIN,Type,Quantity,Value,Exchange,Exchange Order Id,Execution date and time,Order status
+    Infosys,INFY,INE009A01021,BUY,4,6400,NSE,1100000001,18-11-2026 10:15 AM,Executed
+    Infosys,INFY,INE009A01021,SELL,4,6480,NSE,1100000002,18-11-2026 02:30 PM,Executed
+    Infosys,INFY,INE009A01021,SELL,4,6480,NSE,1100000003,18-11-2026 02:31 PM,Rejected`);
+  assert.deepEqual(gw.fills.map((f) => [f.sym, f.side, f.price]), [["YAHOO:INFY.NS", 1, 1600], ["YAHOO:INFY.NS", -1, 1620]]);
+  assert.equal(gw.fills[1].t, Date.UTC(2026, 10, 18, 9, 0) / 1000);
+});
+
+test("estimated Indian charges: intraday, delivery and F&O", () => {
+  const z = (sym, t, side, qty, price, kind) => ({ sym, t, side, qty, price, fee: 0, cur: "INR", src: "zerodha", ...(kind ? { kind } : {}) });
+  const day = Date.UTC(2026, 10, 18, 4) / 1000;
+  const [intra] = matchTrades([z("YAHOO:INFY.NS", day, 1, 100, 1600), z("YAHOO:INFY.NS", day + 3600, -1, 100, 1620)]);
+  // Brokerage 2 x 20, STT 40.5, exchange 9.57, SEBI 0.32, stamp 4.8, GST 9.0 -> about 104.
+  assert.ok(Math.abs(indiaCharges(intra) - 104.2) < 1, String(indiaCharges(intra)));
+  const [deliv] = matchTrades([z("YAHOO:INFY.NS", day, 1, 100, 1600), z("YAHOO:INFY.NS", day + 5 * 86400, -1, 100, 1620)]);
+  // No brokerage; STT 0.1% both sides 322, stamp 24, DP 15.34 -> about 372.
+  assert.ok(Math.abs(indiaCharges(deliv) - 372.0) < 2, String(indiaCharges(deliv)));
+  const [opt] = matchTrades([z("NFO:NIFTY26DEC24000CE", day, 1, 75, 100, "opt"), z("NFO:NIFTY26DEC24000CE", day + 600, -1, 75, 120, "opt")]);
+  assert.ok(Math.abs(indiaCharges(opt) - 63.26) < 0.05, String(indiaCharges(opt))); // 40 brokerage, 9 STT, 5.78 exchange, 8.24 GST
+  assert.equal(tzOf("NFO:NIFTY26DEC24000CE"), "Asia/Kolkata");
+  const trades = applyCharges(matchTrades([z("YAHOO:INFY.NS", day, 1, 100, 1600), z("YAHOO:INFY.NS", day + 3600, -1, 100, 1620)]));
+  assert.ok(trades[0].estCharges > 100 && Math.abs(trades[0].net - (2000 - trades[0].estCharges)) < 1e-9);
+  assert.equal(applyCharges(matchTrades([z("YAHOO:INFY.NS", day, 1, 1, 1), z("YAHOO:INFY.NS", day + 1, -1, 1, 2)]), { indiaCharges: false })[0].net, 1);
+});
+
+test("daily P&L, streaks, hold times and the R distribution", () => {
+  const mk = (t, pOut, hold) => [fill("US:A", t, 1, 10, 100), fill("US:A", t + hold, -1, 10, pOut)];
+  const d = (n) => Date.UTC(2026, 10, n, 15) / 1000;
+  const trades = matchTrades([...mk(d(16), 104, 3600), ...mk(d(16) + 7200, 102, 600), ...mk(d(17), 99, 1800), ...mk(d(18), 98, 1800), ...mk(d(19), 103, 7200)]);
+  const rows = trades.map((trade) => ({ trade, meta: {}, r: rOf(trade, {}, { defaultStopPct: 2 }) }));
+  const days = dailyPnl(rows);
+  assert.deepEqual(Object.keys(days), ["2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19"]);
+  assert.equal(days["2026-11-16"].n, 2);
+  assert.equal(days["2026-11-16"].net.USD, 60);
+  assert.equal(dayKey(Date.UTC(2026, 10, 19, 3) / 1000, "US:A"), "2026-11-18"); // still the 18th in New York
+  assert.deepEqual(streaks(rows), { bestWin: 2, worstLoss: 2, current: 1 });
+  const h = holdTimes(rows);
+  assert.equal(h.winners, (3600 + 600 + 7200) / 3);
+  assert.equal(h.losers, 1800);
+  const bins = rHistogram(rows, 0.5);
+  assert.equal(bins.reduce((a, b) => a + b.n, 0), 5);
+  assert.equal(bins[0].from, -1);
 });

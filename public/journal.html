@@ -12,129 +12,127 @@
   </head>
   <body>
     <header class="h-nav"></header>
-    <main class="wrap wide pf jn">
-      <div class="pg-head">
-        <h1>Journal</h1>
-        <span class="muted" id="source"></span>
+    <main class="wrap wide jn">
+      <!-- one bar: title, what's shown, and the three actions -->
+      <div class="jn-bar">
+        <div class="jn-brand"><h1>Journal</h1><span class="jn-save" id="saveState"></span></div>
+        <div class="jn-filters" id="filters">
+          <div class="seg small" id="period"></div>
+          <label class="jn-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="filterQ" placeholder="Symbol, setup, tag…" autocomplete="off" /></label>
+          <select class="jn-select" id="filterSide" title="Long and short trades"><option value="">Long + short</option><option value="1">Long</option><option value="-1">Short</option></select>
+        </div>
         <span class="spacer"></span>
-        <div class="pf-btns">
-          <button class="pill btnlike" id="importBtn" title="Add trades from a broker file">
+        <div class="jn-actions">
+          <button class="jn-btn primary" id="importBtn" title="Add trades from your broker's file">
             <svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 15v4h14v-4" /></svg>Import trades
           </button>
-          <button class="pill btnlike" id="settingsBtn" title="Default stop, setups and mistake tags">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>Settings
-          </button>
-          <button class="pill btnlike" id="exportBtn" title="Download your trades as a CSV">
-            <svg viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 15v4h14v-4" /></svg>Export
-          </button>
+          <button class="jn-ibtn" id="exportBtn" title="Download the trades as a CSV"><svg viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 15v4h14v-4" /></svg></button>
+          <button class="jn-ibtn" id="settingsBtn" title="Settings: risk, tags, currency, imports"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg></button>
         </div>
         <input type="file" id="file" accept=".csv,.xlsx,.txt,text/csv" hidden />
       </div>
       <div id="msg"></div>
 
-      <section id="empty" class="panel pf-empty" hidden>
-        <div class="pf-drop" id="drop">
-          <svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 15v4h14v-4" /></svg>
-          <b>Drop your broker's trade file here</b>
-          <span>or <button class="linklike" id="pick">choose a file</button> · CSV or Excel (.xlsx)</span>
+      <!-- first visit: one big drop zone and where each broker's file is -->
+      <section id="empty" hidden>
+        <div class="jn-empty">
+          <div class="jn-drop" id="drop">
+            <svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 15v4h14v-4" /></svg>
+            <b>Drop your broker's trade file here</b>
+            <button class="jn-btn primary" id="pick">Choose a file</button>
+            <small>CSV or Excel. Read on this computer, never uploaded.</small>
+            <a class="jn-link" id="tryDemo" href="/journal?demo=1">Or look around with sample trades →</a>
+          </div>
+          <div class="jn-brokers" id="howTo"></div>
         </div>
-        <div class="pf-how" id="howTo"></div>
       </section>
 
       <section id="content" hidden>
-        <div class="jn-tools">
-          <div class="seg" id="period"></div>
-          <label class="pill"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="filterQ" placeholder="Symbol, setup, tag…" autocomplete="off" /></label>
-          <label class="pill"><select id="filterSide"><option value="">Long and short</option><option value="1">Long only</option><option value="-1">Short only</option></select></label>
-          <span class="spacer"></span>
-          <span class="muted jn-status" id="excStatus"></span>
-        </div>
-        <div class="pf-cards" id="cards"></div>
-        <div class="jn-grid">
-          <section class="panel">
-            <div class="pf-table-head">
-              <h3>Equity curve</h3>
-              <span class="spacer"></span>
-              <div class="seg small" id="curveMode"></div>
-            </div>
-            <div class="jn-curve" id="curve"></div>
+        <!-- the numbers people look at first -->
+        <div class="jn-kpis" id="cards"></div>
+
+        <!-- the trades and the one picked, side by side -->
+        <div class="jn-work">
+          <section class="jn-panel jn-list">
+            <div class="jn-phead"><span class="jn-label">Trades</span><span class="jn-count" id="tradeCount"></span><span class="spacer"></span><span class="jn-keys" title="Move through the trades"><kbd>↑</kbd><kbd>↓</kbd></span></div>
+            <div class="jn-scroll"><table class="jn-table" id="trades"></table></div>
           </section>
-          <section class="panel">
-            <div class="pf-table-head">
-              <h3>Breakdown</h3>
+
+          <section class="jn-panel jn-detail" id="detail">
+            <div class="jn-dhead">
+              <div class="jn-title" id="dTitle"></div>
               <span class="spacer"></span>
-              <div class="seg small" id="groupBy"></div>
+              <button class="jn-ibtn" id="dPrev" title="Newer trade (↑)"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg></button>
+              <button class="jn-ibtn" id="dNext" title="Older trade (↓)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg></button>
+              <a class="jn-btn" id="dOpenChart" target="_blank" title="Open on the full chart, with Replay started at the entry">Open on chart</a>
             </div>
+            <div class="jn-chart" id="dChart"></div>
+            <div class="jn-replay" id="dReplay">
+              <div class="jn-transport">
+                <button data-r="start" title="Back to before the entry"><svg viewBox="0 0 24 24"><path d="M6 6v12M18 6l-8 6 8 6z" /></svg></button>
+                <button data-r="back" title="One bar back (,)"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg></button>
+                <button data-r="play" class="jn-play" title="Replay bar by bar (space)"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg></button>
+                <button data-r="fwd" title="One bar forward (.)"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
+                <button data-r="end" title="Show the whole trade"><svg viewBox="0 0 24 24"><path d="M18 6v12M6 6l8 6-8 6z" /></svg></button>
+              </div>
+              <select class="jn-select" id="dSpeed" title="Replay speed"><option value="900">0.5×</option><option value="400" selected>1×</option><option value="120">3×</option></select>
+              <span class="jn-readout" id="dReplayInfo"></span>
+            </div>
+            <div class="jn-dgrid">
+              <div class="jn-nums" id="dNums"></div>
+              <div class="jn-review">
+                <label class="jn-field"><span class="jn-label">Stop price <small>sets 1R</small></span>
+                  <input id="dStop" type="number" step="any" inputmode="decimal" placeholder="none" />
+                </label>
+                <div class="jn-field"><span class="jn-label">Setup</span><div class="jn-tags" id="dSetups"></div></div>
+                <div class="jn-field"><span class="jn-label">Mistakes</span><div class="jn-tags" id="dMistakes"></div></div>
+                <label class="jn-field"><span class="jn-label">Note</span><textarea id="dNote" rows="3" placeholder="What went right, what went wrong…"></textarea></label>
+              </div>
+            </div>
+            <details class="jn-fillbox"><summary>Fills</summary><div id="dFills"></div></details>
+          </section>
+        </div>
+
+        <!-- how it adds up -->
+        <div class="jn-analytics">
+          <section class="jn-panel jn-perf">
+            <div class="jn-phead"><span class="jn-label">Performance</span><span class="spacer"></span><div class="seg small" id="perfTabs"></div></div>
+            <div class="jn-perfbody" id="perfBody"></div>
+            <div class="jn-day" id="dayBox" hidden></div>
+          </section>
+          <section class="jn-panel jn-bd">
+            <div class="jn-phead"><span class="jn-label">Breakdown</span><span class="spacer"></span><div class="seg small" id="groupBy"></div></div>
             <div class="jn-breakdown" id="breakdown"></div>
+            <div class="jn-facts" id="facts"></div>
           </section>
         </div>
-        <section class="panel jn-trades">
-          <div class="pf-table-head">
-            <h3>Trades <small id="tradeCount"></small></h3>
-            <span class="spacer"></span>
-            <span class="muted jn-hint">Click a trade to see it on the chart, replay it and tag it.</span>
-          </div>
-          <div class="jn-scroll"><table class="sc" id="trades"></table></div>
-        </section>
       </section>
     </main>
 
-    <dialog class="jn-dlg" id="tradeDlg">
-      <div class="jn-dlg-head">
-        <div class="jn-title" id="dTitle"></div>
-        <span class="spacer"></span>
-        <button class="pf-icon" id="dPrev" title="Previous trade (←)"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg></button>
-        <button class="pf-icon" id="dNext" title="Next trade (→)"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
-        <a class="pill btnlike" id="dOpenChart" target="_blank" title="Open this symbol on the full chart, replaying from the entry">Open on chart</a>
-        <button class="pf-icon" id="dClose" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
-      </div>
-      <div class="jn-dlg-body">
-        <div class="jn-chartcol">
-          <div class="jn-chart" id="dChart"></div>
-          <div class="jn-replay" id="dReplay">
-            <button class="pf-icon" data-r="start" title="Back to before the entry"><svg viewBox="0 0 24 24"><path d="M6 6v12M18 6l-8 6 8 6z" /></svg></button>
-            <button class="pf-icon" data-r="back" title="One bar back (,)"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg></button>
-            <button class="pf-icon jn-play" data-r="play" title="Play / pause (space)"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg></button>
-            <button class="pf-icon" data-r="fwd" title="One bar forward (.)"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
-            <button class="pf-icon" data-r="end" title="Show the whole trade"><svg viewBox="0 0 24 24"><path d="M18 6v12M6 6l8 6-8 6z" /></svg></button>
-            <select id="dSpeed" title="Replay speed"><option value="900">Slow</option><option value="400" selected>Normal</option><option value="120">Fast</option></select>
-            <span class="muted" id="dReplayInfo"></span>
-          </div>
-        </div>
-        <aside class="jn-aside">
-          <div class="jn-nums" id="dNums"></div>
-          <label class="jn-field">Stop price <small>sets 1R for this trade</small>
-            <input id="dStop" type="number" step="any" inputmode="decimal" placeholder="none" />
-          </label>
-          <div class="jn-field">Setup
-            <div class="jn-tags" id="dSetups"></div>
-          </div>
-          <div class="jn-field">Mistakes
-            <div class="jn-tags" id="dMistakes"></div>
-          </div>
-          <label class="jn-field">Note
-            <textarea id="dNote" rows="4" placeholder="What went right, what went wrong…"></textarea>
-          </label>
-          <div class="jn-fills" id="dFills"></div>
-        </aside>
-      </div>
-    </dialog>
-
-    <dialog class="jn-dlg jn-small" id="setDlg">
+    <dialog class="jn-dlg" id="setDlg">
       <form method="dialog" class="jn-set">
         <h3>Journal settings</h3>
-        <label class="jn-field">Default stop distance, % of entry
-          <small>Trades without a stop price count 1R as this far from the entry. Set 0 to leave them out of the R numbers.</small>
+        <label class="jn-field"><span class="jn-label">Default stop distance, % of entry</span>
+          <small>Trades without a stop price count 1R as this far from the entry. 0 leaves them out of the R numbers.</small>
           <input id="sStop" type="number" min="0" max="50" step="0.1" />
         </label>
-        <label class="jn-field">Setups <small>one per line</small><textarea id="sSetups" rows="5"></textarea></label>
-        <label class="jn-field">Mistake tags <small>one per line</small><textarea id="sMistakes" rows="6"></textarea></label>
-        <div class="jn-imports" id="sImports"></div>
-        <div class="pf-dlg-btns">
-          <button type="button" class="pill btnlike danger" id="sClear">Delete all trades</button>
+        <label class="jn-field"><span class="jn-label">Show totals in</span>
+          <small>Trades in other currencies are converted at today's rates.</small>
+          <select id="sBase"></select>
+        </label>
+        <label class="jn-check"><input type="checkbox" id="sCharges" /> <span>Add estimated Indian charges to Zerodha trades <small>(brokerage, STT, exchange fees, stamp duty, GST, DP charge; the tradebook has none of them)</small></span></label>
+        <label class="jn-field"><span class="jn-label">Interactive Brokers time zone</span>
+          <small>The zone your IBKR statements use (account settings): New York unless you changed it.</small>
+          <select id="sTz"></select>
+        </label>
+        <label class="jn-field"><span class="jn-label">Setups</span> <small>one per line</small><textarea id="sSetups" rows="4"></textarea></label>
+        <label class="jn-field"><span class="jn-label">Mistake tags</span> <small>one per line</small><textarea id="sMistakes" rows="5"></textarea></label>
+        <div class="jn-field" id="sImports"></div>
+        <div class="jn-dlg-btns">
+          <button type="button" class="jn-btn danger" id="sClear">Delete all trades</button>
           <span class="spacer"></span>
-          <button value="cancel" class="pill btnlike">Cancel</button>
-          <button value="ok" class="pill btnlike jn-primary" id="sSave">Save</button>
+          <button value="cancel" class="jn-btn">Cancel</button>
+          <button value="ok" class="jn-btn primary">Save</button>
         </div>
       </form>
     </dialog>
