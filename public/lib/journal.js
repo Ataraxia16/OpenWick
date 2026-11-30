@@ -520,26 +520,52 @@ function finish(t, isOpen = false) {
 // ---------- Indian charges (an estimate) ----------
 // Zerodha's tradebook has no charges in it, so P&L would look better than it was. This adds what the
 // published rates come to (late 2024 onwards): brokerage, STT, exchange and SEBI fees, stamp duty,
-// GST and the DP charge on delivery sales. Intraday = bought and sold the same Indian day. The
-// contract note is exact; this is usually within a few rupees of it.
+// GST and the DP charge on delivery sales. As the exchange does, shares bought and sold on the same
+// Indian day count as intraday and the rest as delivery. Fills on the same side in the same second
+// are one order (brokerage is per order). The contract note is exact; this is usually close to it.
 const istDay = (t) => Math.floor((t + 19800) / 86400);
 export function indiaCharges(t) {
-  const buys = t.side > 0 ? t.entries : t.exits, sells = t.side > 0 ? t.exits : t.entries;
-  const tv = (xs) => xs.reduce((a, x) => a + x.qty * x.price, 0);
-  const B = tv(buys), S = tv(sells), T = B + S;
-  const fills = [...t.entries, ...t.exits];
-  const capped = fills.reduce((a, x) => a + Math.min(20, 0.0003 * x.qty * x.price), 0);
-  const bse = /\.BO$|^BFO:/.test(t.sym);
-  const intraday = !t.open && istDay(t.entryTime) === istDay(t.exitTime);
-  let brokerage, stt, txn, stamp, dp = 0;
-  if (t.kind === "opt") [brokerage, stt, txn, stamp] = [20 * fills.length, 0.001 * S, 0.0003503 * T, 0.00003 * B];
-  else if (t.kind === "fut") [brokerage, stt, txn, stamp] = [capped, 0.0002 * S, 0.0000173 * T, 0.00002 * B];
-  else if (intraday) [brokerage, stt, txn, stamp] = [capped, 0.00025 * S, (bse ? 0.0000375 : 0.0000297) * T, 0.00003 * B];
-  else {
-    [brokerage, stt, txn, stamp] = [0, 0.001 * T, (bse ? 0.0000375 : 0.0000297) * T, 0.00015 * B];
-    dp = 15.34 * new Set(sells.map((x) => istDay(x.t))).size;
+  const fills = [...t.entries.map((f) => ({ ...f, s: t.side })), ...t.exits.map((f) => ({ ...f, s: -t.side }))];
+  const orders = new Map();
+  for (const f of fills) {
+    const k = `${f.s}|${f.t}`;
+    const o = orders.get(k) || { s: f.s, t: f.t, v: 0 };
+    o.v += f.qty * f.price;
+    orders.set(k, o);
   }
-  const sebi = T * 1e-6;
+  const B = fills.filter((f) => f.s > 0).reduce((a, f) => a + f.qty * f.price, 0);
+  const S = fills.filter((f) => f.s < 0).reduce((a, f) => a + f.qty * f.price, 0);
+  const T = B + S, sebi = T * 1e-6;
+  const bse = /\.BO$|^BFO:/.test(t.sym);
+  let brokerage, stt, txn, stamp, dp = 0;
+  if (t.kind === "opt") [brokerage, stt, txn, stamp] = [20 * orders.size, 0.001 * S, 0.0003503 * T, 0.00003 * B];
+  else if (t.kind === "fut") [brokerage, stt, txn, stamp] = [[...orders.values()].reduce((a, o) => a + Math.min(20, 0.0003 * o.v), 0), 0.0002 * S, 0.0000173 * T, 0.00002 * B];
+  else {
+    // Per day: the quantity both bought and sold is intraday, the rest delivery.
+    const days = new Map();
+    for (const f of fills) {
+      const d = days.get(istDay(f.t)) || { bq: 0, bv: 0, sq: 0, sv: 0 };
+      if (f.s > 0) { d.bq += f.qty; d.bv += f.qty * f.price; } else { d.sq += f.qty; d.sv += f.qty * f.price; }
+      days.set(istDay(f.t), d);
+    }
+    let iB = 0, iS = 0;
+    for (const d of days.values()) {
+      const q = Math.min(d.bq, d.sq);
+      d.fb = d.bq ? q / d.bq : 0; // intraday share of the day's buys
+      d.fs = d.sq ? q / d.sq : 0; // and of its sells
+      iB += d.bv * d.fb;
+      iS += d.sv * d.fs;
+      if (d.sq > q) dp += 15.34; // delivery shares left the demat account that day
+    }
+    const dB = B - iB, dS = S - iS;
+    brokerage = [...orders.values()].reduce((a, o) => {
+      const d = days.get(istDay(o.t));
+      return a + Math.min(20, 0.0003 * o.v * (o.s > 0 ? d.fb : d.fs)); // delivery is free
+    }, 0);
+    stt = 0.00025 * iS + 0.001 * (dB + dS);
+    stamp = 0.00003 * iB + 0.00015 * dB;
+    txn = (bse ? 0.0000375 : 0.0000297) * T;
+  }
   return brokerage + stt + txn + stamp + sebi + 0.18 * (brokerage + txn + sebi) + dp;
 }
 // Adds the estimate to Zerodha trades (in place) when the setting is on.

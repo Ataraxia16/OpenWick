@@ -337,6 +337,11 @@ test("estimated Indian charges: intraday, delivery and F&O", () => {
   const [deliv] = matchTrades([z("YAHOO:INFY.NS", day, 1, 100, 1600), z("YAHOO:INFY.NS", day + 5 * 86400, -1, 100, 1620)]);
   // No brokerage; STT 0.1% both sides 322, stamp 24, DP 15.34 -> about 372.
   assert.ok(Math.abs(indiaCharges(deliv) - 372.0) < 2, String(indiaCharges(deliv)));
+  // One order filled in pieces pays brokerage once; a same-day round trip inside a longer holding is intraday.
+  const split = matchTrades([z("YAHOO:INFY.NS", day, 1, 50, 1600), z("YAHOO:INFY.NS", day, 1, 50, 1600), z("YAHOO:INFY.NS", day + 3600, -1, 100, 1620)]);
+  assert.ok(Math.abs(indiaCharges(split[0]) - indiaCharges(intra)) < 1e-9);
+  const mixed = matchTrades([z("YAHOO:INFY.NS", day - 5 * 86400, 1, 2, 1500), z("YAHOO:INFY.NS", day, 1, 100, 1600), z("YAHOO:INFY.NS", day + 3600, -1, 100, 1620)]);
+  assert.ok(mixed[0].open && indiaCharges(mixed[0]) < 110, String(indiaCharges(mixed[0]))); // not 0.1% STT on the round trip
   const [opt] = matchTrades([z("NFO:NIFTY26DEC24000CE", day, 1, 75, 100, "opt"), z("NFO:NIFTY26DEC24000CE", day + 600, -1, 75, 120, "opt")]);
   assert.ok(Math.abs(indiaCharges(opt) - 63.26) < 0.05, String(indiaCharges(opt))); // 40 brokerage, 9 STT, 5.78 exchange, 8.24 GST
   assert.equal(tzOf("NFO:NIFTY26DEC24000CE"), "Asia/Kolkata");
