@@ -37,6 +37,7 @@ import { indiaEvents } from "./lib/india-calendar.js";
 import { mergeCalendar, scheduledEvents } from "./lib/world-calendar.js";
 import * as logos from "./lib/logos.js";
 import * as notes from "./lib/notes.js";
+import * as journal from "./lib/journal.js";
 import * as markets from "./lib/markets-data.js";
 import { stockId, COUNTRIES } from "./public/lib/markets.js";
 
@@ -282,6 +283,7 @@ async function handle(req, res) {
       return serveStatic(res, PUBLIC, `${p.slice(1)}.html`);
     if (p === "/markets") return serveStatic(res, PUBLIC, "movers.html");
     if (p === "/notes") return serveStatic(res, PUBLIC, "notes.html");
+    if (p === "/journal") return serveStatic(res, PUBLIC, "journal.html");
     if (p === "/chart" || p === "/chart/" || p === "/index.html")
       return serveStatic(res, PUBLIC, "index.html");
     if (p.startsWith("/custom/")) return serveStatic(res, CUSTOM, p.slice(8));
@@ -372,6 +374,11 @@ async function handle(req, res) {
         store.write("portfolio", out);
         return send(res, 200, out);
       }
+    }
+    // The trade journal (data/journal.json): imported fills, your notes on each trade, settings.
+    if (p === "/api/journal") {
+      if (req.method === "GET") return send(res, 200, journal.load());
+      if (req.method === "PUT") return send(res, 200, journal.save(await readBody(req, 40e6)));
     }
     // Notes from the chart page's Notes panel (data/notes.json).
     if (p === "/api/notes") return send(res, 200, { notes: notes.all() });

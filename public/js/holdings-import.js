@@ -168,12 +168,16 @@ export function rowsToHoldings(rows) {
   return { kind: "holdings", holdings, realised: 0, notes };
 }
 
-// A File (or {name, arrayBuffer()}) -> { kind, holdings, realised, notes }
-export async function readHoldingsFile(file) {
+// A File (or {name, arrayBuffer()}) -> its rows, from a CSV or an .xlsx (the trade journal uses this too)
+export async function readRowsFile(file) {
   const buf = await file.arrayBuffer();
   const head = new Uint8Array(buf.slice(0, 4));
   const isZip = head[0] === 0x50 && head[1] === 0x4b;
   if (/\.xls$/i.test(file.name) && !isZip) throw new Error("Old .xls files aren't supported. Download CSV or .xlsx instead.");
-  const rows = isZip ? await parseXlsx(buf) : parseCsv(new TextDecoder().decode(buf).replace(/^﻿/, ""));
-  return rowsToHoldings(rows);
+  return isZip ? await parseXlsx(buf) : parseCsv(new TextDecoder().decode(buf).replace(/^﻿/, ""));
+}
+
+// A File (or {name, arrayBuffer()}) -> { kind, holdings, realised, notes }
+export async function readHoldingsFile(file) {
+  return rowsToHoldings(await readRowsFile(file));
 }

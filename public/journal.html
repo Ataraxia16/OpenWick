@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-theme="dark" class="page">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Journal · OpenWick</title>
+    <link rel="icon" type="image/svg+xml" href="/img/logo.svg" />
+    <link rel="stylesheet" href="/css/app.css" />
+    <link rel="stylesheet" href="/css/site.css" />
+    <link rel="stylesheet" href="/css/menus.css" />
+    <link rel="stylesheet" href="/css/journal.css" />
+  </head>
+  <body>
+    <header class="h-nav"></header>
+    <main class="wrap wide pf jn">
+      <div class="pg-head">
+        <h1>Journal</h1>
+        <span class="muted" id="source"></span>
+        <span class="spacer"></span>
+        <div class="pf-btns">
+          <button class="pill btnlike" id="importBtn" title="Add trades from a broker file">
+            <svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 15v4h14v-4" /></svg>Import trades
+          </button>
+          <button class="pill btnlike" id="settingsBtn" title="Default stop, setups and mistake tags">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>Settings
+          </button>
+          <button class="pill btnlike" id="exportBtn" title="Download your trades as a CSV">
+            <svg viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 15v4h14v-4" /></svg>Export
+          </button>
+        </div>
+        <input type="file" id="file" accept=".csv,.xlsx,.txt,text/csv" hidden />
+      </div>
+      <div id="msg"></div>
+
+      <section id="empty" class="panel pf-empty" hidden>
+        <div class="pf-drop" id="drop">
+          <svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 15v4h14v-4" /></svg>
+          <b>Drop your broker's trade file here</b>
+          <span>or <button class="linklike" id="pick">choose a file</button> · CSV or Excel (.xlsx)</span>
+        </div>
+        <div class="pf-how" id="howTo"></div>
+      </section>
+
+      <section id="content" hidden>
+        <div class="jn-tools">
+          <div class="seg" id="period"></div>
+          <label class="pill"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="filterQ" placeholder="Symbol, setup, tag…" autocomplete="off" /></label>
+          <label class="pill"><select id="filterSide"><option value="">Long and short</option><option value="1">Long only</option><option value="-1">Short only</option></select></label>
+          <span class="spacer"></span>
+          <span class="muted jn-status" id="excStatus"></span>
+        </div>
+        <div class="pf-cards" id="cards"></div>
+        <div class="jn-grid">
+          <section class="panel">
+            <div class="pf-table-head">
+              <h3>Equity curve</h3>
+              <span class="spacer"></span>
+              <div class="seg small" id="curveMode"></div>
+            </div>
+            <div class="jn-curve" id="curve"></div>
+          </section>
+          <section class="panel">
+            <div class="pf-table-head">
+              <h3>Breakdown</h3>
+              <span class="spacer"></span>
+              <div class="seg small" id="groupBy"></div>
+            </div>
+            <div class="jn-breakdown" id="breakdown"></div>
+          </section>
+        </div>
+        <section class="panel jn-trades">
+          <div class="pf-table-head">
+            <h3>Trades <small id="tradeCount"></small></h3>
+            <span class="spacer"></span>
+            <span class="muted jn-hint">Click a trade to see it on the chart, replay it and tag it.</span>
+          </div>
+          <div class="jn-scroll"><table class="sc" id="trades"></table></div>
+        </section>
+      </section>
+    </main>
+
+    <dialog class="jn-dlg" id="tradeDlg">
+      <div class="jn-dlg-head">
+        <div class="jn-title" id="dTitle"></div>
+        <span class="spacer"></span>
+        <button class="pf-icon" id="dPrev" title="Previous trade (←)"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg></button>
+        <button class="pf-icon" id="dNext" title="Next trade (→)"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
+        <a class="pill btnlike" id="dOpenChart" target="_blank" title="Open this symbol on the full chart, replaying from the entry">Open on chart</a>
+        <button class="pf-icon" id="dClose" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+      </div>
+      <div class="jn-dlg-body">
+        <div class="jn-chartcol">
+          <div class="jn-chart" id="dChart"></div>
+          <div class="jn-replay" id="dReplay">
+            <button class="pf-icon" data-r="start" title="Back to before the entry"><svg viewBox="0 0 24 24"><path d="M6 6v12M18 6l-8 6 8 6z" /></svg></button>
+            <button class="pf-icon" data-r="back" title="One bar back (,)"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg></button>
+            <button class="pf-icon jn-play" data-r="play" title="Play / pause (space)"><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg></button>
+            <button class="pf-icon" data-r="fwd" title="One bar forward (.)"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg></button>
+            <button class="pf-icon" data-r="end" title="Show the whole trade"><svg viewBox="0 0 24 24"><path d="M18 6v12M6 6l8 6-8 6z" /></svg></button>
+            <select id="dSpeed" title="Replay speed"><option value="900">Slow</option><option value="400" selected>Normal</option><option value="120">Fast</option></select>
+            <span class="muted" id="dReplayInfo"></span>
+          </div>
+        </div>
+        <aside class="jn-aside">
+          <div class="jn-nums" id="dNums"></div>
+          <label class="jn-field">Stop price <small>sets 1R for this trade</small>
+            <input id="dStop" type="number" step="any" inputmode="decimal" placeholder="none" />
+          </label>
+          <div class="jn-field">Setup
+            <div class="jn-tags" id="dSetups"></div>
+          </div>
+          <div class="jn-field">Mistakes
+            <div class="jn-tags" id="dMistakes"></div>
+          </div>
+          <label class="jn-field">Note
+            <textarea id="dNote" rows="4" placeholder="What went right, what went wrong…"></textarea>
+          </label>
+          <div class="jn-fills" id="dFills"></div>
+        </aside>
+      </div>
+    </dialog>
+
+    <dialog class="jn-dlg jn-small" id="setDlg">
+      <form method="dialog" class="jn-set">
+        <h3>Journal settings</h3>
+        <label class="jn-field">Default stop distance, % of entry
+          <small>Trades without a stop price count 1R as this far from the entry. Set 0 to leave them out of the R numbers.</small>
+          <input id="sStop" type="number" min="0" max="50" step="0.1" />
+        </label>
+        <label class="jn-field">Setups <small>one per line</small><textarea id="sSetups" rows="5"></textarea></label>
+        <label class="jn-field">Mistake tags <small>one per line</small><textarea id="sMistakes" rows="6"></textarea></label>
+        <div class="jn-imports" id="sImports"></div>
+        <div class="pf-dlg-btns">
+          <button type="button" class="pill btnlike danger" id="sClear">Delete all trades</button>
+          <span class="spacer"></span>
+          <button value="cancel" class="pill btnlike">Cancel</button>
+          <button value="ok" class="pill btnlike jn-primary" id="sSave">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="/vendor/lightweight-charts.standalone.production.js"></script>
+    <script type="module" src="/js/journal-page.js"></script>
+  </body>
+</html>

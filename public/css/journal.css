@@ -1,0 +1,114 @@
+/* The trade journal page (/journal) and its website demo. Colours come from app.css: green and red
+   only for profit and loss, gold for mistakes, the neutral accent for everything else. */
+
+.jn-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.jn-tools .spacer { flex: 1; }
+.jn-tools .pill input { width: 180px; }
+.jn-status { font-size: 12.5px; }
+.jn .pf-cards { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.jn .pf-card .val span { white-space: nowrap; }
+.jn .pf-card .val .up { color: var(--up); }
+.jn .pf-card .val .down { color: var(--down); }
+.jn .pf-card .val .muted { font-weight: 400; }
+
+.seg.small { padding: 3px; border-radius: 10px; }
+.seg.small button { padding: 4px 10px; font-size: 12.5px; border-radius: 7px; }
+
+.jn-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; align-items: stretch; }
+@media (max-width: 1100px) { .jn-grid { grid-template-columns: 1fr; } }
+.jn-grid .pf-table-head { flex-wrap: wrap; gap: 8px; }
+.jn-curve { height: 300px; border-radius: 10px; overflow: hidden; }
+.jn-breakdown { max-height: 300px; overflow: auto; }
+.jn-breakdown table.sc td, .jn-breakdown table.sc th { padding: 7px 10px; font-size: 13px; }
+.jn-breakdown table.sc td small { color: var(--muted); font-size: 11.5px; margin-left: 4px; }
+.jn-breakdown tbody tr:not([data-filter=""]) { cursor: pointer; }
+.jn-breakdown tbody tr[data-filter=""] { cursor: default; }
+.jn-bar { width: 26%; min-width: 80px; }
+.jn-bar span { display: block; height: 8px; border-radius: 4px; min-width: 2px; }
+.jn-bar span.up { background: var(--up); }
+.jn-bar span.down { background: var(--down); }
+
+.jn-trades { padding-bottom: 6px; }
+.jn-hint { font-size: 12.5px; }
+.jn-scroll { overflow-x: auto; }
+.jn table.sc tbody tr { cursor: pointer; }
+.jn table.sc td small { display: inline; }
+.jn table.sc sup { color: var(--muted); margin-left: 1px; }
+.jn-side { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: 1px solid var(--border); color: var(--text); }
+.jn-side.long { background: var(--accent-soft); }
+.jn-side.short { background: transparent; border-style: dashed; }
+.jn-tagcell { display: flex; gap: 4px; align-items: center; }
+.jn-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; background: var(--panel-2); color: var(--text); }
+.jn-tag.bad { background: var(--gold-soft); color: var(--gold); }
+.jn-notedot { color: var(--muted); font-size: 12px; }
+.pf-msg { position: relative; padding-right: 36px; }
+.jn-x { position: absolute; right: 10px; top: 8px; border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; }
+
+/* ---------- one trade ---------- */
+.jn-dlg { width: min(1320px, 96vw); max-height: 94vh; padding: 0; border-radius: 16px; border: 1px solid var(--border); background: var(--panel); color: var(--text); box-shadow: var(--shadow); overflow: hidden; }
+.jn-dlg::backdrop { background: rgba(0, 0, 0, .55); }
+.jn-dlg[open] { display: flex; flex-direction: column; }
+.jn-dlg-head { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.jn-dlg-head .spacer { flex: 1; }
+.jn-dlg-head .pill { text-decoration: none; height: 30px; }
+.jn-dlg-head .pf-icon:disabled { opacity: .35; cursor: default; }
+.jn-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; }
+.jn-title b { font-size: 17px; }
+.jn-dlg-body { display: grid; grid-template-columns: minmax(0, 1fr) 330px; min-height: 0; flex: 1; }
+@media (max-width: 900px) { .jn-dlg-body { grid-template-columns: 1fr; overflow-y: auto; } }
+.jn-chartcol { display: flex; flex-direction: column; min-width: 0; padding: 12px; gap: 8px; }
+.jn-chart { position: relative; height: min(62vh, 620px); min-height: 300px; border-radius: 10px; overflow: hidden; background: var(--chart-bg); }
+.jn-chartmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 30px; text-align: center; margin: 0; z-index: 3; }
+.jn-replay { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.jn-replay[hidden] { display: none; }
+.jn-replay .pf-icon { width: 32px; height: 32px; border: 1px solid var(--border); }
+.jn-replay .pf-icon svg { width: 14px; height: 14px; }
+.jn-replay .jn-play.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.jn-replay select { height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--input); color: var(--text); padding: 0 8px; margin: 0 6px; }
+.jn-replay .muted { font-size: 12.5px; }
+
+.jn-aside { border-left: 1px solid var(--border); padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 900px) { .jn-aside { border-left: 0; border-top: 1px solid var(--border); } }
+.jn-nums { display: grid; gap: 6px; font-size: 13px; }
+.jn-nums > div { display: flex; justify-content: space-between; gap: 10px; }
+.jn-nums > div > span { color: var(--muted); }
+.jn-nums b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.jn-nums b.up { color: var(--up); } .jn-nums b.down { color: var(--down); }
+.jn-nums small { font-weight: 400; }
+.jn-small-note { font-size: 11.5px; margin: 2px 0 0; }
+.jn-field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.jn-field small { font-weight: 400; color: var(--muted); }
+.jn-field input, .jn-field textarea, .jn-field select { font: inherit; font-weight: 400; font-size: 13.5px; color: var(--text); background: var(--input); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; outline: 0; resize: vertical; }
+.jn-field input:focus, .jn-field textarea:focus, .jn-field select:focus { border-color: var(--accent); }
+.jn-field ul { margin: 0; padding-left: 18px; font-weight: 400; line-height: 1.6; }
+.jn-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.jn-tags .chip { padding: 4px 10px; font-size: 12.5px; font-weight: 400; }
+.jn-tags .chip.jn-mis.active { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+.jn-tags .chip.jn-add { border-style: dashed; color: var(--muted); }
+.jn-newtag { width: 130px; font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--input); color: var(--text); outline: 0; }
+.jn-fills { font-size: 12.5px; display: grid; gap: 3px; }
+.jn-fills .lbl { font-weight: 600; margin-bottom: 3px; }
+.jn-fills > div:not(.lbl) { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- settings ---------- */
+.jn-dlg.jn-small { width: min(520px, 94vw); }
+.jn-set { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; overflow-y: auto; }
+.jn-set h3 { margin: 0; }
+.pf-dlg-btns { display: flex; gap: 8px; align-items: center; }
+.jn-primary { background: var(--accent); color: var(--accent-fg) !important; border-color: var(--accent); }
+.jn-primary:hover { color: var(--accent-fg) !important; opacity: .9; }
+
+/* ---------- the website demo ---------- */
+.jn-demo-tag { margin-left: 14px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; color: var(--gold); background: var(--gold-soft); }
+.jn-demo header.h-nav .spacer { flex: 1; }
+.jn-demo-tag { white-space: nowrap; }
+@media (max-width: 640px) {
+  .jn .pf-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .jn .pf-card { padding: 12px; }
+  .jn .pf-card .val { font-size: 19px; }
+  .jn-demo-tag { margin-left: 8px; padding: 3px 8px; font-size: 11.5px; }
+  .jn-demo header.h-nav { gap: 6px; padding-left: 14px; padding-right: 14px; }
+  .jn-demo header.h-nav .h-brand span { display: none; }
+  .jn-demo header.h-nav .h-btn { padding: 8px 12px; white-space: nowrap; }
+  .jn-tools .pill input { width: 140px; }
+}
