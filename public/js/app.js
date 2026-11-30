@@ -164,6 +164,9 @@ class App {
     const qp = new URLSearchParams(location.search);
     if (![...qp.keys()].length) return;
     history.replaceState(null, "", location.pathname);
+    // /chart?symbol=…&tf=…&replay=<unix time>, from a trade on the Journal page: replay from a little
+    // before that moment once the chart has loaded (onPaneLoaded).
+    if (Number(qp.get("replay")) > 0) this.pendingReplay = { t: Number(qp.get("replay")), tf: qp.get("tf") || null };
     if (qp.get("symbol")) {
       try {
         const r = await api.get(`/api/resolve?symbol=${encodeURIComponent(qp.get("symbol"))}`);
@@ -629,7 +632,18 @@ class App {
     if (pane === this.active) {
       this.syncToolbar();
       this.panels?.onActiveChange?.();
+      if (this.pendingReplay && (!this.pendingReplay.tf || this.pendingReplay.tf === pane.cfg.tf)) this.replayFromJournal(pane);
     }
+  }
+  async replayFromJournal(pane) {
+    const { t } = this.pendingReplay;
+    this.pendingReplay = null;
+    // Daily charts show a year first and fetch the rest in the background.
+    if (pane.bars.length && pane.bars[0].time > t && pane.moreLoading) await pane.moreLoading.catch(() => {});
+    const i = pane.bars.findLastIndex((b) => b.time <= t);
+    if (i < 0 || pane.bars[0].time > t) return this.toast("This chart's history doesn't go back to that trade. Pick a longer timeframe, or more bars in Settings → General.", "err");
+    pane.startReplay(Math.max(1, i - 30));
+    this.toast("Replaying from 30 bars before your entry. Press play, or step forward bar by bar.");
   }
 
   // ---------- toolbar ----------
@@ -1176,7 +1190,7 @@ class App {
       body: true, border: false, wick: true, bodyUp: null, bodyDown: null, borderUp: null, borderDown: null, wickUp: null, wickDown: null,
       legendOhlc: true, legendChange: true, legendIndValues: true, legendIndArgs: true,
       priceLine: true, priceLabel: true, countdown: true, utc: false, daySeparators: true,
-      grid: "both", highLow: true, scalePriceOnly: true, nseHours: true, syncCrosshair: false, corpActions: true,
+      grid: "both", highLow: true, scalePriceOnly: true, nseHours: true, syncCrosshair: false, corpActions: true, journalMarks: true,
       bars: 3000, stayInDrawMode: false,
     };
     const v = { ...DEFAULTS, ...structuredClone(this.settings) };
@@ -1211,7 +1225,9 @@ class App {
         row(check("nseHours", `Shade ${EXCHANGES[homeExchange()].name} hours on crypto and forex (intraday)`), "") +
         head("Crosshair") + row(check("syncCrosshair", "Sync crosshair across charts"), ""),
       events: head("On the chart") + row(check("corpActions", "Dividends and splits"), "") +
-        '<p class="st-note">Marked under the bar as D (dividend) and S (split), for UK, Japanese, German, Hong Kong and Indian stocks (the US price feed doesn\'t list them).</p>',
+        '<p class="st-note">Marked under the bar as D (dividend) and S (split), for UK, Japanese, German, Hong Kong and Indian stocks (the US price feed doesn\'t list them).</p>' +
+        row(check("journalMarks", "My trades from the Journal"), "") +
+        '<p class="st-note">An arrow where each trade you imported on the Journal page opened, and a dot with its result where it closed.</p>',
       general: head("Data") + row('<span>Bars to load per chart</span>', `<input class="st-input" type="number" data-k="bars" min="200" max="20000" step="100" value="${Number(v.bars) || 3000}">`) +
         head("Drawing") + row('<span>After placing a drawing</span>', select("stayInDrawMode", [["false", "Back to cursor"], ["true", "Keep the tool"]])) +
         head("Markets") + row('<span>The markets you follow and your home market</span>', '<button class="btn" data-setup>Change…</button>') +

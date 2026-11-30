@@ -21,6 +21,7 @@ import { StdDevChannel } from "./std-channel.js";
 import { askText } from "./dialog.js";
 import { openChartMenu, closeChartMenu } from "./chart-menu.js";
 import { exchangeOf, sessionNow, barCloseIn as sessionBarCloseIn } from "../lib/markets.js";
+import { journalMarkers } from "./journal-marks.js";
 
 const LW = window.LightweightCharts;
 
@@ -165,6 +166,7 @@ export class ChartPane {
     this.indResults = {};
     this.compareSeries = new Map();
     this.extraMarkers = [];
+    this.journalMarkers = []; // your journal's trades in this symbol (journal-marks.js)
     this.replay = null;
     const nb = (act, title, d) => `<button data-nav="${act}" title="${title}"><svg viewBox="0 0 24 24">${d}</svg></button>`;
     el.innerHTML =
@@ -489,6 +491,7 @@ export class ChartPane {
       this.render(!keepView);
       this.startLive();
       this.app.onPaneLoaded(this);
+      this.loadJournalMarkers(token);
       if (quick && this.bars.length >= 200) this.moreLoading = this.loadMore(token, limit);
     } catch (e) {
       if (token !== this.loadToken) return;
@@ -816,11 +819,38 @@ export class ChartPane {
       this.main.setData(bars.map((b) => this.pointFor(b)));
     }
     this.chart.panes().forEach((p, i) => p.setStretchFactor(i === 0 ? 1 : 0.28));
-    const all = [...markers, ...this.extraMarkers, ...this.eventMarkers()]
+    const all = [...markers, ...this.extraMarkers, ...this.tradeMarkers(), ...this.eventMarkers()]
       .map((m) => ({ ...m, time: this.toChart(m.time) }))
       .filter((m) => !this.replay || m.time <= this.times.at(-1));
     all.sort((x, y) => x.time - y.time);
     this.markers.setMarkers(all);
+  }
+
+  // Your journal's trades in this symbol, as markers (Settings → Events → "My trades from the Journal").
+  async loadJournalMarkers(token) {
+    this.journalMarkers = [];
+    const ms = await journalMarkers(this.cfg.symbol, { accent: css("--accent"), up: css("--up"), down: css("--down") });
+    if (token !== this.loadToken || !ms.length) return;
+    this.journalMarkers = ms;
+    this.renderIndicators();
+  }
+  // Journal markers snapped onto the bar each fill happened in; fills outside the loaded bars are left out.
+  tradeMarkers() {
+    if (this.app.settings.journalMarks === false || !this.journalMarkers.length || !this.bars.length) return [];
+    const sec = parseTf(this.cfg.tf).seconds;
+    const out = [];
+    for (const m of this.journalMarkers) {
+      if (m.time < this.bars[0].time || m.time >= this.bars.at(-1).time + sec) continue;
+      let lo = 0, hi = this.bars.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (this.bars[mid].time <= m.time) lo = mid;
+        else hi = mid - 1;
+      }
+      const { journal, ...rest } = m;
+      out.push({ ...rest, time: this.bars[lo].time });
+    }
+    return out;
   }
 
   // Day separators and NSE-hours shading only make sense on time-based intraday charts.
