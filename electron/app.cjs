@@ -283,8 +283,13 @@ if (!app.requestSingleInstanceLock()) {
       await askRestart(latest, rel);
     } catch (e) {
       log(`update: ${e.message}`);
-      if (rel && (e.reason === "no-package" || e.reason === "needs-installer")) return offerInstaller(latest, rel, e.reason === "needs-installer");
-      if (!quiet) dialog.showMessageBox(win, { type: "warning", message: "Couldn't update OpenWick.", detail: `${e.message}\n\nYou can also download the installer from the project's Releases page.` });
+      // A newer version exists but couldn't be fetched by itself: always say so (even on the quiet
+      // check at start), and offer the installer, so nobody is left on an old version unknowingly.
+      if (rel && latest && updater.newer(latest, pkg.version)) {
+        if (quiet && asked.has(latest)) return;
+        return offerInstaller(latest, rel, e.reason === "needs-installer", e.reason === "no-package" || e.reason === "needs-installer" ? "" : e.message);
+      }
+      if (!quiet) dialog.showMessageBox(win, { type: "warning", message: "Couldn't check for updates.", detail: `${e.message}\n\nYou can also download the installer from the project's Releases page.` });
     }
   }
   async function askRestart(version, rel) {
@@ -305,15 +310,21 @@ if (!app.requestSingleInstanceLock()) {
     else if (response === 3) shell.openExternal(rel.html_url);
   }
   // The full installer: when this copy can't update itself to that version.
-  async function offerInstaller(version, rel, needsNewer = false) {
+  async function offerInstaller(version, rel, needsNewer = false, problem = "") {
     asked.add(version);
+    const why = needsNewer ? "This version comes with a newer desktop app, so it needs the installer this once. "
+      : problem ? `It couldn't be downloaded by itself (${problem}). ` : "";
     const { response } = await dialog.showMessageBox(win, {
       type: "info",
+      title: "Update available",
       message: `OpenWick ${version} is available`,
-      detail: `You have ${pkg.version}. ${needsNewer ? "This version comes with a newer desktop app, so it needs the installer this once. " : ""}Download it and install it over this one; your charts and settings are kept.`,
-      buttons: ["Download", "Later"],
+      detail: `You have ${pkg.version}. ${why}Download the installer and install it over this one; your charts and settings are kept.`,
+      buttons: ["Download", "Later", "What's new"],
+      defaultId: 0,
+      cancelId: 1,
     });
-    if (response === 0) shell.openExternal(rel.html_url);
+    if (response === 0) shell.openExternal("https://openwick.netlify.app/download"); // picks the right installer
+    else if (response === 2) shell.openExternal(rel.html_url);
   }
 
   // Windows and Linux: no menu bar (the desktop actions are in Settings → General). A Mac app keeps
@@ -357,8 +368,10 @@ if (!app.requestSingleInstanceLock()) {
     screen.on("display-metrics-changed", applyZoom);
     screen.on("display-added", applyZoom);
     screen.on("display-removed", applyZoom);
-    // Once, quietly, a few seconds after the app opens: tell the user only if there's something new.
+    // Quietly, a few seconds after the app opens and then every six hours while it stays open:
+    // tell the user only if there's something new.
     setTimeout(() => checkForUpdates(true), 8000);
+    setInterval(() => checkForUpdates(true), 6 * 3600 * 1000);
     app.on("activate", () => { if (!win) createWindow(); });
   });
 

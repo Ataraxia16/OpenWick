@@ -139,3 +139,24 @@ test("updater: package.json's desktop.electron matches the Electron the installe
   assert.equal(pkg.desktop.electron, built, "update package.json desktop.electron when Electron changes");
   assert.match(pkg.scripts.desktop, new RegExp(`electron@${built}\\.`));
 });
+
+// The update package is `git archive` of the repo (scripts/package.js). It must hold everything the
+// updater insists on, or every installed app refuses the update without a word (v0.4.0 did).
+test("the release archive holds the files the updater needs", async () => {
+  const { execFileSync } = await import("node:child_process");
+  let list;
+  try {
+    list = execFileSync("git", ["archive", "--format=tar", "--worktree-attributes", "--prefix=openwick/", "HEAD"], { cwd: ROOT, maxBuffer: 1 << 30 });
+  } catch {
+    return; // not a git checkout (an unpacked release): nothing to check
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ow-arch-"));
+  try {
+    up.untar(list, dir, 1);
+    for (const f of ["package.json", "server.js", "electron/app.cjs", "electron/main.cjs", "electron/updater.cjs", "public/index.html", "build/icon.png"]) {
+      assert.ok(fs.existsSync(path.join(dir, f)), `${f} is in the release archive`);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

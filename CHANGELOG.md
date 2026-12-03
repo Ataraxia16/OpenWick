@@ -3,6 +3,13 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
+## v0.4.1
+
+### Fixed
+
+- **The desktop app updates itself again.** Since v0.3.0, the update package left out the desktop app's own files, so installed apps downloaded each new version, refused it, and said nothing. The package now has them, and every release is installed once with the app's own updater before it's published, so a package the app would refuse can't go out again. Copies on v0.3.0 and v0.4.0 pick up this version by themselves.
+- **No more silent misses.** If a new version can't be downloaded by itself, the app now says so and offers the installer. It also checks again every six hours while it stays open, not only when it starts.
+
 ## v0.4.0
 
 ### New
