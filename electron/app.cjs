@@ -204,7 +204,17 @@ if (!app.requestSingleInstanceLock()) {
     if (RUNNING_DOWNLOADED) win.webContents.once("did-finish-load", () => {
       try { updater.confirm(UPDATES_HOME, pkg.version); log(`running OpenWick ${pkg.version} (downloaded update)`); } catch (e) { log(`update confirm: ${e.message}`); }
     });
-    win.on("close", saveBounds);
+    // Before the window goes: let the page save a change it's still holding (the chart waits 0.4 s
+    // to group quick changes), at most 2 seconds, then close.
+    let flushed = false;
+    win.on("close", (e) => {
+      saveBounds();
+      if (flushed || win.webContents.isDestroyed()) return;
+      e.preventDefault();
+      const done = () => { if (flushed) return; flushed = true; if (win && !win.isDestroyed()) win.close(); };
+      setTimeout(done, 2000);
+      win.webContents.executeJavaScript("window.app?.flushSave ? window.app.flushSave().then(() => 1) : 1").catch(() => {}).finally(done);
+    });
     win.on("closed", () => { win = null; });
     // Pages of the app open inside it; anything else (news, sources) opens in your browser.
     win.webContents.setWindowOpenHandler(({ url: u }) => {
@@ -377,8 +387,9 @@ if (!app.requestSingleInstanceLock()) {
 
   // Closing the window quits (on a Mac it stays in the Dock, as Mac apps do).
   app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
-  app.on("before-quit", () => {
-    quitting = true;
+  app.on("before-quit", () => { quitting = true; });
+  // The server stops only after the windows have closed, so their last save reaches it.
+  app.on("will-quit", () => {
     if (server && server.exitCode === null) server.kill();
   });
 }

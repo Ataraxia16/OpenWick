@@ -28,10 +28,10 @@ export class SessionLayer {
     const p = this.pane, s = p.app.settings;
     const bars = p.shown;
     if (!bars?.length || !p.isIntradayChart?.()) return;
-    const showSep = s.daySeparators !== false;
+    const showSep = s.daySeparators === true; // off unless turned on in Settings
     const market = exchangeOf(p.cfg.symbol);
     const band = EXCHANGES[homeExchange()];
-    const showBand = s.nseHours !== false && !market && !/^(CSV|SPREAD):/.test(p.cfg.symbol);
+    const showBand = s.nseHours === true && !market && !/^(CSV|SPREAD):/.test(p.cfg.symbol);
     if (!showSep && !showBand) return;
     const ts = p.chart.timeScale();
     const range = ts.getVisibleLogicalRange();

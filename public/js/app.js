@@ -118,6 +118,10 @@ class App {
       syncCrosshair: false,
       ...this.state.settings,
     };
+    // The dashed day lines and the shaded trading hours on intraday charts looked jittery when
+    // scrolling, and people took them for a fault. Since v0.4.2 they're off, once for everyone;
+    // Settings → Scales and lines and Settings → Canvas turn them back on.
+    if (!this.settings.linesOff042) Object.assign(this.settings, { daySeparators: false, nseHours: false, linesOff042: true });
     this.state.settings = this.settings;
     this.moveVolumeToIndicator();
     document.documentElement.dataset.theme = this.settings.theme;
@@ -264,14 +268,23 @@ class App {
     this.panels?.onObjectsChanged?.();
     clearTimeout(this.saveTimer);
     this.savePending = true;
-    this.saveTimer = setTimeout(
-      () =>
-        api
-          .put("/api/state", this.state)
-          .catch((e) => this.toast(`Couldn't save: ${e.message}`, "err"))
-          .finally(() => (this.savePending = false)),
-      400,
-    );
+    this.saveTimer = setTimeout(() => this.flushSave(), 400);
+  }
+  // Saves now if a change is waiting (persist() waits 0.4 s to group quick changes). Runs when the
+  // page is hidden or closed, and from the desktop app before its window closes, so a change made
+  // just before closing (an indicator removed, a drawing moved) is never lost. `closing` sends it
+  // with keepalive, which lets the request finish after the page has gone.
+  flushSave(closing = false) {
+    if (!this.savePending) return Promise.resolve();
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    const body = JSON.stringify(this.state);
+    const sent = closing && body.length < 60000
+      ? fetch("/api/state", { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json", "x-ow": "1", "x-tab": TAB_ID }, body })
+      : api.put("/api/state", this.state);
+    return sent
+      .catch((e) => closing || this.toast(`Couldn't save: ${e.message}`, "err"))
+      .finally(() => (this.savePending = false));
   }
   // ---------- undo / redo ----------
   undo() {
@@ -1189,8 +1202,8 @@ class App {
     const DEFAULTS = {
       body: true, border: false, wick: true, bodyUp: null, bodyDown: null, borderUp: null, borderDown: null, wickUp: null, wickDown: null,
       legendOhlc: true, legendChange: true, legendIndValues: true, legendIndArgs: true,
-      priceLine: true, priceLabel: true, countdown: true, utc: false, daySeparators: true,
-      grid: "both", highLow: true, scalePriceOnly: true, nseHours: true, syncCrosshair: false, corpActions: true, journalMarks: true,
+      priceLine: true, priceLabel: true, countdown: true, utc: false, daySeparators: false,
+      grid: "both", highLow: true, scalePriceOnly: true, nseHours: false, syncCrosshair: false, corpActions: true, journalMarks: true,
       bars: 3000, stayInDrawMode: false,
     };
     const v = { ...DEFAULTS, ...structuredClone(this.settings) };
@@ -1703,6 +1716,9 @@ class App {
 
 const app = new App();
 window.app = app;
+// A change made just before the page closes or is hidden is saved at once, not 0.4 s later.
+window.addEventListener("pagehide", () => app.flushSave(true));
+document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && app.flushSave(true));
 app.init().catch((e) => {
   console.error(e);
   document.body.insertAdjacentHTML(

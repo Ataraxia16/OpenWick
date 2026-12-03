@@ -3,6 +3,13 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
+## v0.4.2
+
+### Fixed
+
+- **No more grey lines across intraday charts.** The dashed line at the start of each day and the shaded trading hours on crypto and forex charts made busy charts look jittery, and weren't from an indicator, so turning indicators off didn't remove them. Both are now off, for new and existing users. Settings → Scales and lines (Day separators) and Settings → Canvas (shaded hours) turn them back on.
+- **Chart changes are kept even if you close straight away.** Adding or removing an indicator, or any other chart change, is saved a moment later; closing the app or the page within that moment could lose it. The change is now saved as the page closes, and the desktop app waits for it before quitting.
+
 ## v0.4.1
 
 ### Fixed
