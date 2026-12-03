@@ -1,0 +1,127 @@
+# OpenWick for developers
+
+Running it from the code, your own data and indicators, the strategy format, the local API and the build. The [README](../README.md) has the short version.
+
+## Install without the desktop app
+
+**The one-command install** runs OpenWick in your browser instead of its own window. One command. No admin rights, no account, nothing else to set up. If you don't have Node.js, the installer fetches its own copy just for this app.
+
+**macOS and Linux** (in Terminal):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/openwickhq/OpenWick/main/install.sh | sh
+```
+
+**Windows** (in PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/openwickhq/OpenWick/main/install.ps1 | iex
+```
+
+It installs into your home folder (`~/.openwick`, or `%LOCALAPPDATA%\OpenWick` on Windows), adds an **OpenWick** entry to your app menu (Start menu and desktop on Windows), and opens the app in your browser.
+
+After that:
+
+| Command | What it does |
+|---|---|
+| `openwick` | Start it and open your browser (or just open the browser if it's running) |
+| `openwick stop` | Stop it |
+| `openwick update` | Get the newest version. Your watchlists, drawings, alerts and indicators are kept |
+| `openwick status` | Is it running, and at which address |
+| `openwick doctor` | Check Node.js and which data sources your connection can reach |
+| `openwick uninstall` | Remove it. Your data is copied to a backup folder in your home folder first |
+
+Prefer to read a script before running it? Download [`install.sh`](../install.sh) or [`install.ps1`](../install.ps1), read it, then run it with `sh install.sh` or `.\install.ps1`.
+
+**By hand, from the code.** Install Node.js 18 or newer from [nodejs.org](https://nodejs.org), download this repository, and in its folder run `npm start`. There's no `npm install` step: the app has no dependencies. Always open it at the localhost address it prints; double-clicking `public/index.html` shows a page with no chart.
+
+## Your own data feed (optional)
+
+The public sources need no account, and that's how this copy is set up. If you have an OANDA token for forex and metals (EURUSD, XAUUSD), put it in `data/feeds.json` and forex charts use it first:
+
+```json
+{ "oanda": { "token": "...", "account": "practice" } }
+```
+
+Use `"account": "practice"` with a demo account's token and `"live"` with a real account's. These are OANDA's own prices, not exchange data.
+
+The file stays on your computer. The data folder isn't in git, updates leave it alone, and each key goes only to its own provider, in a request header. A change to the file applies on the next chart load. `npm run doctor` checks each key you added.
+
+## Your own data files
+
+The strategy tester's **Your own data** row imports two kinds of CSV, kept in `data/imports/` on your computer.
+
+- **Bars.** Columns `time, open, high, low, close, volume`, one symbol per file. Exports with a `symbol, timestamp, open, ...` layout, other charting platforms' exports and MetaTrader's separate date and time columns all read as they are. Times can be ISO (`2026-10-14T14:30:00Z`), `2026-10-14 14:30:00` (read as UTC) or Unix seconds. The file charts as `CSV:NAME` on its own timeframe and any longer one, built from its bars (1-minute bars give 5m, 1h, 1D and the rest), and backtests like any other symbol. Charts and tests use the most recent 20,000 bars at the timeframe you pick.
+- **Signal.** Columns `time, position`, where position is `1` (long), `0` (flat) or `-1` (short), or the words long, short and flat. Each row is the position to hold from that bar's close; it fills at the next bar's open, like every signal in the tester. The file becomes an indicator (`custom/signal-<name>.js`) and loads into the tester as rules, so **Run on chart** and **Run quant checks** test your strategy exactly as your own code decided it. Open the bars the signal was made on first.
+
+With no settings to vary, a signal gets the deflated Sharpe, cost stress and Monte Carlo checks; walk-forward, overfitting and nearby settings need a setting like an indicator's length. `POST /api/import/bars?name=NAME` and `POST /api/import/signal?name=NAME` take the CSV as the request body, for scripts (see [`docs/api.md`](api.md)).
+
+## Your own indicators
+
+Each custom indicator is a JavaScript file in `custom/`, in one standard format: [`docs/custom-indicators.md`](custom-indicators.md) sets out the inputs, outputs, plotting and how to add one, and [`docs/indicator-template.js`](indicator-template.js) is a file to start from. Every indicator is checked against the format before it loads, and a file that doesn't fit is refused with each problem named. This one is included as an example:
+
+```js
+export default {
+  name: 'EMA ribbon squeeze',
+  overlay: true,
+  inputs: [{ key: 'fast', label: 'Fast EMA', type: 'int', default: 8 }, { key: 'slow', label: 'Slow EMA', type: 'int', default: 34 }],
+  outputs: [{ key: 'fast', label: 'Fast', kind: 'line', color: '#26a69a' }, { key: 'slow', label: 'Slow', kind: 'line', color: '#ef5350' }],
+  calc(bars, p, ta) {
+    const close = ta.source(bars, 'close');
+    return { fast: ta.ema(close, p.fast), slow: ta.ema(close, p.slow) };
+  },
+};
+```
+
+`ta` has `sma, ema, rma, wma, hma, rsi, atr, stdev, highest, lowest, crossover, crossunder, source` and `compute(id, bars, params)` for any built-in indicator. Return `markers` to put arrows or labels on the chart. To turn a Pine `alertcondition` into an alert, return the signal as an output (1 or 0) and alert on it: [`docs/alert-example.js`](alert-example.js) is a working one.
+
+## Strategy format
+
+The tester, alerts and screener share one rule format, so an AI agent can write strategies for you:
+
+```json
+{
+  "indicators": { "fast": { "id": "ema", "params": { "length": 9 } }, "slow": { "id": "ema", "params": { "length": 21 } } },
+  "entryLong": [{ "left": "fast", "op": "crossesAbove", "right": "slow" }],
+  "exitLong": [{ "left": "fast", "op": "crossesBelow", "right": "slow" }],
+  "stopLossPct": 5, "feePct": 0.1, "slippagePct": 0.05
+}
+```
+
+Entry conditions must all be true. Exits need all of theirs too, unless you set `"exitMatch": "any"` to exit on whichever one fires first. `"maxBarsInTrade": 10` closes a trade after 10 bars if nothing else has.
+
+`"spreadPct"` is the bid to ask spread: buys fill at the ask, sells at the bid, and stops trigger on that side (the tester's Live spread button reads it from Binance, Coinbase or Kraken). `"intrabar"` sets how stops and targets fill inside a bar: `"worst"` (stop first when a bar touches both, the default), `"ohlc"` (open, the nearer of high and low, the other, close) or `"magnifier"` (the real lower-timeframe bars inside each bar).
+
+Operators: `>`, `<`, `>=`, `<=`, `crossesAbove`, `crossesBelow`, `crosses`. Operands: a number, a price field (`close`, `high`, `hl2`...), an indicator key, or `key.output` such as `macd.signal`. Signals use a bar's close and fill at the next bar's open.
+
+A backtest shows how rules did on past prices. It doesn't tell you whether the result was luck.
+
+## Drive it from your own code
+
+Everything in the app runs through a local HTTP API on your computer, so your own scripts can use it: bars and quotes, backtests with the quant checks (`POST /api/backtest`), alerts with webhooks, and a live stream of alerts as they fire. [`docs/api.md`](api.md) lists every request. `examples/` has working Python and Rust programs, with nothing extra to install:
+
+```bash
+python3 examples/python/openwick.py
+cd examples/rust && cargo run --release
+```
+
+Add `--listen` to either one to print alerts as they fire.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm start` | Start and open your browser (http://localhost:3777, or the next free port) |
+| `npm run serve` | Start without opening a browser |
+| `npm run doctor` | Check Node and which data sources you can reach |
+| `npm test` | Offline tests (indicators, backtester, server, imports, calendar) |
+| `npm run smoke` | Start the server and check it serves live data |
+| `node scripts/update-lists.js` | Refresh India's NIFTY 500 list, the index sizes, the top-500 coin list and their watchlists (then restart the app); the other countries' lists ship with each release. Add `--fundamentals` to refresh company figures by hand; the app also does this weekly on its own |
+| `node scripts/update-markets.js` | Rebuild the other countries' stock lists from the index pages (add `GB` or other codes for just those); then restart the app |
+| `npm run compare -- BTCUSDT 1D 2026-10-10` | Print indicator values for one bar, to check against another charting tool |
+
+`PORT=4000 npm start` picks a port. `HOST=0.0.0.0 npm start` lets a phone on your home network open it (only do that on a network you trust).
+
+## Building the desktop app
+
+The desktop app (`electron/main.cjs` starts `electron/app.cjs`, or a newer version downloaded by `electron/updater.cjs`) is a window around the same local server: it starts `server.js` with Electron's built-in Node and shows the app. `npm run desktop` runs it from a source copy (it downloads Electron the first time, about 100 MB, into the npm cache). `npm run desktop:build` makes the installers for the computer you're on, in `dist/desktop`. Releases build all of them on GitHub (`.github/workflows/release.yml`); the build settings are in `electron-builder.yml`.
