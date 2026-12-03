@@ -53,7 +53,7 @@ jobs:
           node-version: 22
       - name: Build the desktop installers
         shell: bash
-        run: npx --yes electron-builder@26.18.0 --config electron-builder.yml ${{ matrix.build }} --publish never
+        run: npx --yes electron-builder@26.18.0 --config electron/builder.yml ${{ matrix.build }} --publish never
       - name: Add them to the release
         shell: bash
         env:

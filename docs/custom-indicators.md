@@ -1,6 +1,6 @@
 # Custom indicator format
 
-A custom indicator is one JavaScript file in the `custom/` folder. Every file follows the same shape, so anyone (or any AI agent) can read, write and share one. Start from `docs/indicator-template.js`.
+A custom indicator is one JavaScript file in the `custom/` folder. Every file follows the same shape, so anyone (or any AI agent) can read, write and share one. Start from `docs/examples/indicator-template.js`.
 
 ## The file
 
@@ -77,7 +77,7 @@ Only look at bars up to the one you're computing (`i` and before). Looking ahead
 
 ## Alerts from your indicator (Pine's `alertcondition`)
 
-Alerts watch an indicator's outputs, so an alert signal is just another output: an array that is `1` on a bar where the signal is true and `0` where it isn't. Each Pine `alertcondition(cond, "Buy", ...)` becomes one output like that. [`docs/alert-example.js`](alert-example.js) is a complete one to copy:
+Alerts watch an indicator's outputs, so an alert signal is just another output: an array that is `1` on a bar where the signal is true and `0` where it isn't. Each Pine `alertcondition(cond, "Buy", ...)` becomes one output like that. [`docs/examples/alert-example.js`](examples/alert-example.js) is a complete one to copy:
 
 ```js
 outputs: [{ key: 'buy', label: 'Buy signal', kind: 'histogram' }, { key: 'sell', label: 'Sell signal', kind: 'histogram' }],

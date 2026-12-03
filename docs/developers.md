@@ -58,7 +58,7 @@ With no settings to vary, a signal gets the deflated Sharpe, cost stress and Mon
 
 ## Your own indicators
 
-Each custom indicator is a JavaScript file in `custom/`, in one standard format: [`docs/custom-indicators.md`](custom-indicators.md) sets out the inputs, outputs, plotting and how to add one, and [`docs/indicator-template.js`](indicator-template.js) is a file to start from. Every indicator is checked against the format before it loads, and a file that doesn't fit is refused with each problem named. This one is included as an example:
+Each custom indicator is a JavaScript file in `custom/`, in one standard format: [`docs/custom-indicators.md`](custom-indicators.md) sets out the inputs, outputs, plotting and how to add one, and [`docs/examples/indicator-template.js`](examples/indicator-template.js) is a file to start from. Every indicator is checked against the format before it loads, and a file that doesn't fit is refused with each problem named. This one is included as an example:
 
 ```js
 export default {
@@ -73,7 +73,7 @@ export default {
 };
 ```
 
-`ta` has `sma, ema, rma, wma, hma, rsi, atr, stdev, highest, lowest, crossover, crossunder, source` and `compute(id, bars, params)` for any built-in indicator. Return `markers` to put arrows or labels on the chart. To turn a Pine `alertcondition` into an alert, return the signal as an output (1 or 0) and alert on it: [`docs/alert-example.js`](alert-example.js) is a working one.
+`ta` has `sma, ema, rma, wma, hma, rsi, atr, stdev, highest, lowest, crossover, crossunder, source` and `compute(id, bars, params)` for any built-in indicator. Return `markers` to put arrows or labels on the chart. To turn a Pine `alertcondition` into an alert, return the signal as an output (1 or 0) and alert on it: [`docs/examples/alert-example.js`](examples/alert-example.js) is a working one.
 
 ## Strategy format
 
@@ -98,11 +98,11 @@ A backtest shows how rules did on past prices. It doesn't tell you whether the r
 
 ## Drive it from your own code
 
-Everything in the app runs through a local HTTP API on your computer, so your own scripts can use it: bars and quotes, backtests with the quant checks (`POST /api/backtest`), alerts with webhooks, and a live stream of alerts as they fire. [`docs/api.md`](api.md) lists every request. `examples/` has working Python and Rust programs, with nothing extra to install:
+Everything in the app runs through a local HTTP API on your computer, so your own scripts can use it: bars and quotes, backtests with the quant checks (`POST /api/backtest`), alerts with webhooks, and a live stream of alerts as they fire. [`docs/api.md`](api.md) lists every request. [`docs/examples/`](examples) has working Python and Rust programs, with nothing extra to install:
 
 ```bash
-python3 examples/python/openwick.py
-cd examples/rust && cargo run --release
+python3 docs/examples/python/openwick.py
+cd docs/examples/rust && cargo run --release
 ```
 
 Add `--listen` to either one to print alerts as they fire.
@@ -124,4 +124,4 @@ Add `--listen` to either one to print alerts as they fire.
 
 ## Building the desktop app
 
-The desktop app (`electron/main.cjs` starts `electron/app.cjs`, or a newer version downloaded by `electron/updater.cjs`) is a window around the same local server: it starts `server.js` with Electron's built-in Node and shows the app. `npm run desktop` runs it from a source copy (it downloads Electron the first time, about 100 MB, into the npm cache). `npm run desktop:build` makes the installers for the computer you're on, in `dist/desktop`. Releases build all of them on GitHub (`.github/workflows/release.yml`); the build settings are in `electron-builder.yml`.
+The desktop app (`electron/main.cjs` starts `electron/app.cjs`, or a newer version downloaded by `electron/updater.cjs`) is a window around the same local server: it starts `server.js` with Electron's built-in Node and shows the app. `npm run desktop` runs it from a source copy (it downloads Electron the first time, about 100 MB, into the npm cache). `npm run desktop:build` makes the installers for the computer you're on, in `dist/desktop`. Releases build all of them on GitHub (`.github/workflows/release.yml`); the build settings are in `electron/builder.yml`.

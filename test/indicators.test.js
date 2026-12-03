@@ -106,7 +106,7 @@ test('custom indicators can be registered and computed', () => {
 
 // ---------- custom indicator format (docs/custom-indicators.md) ----------
 test('the template and the bundled example follow the custom indicator format', async () => {
-  const tpl = (await import('../docs/indicator-template.js')).default;
+  const tpl = (await import('../docs/examples/indicator-template.js')).default;
   assert.deepEqual(I.indicatorProblems(tpl), []);
   const ex = (await import('../custom/ema-ribbon-squeeze.js')).default;
   assert.deepEqual(I.indicatorProblems(ex), []);
@@ -114,7 +114,7 @@ test('the template and the bundled example follow the custom indicator format', 
 
 test('the alert example indicator follows the format and an alert on its output fires on its signal bars', async () => {
   const { conditionFn } = await import('../public/lib/backtest.js');
-  const ex = (await import('../docs/alert-example.js')).default;
+  const ex = (await import('../docs/examples/alert-example.js')).default;
   assert.deepEqual(I.indicatorProblems(ex), []);
   I.registerIndicator({ ...ex, id: 'custom:alert-example' });
   const out = I.compute('custom:alert-example', bars);

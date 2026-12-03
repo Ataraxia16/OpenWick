@@ -32,6 +32,6 @@
     "stop": "node scripts/stop.js",
     "setup": "node scripts/setup.js",
     "desktop": "npx --yes electron@45.5.0 .",
-    "desktop:build": "npx --yes electron-builder@26.18.0 --config electron-builder.yml"
+    "desktop:build": "npx --yes electron-builder@26.18.0 --config electron/builder.yml"
   }
 }

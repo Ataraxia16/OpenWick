@@ -173,7 +173,7 @@ if (!app.requestSingleInstanceLock()) {
       minHeight: 560,
       title: "OpenWick",
       backgroundColor: nativeTheme.shouldUseDarkColors ? "#050505" : "#ffffff",
-      icon: path.join(ROOT, "build", "icon.png"),
+      icon: path.join(ROOT, "electron", "icon.png"),
       show: false,
       autoHideMenuBar: true,
       webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, preload: path.join(__dirname, "preload.cjs") },

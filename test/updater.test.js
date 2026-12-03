@@ -134,7 +134,7 @@ test("updater: an installer run (upgrade or rollback) clears downloads; skip is 
 
 test("updater: package.json's desktop.electron matches the Electron the installers are built with", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-  const yml = fs.readFileSync(path.join(ROOT, "electron-builder.yml"), "utf8");
+  const yml = fs.readFileSync(path.join(ROOT, "electron", "builder.yml"), "utf8");
   const built = parseInt(/electronVersion:\s*(\d+)/.exec(yml)[1], 10);
   assert.equal(pkg.desktop.electron, built, "update package.json desktop.electron when Electron changes");
   assert.match(pkg.scripts.desktop, new RegExp(`electron@${built}\\.`));
@@ -153,7 +153,7 @@ test("the release archive holds the files the updater needs", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ow-arch-"));
   try {
     up.untar(list, dir, 1);
-    for (const f of ["package.json", "server.js", "electron/app.cjs", "electron/main.cjs", "electron/updater.cjs", "public/index.html", "build/icon.png"]) {
+    for (const f of ["package.json", "server.js", "electron/app.cjs", "electron/main.cjs", "electron/updater.cjs", "public/index.html", "electron/icon.png"]) {
       assert.ok(fs.existsSync(path.join(dir, f)), `${f} is in the release archive`);
     }
   } finally {

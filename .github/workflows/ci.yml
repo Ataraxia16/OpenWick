@@ -99,7 +99,7 @@ jobs:
           node-version: 22
       - name: Build the installers
         shell: bash
-        run: npx --yes electron-builder@26.18.0 --config electron-builder.yml ${{ matrix.build }} --publish never
+        run: npx --yes electron-builder@26.18.0 --config electron/builder.yml ${{ matrix.build }} --publish never
       - name: Start it and check it answers
         shell: bash
         run: |

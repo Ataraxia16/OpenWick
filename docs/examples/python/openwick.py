@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Drive OpenWick's local API from Python. Standard library only, nothing to install.
 
-    python3 examples/python/openwick.py            # bars, a backtest with quant checks, an alert
-    python3 examples/python/openwick.py --listen   # then print each alert as it fires
+    python3 docs/examples/python/openwick.py            # bars, a backtest with quant checks, an alert
+    python3 docs/examples/python/openwick.py --listen   # then print each alert as it fires
 
 OpenWick must be running (npm start). Set OW_URL if it isn't on http://127.0.0.1:3777.
 The API is documented in docs/api.md.

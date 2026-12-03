@@ -4,10 +4,7 @@
 # Keep shell scripts working when the repo is checked out on Windows.
 *.sh text eol=lf
 install.sh text eol=lf
-# electron/ and build/ stay IN the archive: it is also the desktop app's update package, and the
+# electron/ (with its icon.png) stays IN the archive: it is also the desktop app's update package, and the
 # updater refuses a package without electron/app.cjs (that left v0.4.0 unable to update itself).
-electron-builder.yml export-ignore
+electron/builder.yml export-ignore
 docs/screenshots export-ignore
-CONTRIBUTING.md export-ignore
-CODE_OF_CONDUCT.md export-ignore
-SECURITY.md export-ignore

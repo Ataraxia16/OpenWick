@@ -4,9 +4,10 @@ appId: app.openwick.desktop
 productName: OpenWick
 copyright: Copyright (c) 2026 The OpenWick Authors, created by Sourav Chakraborty
 artifactName: OpenWick-${version}-${os}-${arch}.${ext}
+# Paths are relative to the repository root (where package.json is), not to this file.
+# No buildResources folder: electron-builder leaves that folder out of the app, and the window needs electron/icon.png.
 directories:
   output: dist/desktop
-  buildResources: build
 # server.js runs as a separate process, so the app files stay as plain files (no asar archive).
 asar: false
 files:
@@ -14,7 +15,8 @@ files:
   - "!data/**"
   - "!dist/**"
   - "!test/**"
-  - "!examples/**"
+  - "!docs/examples/**"
+  - "!electron/builder.yml"
   - "!docs/screenshots/**"
   - "!scripts/check.js"
   - "!install.sh"
@@ -27,10 +29,10 @@ linux:
   category: Office;Finance
   synopsis: Charts for stocks, indices and crypto in the US, UK, Germany, Japan, Hong Kong and India
   maintainer: Sourav Chakraborty
-  icon: build/icon.png
+  icon: electron/icon.png
 win:
   target: [nsis]
-  icon: build/icon.png
+  icon: electron/icon.png
 nsis:
   oneClick: false
   perMachine: false            # installs for the current user: no admin rights needed
@@ -44,6 +46,6 @@ mac:
     - target: dmg
       arch: [arm64, x64]
   category: public.app-category.finance
-  icon: build/icon.png
+  icon: electron/icon.png
   identity: "-"                # ad-hoc signature until there is an Apple Developer ID
 publish: null
