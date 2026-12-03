@@ -94,6 +94,7 @@ if (DEMO) {
     <span class="jn-demo-tag">Demo · sample data</span>
     <span class="spacer"></span>
     <button class="h-icon" id="themeBtn" title="Light / dark"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></button>
+    <a class="jn-gh" href="https://github.com/openwickhq/OpenWick" rel="noopener" title="OpenWick on GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span>Star on GitHub</span></a>
     <a class="h-btn" href="${esc(document.documentElement.dataset.download || "https://openwick.netlify.app/download")}">Get OpenWick</a>`;
   $("#themeBtn").onclick = () => {
     document.documentElement.dataset.theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -271,6 +272,8 @@ function draw() {
   drawTable();
   drawPerf();
   drawBreakdown();
+  // The demo opens on its best trade, a full entry-to-exit move, rather than whatever came last.
+  if (DEMO && !selId) selId = order.reduce((a, x) => (!x.trade.open && Number.isFinite(x.r) && !(a && a.r >= x.r) ? x : a), null)?.trade.id;
   select(order.some((x) => x.trade.id === selId) ? selId : order[0]?.trade.id);
 }
 // After an edit to the picked trade: everything but its chart, a moment later.
@@ -719,6 +722,7 @@ async function fillExcursions() {
   if (excFailed.size) msg(`MAE and MFE couldn't be worked out for ${excFailed.size} trade${excFailed.size === 1 ? "" : "s"}: no price history for those dates.`);
   saveSoon(200);
   draw();
+  drawPriceLines(); // the open trade's chart was drawn before its MAE and MFE were known
 }
 
 // ---------- import ----------
@@ -1052,9 +1056,25 @@ async function loadTradeChart(x, plan) {
   const data = bars.map((b) => ({ time: shift(b.time, tz), open: b.open, high: b.high, low: b.low, close: b.close }));
   const at = (time) => data[Math.max(0, bars.findLastIndex((b) => b.time <= time))]?.time;
   const markers = [];
-  for (const f of t.entries) markers.push({ time: at(f.t), position: t.side > 0 ? "belowBar" : "aboveBar", shape: t.side > 0 ? "arrowUp" : "arrowDown", color: css("--accent"), text: `${t.side > 0 ? "Buy" : "Short"} ${qtyText(f.qty)}` });
-  for (const f of t.exits) markers.push({ time: at(f.t), position: t.side > 0 ? "aboveBar" : "belowBar", shape: t.side > 0 ? "arrowDown" : "arrowUp", color: t.net >= 0 ? css("--up") : css("--down"), text: `${t.side > 0 ? "Sell" : "Cover"} ${qtyText(f.qty)}` });
+  // Labels sit outside the candles, on the side the price went: an exit below the entry goes under
+  // its bar, one above it over its bar. Always putting a long's Sell above the bar made a losing
+  // trade read as bought low, sold high. Each arrow points at its bar.
+  const fill = (f, below) => ({ time: at(f.t), position: below ? "belowBar" : "aboveBar", shape: below ? "arrowUp" : "arrowDown" });
+  for (const f of t.entries) markers.push({ ...fill(f, t.side > 0), color: css("--accent"), text: `${t.side > 0 ? "Buy" : "Short"} ${qtyText(f.qty)}` });
+  for (const f of t.exits) markers.push({ ...fill(f, f.price < t.avgEntry), color: t.net >= 0 ? css("--up") : css("--down"), text: `${t.side > 0 ? "Sell" : "Cover"} ${qtyText(f.qty)}` });
   markers.sort((a, b) => a.time - b.time);
+  // Fills a few bars apart (adding to a position, scaling out) would print their labels on top of
+  // each other: the first one carries the total and the rest are bare arrows.
+  const near = Math.max(3, Math.round(data.length / 20)), idx = (time) => data.findIndex((d) => d.time === time);
+  let lead = null;
+  for (const mk of markers) {
+    const [word, q] = mk.text.split(" ");
+    if (lead && lead.word === word && idx(mk.time) - lead.i <= near) {
+      lead.qty += Number(q.replace(/,/g, ""));
+      lead.mk.text = `${word} ${qtyText(lead.qty)}`;
+      mk.text = "";
+    } else lead = { mk, word, i: idx(mk.time), qty: Number(q.replace(/,/g, "")) };
+  }
   view = { x, plan, data, markers, unit, entryAt: entryIdx - from, exitAt: exitIdx - from, n: data.length, shown: data.length, tz };
   tChart.applyOptions({ timeScale: { timeVisible: plan.sec < 86400 } });
   $("#dReplay").hidden = false;

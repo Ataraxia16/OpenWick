@@ -272,11 +272,18 @@ kbd { font-family: var(--jn-mono); }
 /* ---------- the website demo ---------- */
 .jn-demo-tag { margin-left: 14px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; color: var(--gold); background: var(--gold-soft); white-space: nowrap; }
 .jn-demo header.h-nav .spacer { flex: 1; }
+.jn-gh { display: inline-flex; align-items: center; gap: 8px; margin-right: 8px; padding: 8px 14px; border: 1px solid rgba(255, 255, 255, .14); border-radius: 999px; color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.jn-gh:hover { background: rgba(255, 255, 255, .045); }
+[data-theme="light"] .jn-gh { border-color: rgba(0, 0, 0, .14); }
+[data-theme="light"] .jn-gh:hover { background: rgba(0, 0, 0, .03); }
+.jn-gh svg { width: 16px; height: 16px; fill: currentColor; stroke: none; }
 @media (max-width: 640px) {
   .jn-demo-tag { margin-left: 8px; padding: 3px 8px; font-size: 11.5px; }
   .jn-demo header.h-nav { gap: 6px; padding-left: 14px; padding-right: 14px; }
   .jn-demo header.h-nav .h-brand span { display: none; }
   .jn-demo header.h-nav .h-btn { padding: 8px 12px; white-space: nowrap; }
+  .jn-gh { margin-right: 0; padding: 8px 10px; }
+  .jn-gh span { display: none; }
 }
 @media (max-width: 760px) {
   .jn-breakdown .jn-hbar { display: none; }

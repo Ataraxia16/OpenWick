@@ -3,6 +3,18 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
+## v0.4.3
+
+### Fixed
+
+- **Trade markers no longer read backwards.** A long trade's Sell was always drawn above the candles, so a losing trade whose exit came a bar or two after the entry looked like it was bought low and sold high. An exit now sits on the side the price went: under the bars when it filled below the entry, over them when it filled above. This applies to the journal and to the journal markers on the main chart.
+- **Fills close together no longer print over each other.** Adding to a position or scaling out a few bars apart used to stack two labels in one place; the first label now shows the total.
+- **MAE and MFE lines appear straight away.** The first trade shown when the journal opened got its MAE and MFE lines only after you clicked another trade and came back.
+
+### Changed
+
+- The web demo opens on its best trade, a six-day winner, and has a Star on GitHub link in its top bar.
+
 ## v0.4.2
 
 ### Fixed

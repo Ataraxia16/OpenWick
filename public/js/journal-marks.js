@@ -27,7 +27,8 @@ export async function journalMarkers(sym, colors) {
     out.push({ time: t.entryTime, position: long ? "belowBar" : "aboveBar", shape: long ? "arrowUp" : "arrowDown", color: colors.accent, text: `${long ? "Long" : "Short"} ${qty(t.qty)}`, journal: t.id });
     if (!t.open) {
       const pct = ((t.side * (t.avgExit - t.avgEntry)) / t.avgEntry) * 100;
-      out.push({ time: t.exitTime, position: long ? "aboveBar" : "belowBar", shape: "circle", color: t.net >= 0 ? colors.up : colors.down, text: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`, journal: t.id });
+      // Exit on the side the price went (a losing long's exit under the bar), so it never reads backwards.
+      out.push({ time: t.exitTime, position: t.avgExit < t.avgEntry ? "belowBar" : "aboveBar", shape: "circle", color: t.net >= 0 ? colors.up : colors.down, text: `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%`, journal: t.id });
     }
   }
   return out;
