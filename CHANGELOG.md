@@ -9,6 +9,7 @@ release on GitHub.
 
 - **No more grey lines across intraday charts.** The dashed line at the start of each day and the shaded trading hours on crypto and forex charts made busy charts look jittery, and weren't from an indicator, so turning indicators off didn't remove them. Both are now off, for new and existing users. Settings → Scales and lines (Day separators) and Settings → Canvas (shaded hours) turn them back on.
 - **Chart changes are kept even if you close straight away.** Adding or removing an indicator, or any other chart change, is saved a moment later; closing the app or the page within that moment could lose it. The change is now saved as the page closes, and the desktop app waits for it before quitting.
+- **Exchange-prefixed tickers open the right market.** `TSE:7203` and `HKEX:700` failed to load, and `LSE:SHEL` or `XETR:SAP` showed the US listing instead of London or Frankfurt. They now open 7203.T, 0700.HK, SHEL.L and SAP.DE, and `NASDAQ:AAPL` or `NYSE:BRK.B` open the US stock.
 
 ## v0.4.1
 

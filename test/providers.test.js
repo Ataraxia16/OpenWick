@@ -108,6 +108,15 @@ test("Kraken pairs are keyed by the names everyone else uses (BTC, DOGE), valued
   assert.equal(m.has("OLDUSD"), false);
 });
 
+test("exchange-prefixed tickers chart that exchange's own listing", async () => {
+  const want = {
+    "LSE:SHEL": "YAHOO:SHEL.L", "XETR:SAP": "YAHOO:SAP.DE", "TSE:7203": "YAHOO:7203.T",
+    "HKEX:700": "YAHOO:0700.HK", "hkex:0005": "YAHOO:0005.HK", "NASDAQ:AAPL": "US:AAPL",
+    "NYSE:BRK.B": "US:BRK-B", "NSE:RELIANCE": "YAHOO:RELIANCE.NS", "BINANCE:BTCUSDT": "BINANCE:BTCUSDT",
+  };
+  for (const [s, id] of Object.entries(want)) assert.equal((await P.resolve(s)).id, id, s);
+});
+
 test("XAUUSD charts gold, and falls back to PAXG when Yahoo is down", async () => {
   mode = { "query1.finance.yahoo.com": 429, "query2.finance.yahoo.com": 429 };
   for (const s of ["XAUUSD", "xau/usd", "FX:XAUUSD"])
