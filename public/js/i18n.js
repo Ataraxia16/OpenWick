@@ -16,26 +16,32 @@
 export const LANGS = [
   ["en", "English"],
   ["zh-CN", "简体中文"],
+  ["zh-TW", "繁體中文"],
   ["ja", "日本語"],
+  ["ko", "한국어"],
   ["es", "Español"],
   ["pt-BR", "Português (Brasil)"],
+  ["de", "Deutsch"],
+  ["fr", "Français"],
+  ["it", "Italiano"],
 ];
 const KEY = "ow.lang";
 const known = new Set(LANGS.map(([code]) => code));
 
-// The system's language, when it's one of ours. Traditional Chinese (Taiwan, Hong Kong, Macau)
-// stays English until it has its own translation; it can still pick Simplified Chinese by hand.
+// The system's language, when it's one of ours. Chinese written in traditional characters (zh-Hant,
+// Taiwan, Hong Kong, Macau) gets Traditional Chinese; other Chinese gets Simplified.
 export function systemLang() {
   for (const l of (typeof navigator !== "undefined" && (navigator.languages?.length ? navigator.languages : [navigator.language])) || []) {
     const s = String(l || "").toLowerCase();
     if (/^en\b/.test(s)) return "en";
-    if (/^zh\b/.test(s)) {
-      if (/hant|-(tw|hk|mo)\b/.test(s)) continue;
-      return "zh-CN";
-    }
+    if (/^zh\b/.test(s)) return /hant|-(tw|hk|mo)\b/.test(s) ? "zh-TW" : "zh-CN";
     if (/^ja\b/.test(s)) return "ja";
+    if (/^ko\b/.test(s)) return "ko";
     if (/^es\b/.test(s)) return "es";
     if (/^pt\b/.test(s)) return "pt-BR";
+    if (/^de\b/.test(s)) return "de";
+    if (/^fr\b/.test(s)) return "fr";
+    if (/^it\b/.test(s)) return "it";
   }
   return "en";
 }

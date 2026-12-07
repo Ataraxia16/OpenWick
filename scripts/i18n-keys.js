@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const pub = path.join(root, "public");
-export const LANG_FILES = ["zh-CN", "ja", "es", "pt-BR"];
+export const LANG_FILES = ["zh-CN", "zh-TW", "ja", "ko", "es", "pt-BR", "de", "fr", "it"];
 // Pages whose own HTML is translated in full. The others are translated where they use shared code
 // (the top bar, menus) and otherwise stay English for now.
 export const MAIN_PAGES = fs.readdirSync(pub).filter((f) => f.endsWith(".html"));
