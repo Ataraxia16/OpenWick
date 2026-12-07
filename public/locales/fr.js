@@ -1763,4 +1763,6 @@ export default {
   "New drawings with this tool will start with this style.": "Les nouveaux dessins avec cet outil commenceront avec ce style.",
   "New drawings with this tool will start with the standard look.": "Les nouveaux dessins avec cet outil commenceront avec l'apparence standard.",
   "Use numbers separated by commas, like 0, 0.5, 1.": "Utilisez des nombres séparés par des virgules, comme 0, 0.5, 1.",
+  "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "Les outils marqués d'une étoile se placent sur une petite barre au-dessus du graphique. Faites-la glisser par sa poignée pour la déplacer.",
+  "Drag to move": "Faites glisser pour déplacer",
 };

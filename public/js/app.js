@@ -6,6 +6,7 @@ import { api, download, esc, fmtPrice, ticker, exchange, TAB_ID } from "./api.js
 import { ChartPane, CHART_TYPES, newUid } from "./chart.js";
 import { TOOLS, TOOL_BY_ID, TOOL_GROUPS } from "./drawings.js";
 import { defaultFor } from "./draw-styles.js";
+import { favList, toggleFav, placeBar } from "./fav-tools.js";
 import {
   INDICATORS,
   BY_ID,
@@ -881,14 +882,28 @@ class App {
       const m = document.createElement("div");
       m.className = "draw-fly";
       m.dataset.group = g.id;
+      const star = (id) => {
+        const on = this.favTools().includes(id);
+        return `<span class="df-star ${on ? "on" : ""}" data-star="${id}" role="button" title="${esc(on ? loc("Remove from favorites") : loc("Add to favorites"))}"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg></span>`;
+      };
       m.innerHTML = `<div class="df-h">${esc(loc(g.label))}</div>${g.tools
-        .map((id) => `<button data-pick="${id}" class="${this.tool === id ? "on" : ""}">${icon(id)}<span>${esc(loc(TOOL_BY_ID[id].label))}</span><kbd>${keyOf(id)}</kbd></button>`)
+        .map((id) => `<button data-pick="${id}" class="${this.tool === id ? "on" : ""}">${icon(id)}<span>${esc(loc(TOOL_BY_ID[id].label))}</span><kbd>${keyOf(id)}</kbd>${id === "cursor" ? "" : star(id)}</button>`)
         .join("")}`;
       document.body.appendChild(m);
       const r = anchor.getBoundingClientRect();
       m.style.left = `${r.right + 6}px`;
       m.style.top = `${Math.max(8, Math.min(r.top - 4, innerHeight - m.offsetHeight - 8))}px`;
       m.onclick = (e) => {
+        const st = e.target.closest("[data-star]");
+        if (st) {
+          // The star keeps the menu open, so several tools can be starred in a row.
+          e.stopPropagation();
+          this.toggleFavTool(st.dataset.star);
+          const on = this.favTools().includes(st.dataset.star);
+          st.classList.toggle("on", on);
+          st.title = on ? loc("Remove from favorites") : loc("Add to favorites");
+          return;
+        }
         const id = e.target.closest("[data-pick]")?.dataset.pick;
         if (!id) return;
         closeFly();
@@ -912,7 +927,8 @@ class App {
     bar.oncontextmenu = (e) => {
       const grp = e.target.closest(".dgrp");
       const g = grp && TOOL_GROUPS.find((x) => x.id === grp.dataset.group);
-      if (!g || g.tools.length < 2) return;
+      // Every group has a menu on right-click (one-tool groups too, so every tool can be starred).
+      if (!g || g.id === "cursor") return;
       e.preventDefault();
       openFly(g, grp);
     };
@@ -935,13 +951,78 @@ class App {
       )
         this.active.clearDrawings();
     };
+    this.renderFavBar();
     this.setTool("cursor");
+  }
+
+  // ---------- favorite tools (fav-tools.js) ----------
+  favTools() {
+    return favList(this.state.favTools?.tools, new Set(Object.keys(TOOL_BY_ID)));
+  }
+  toggleFavTool(id) {
+    const before = this.favTools();
+    const tools = toggleFav(before, id);
+    this.state.favTools = { ...(this.state.favTools || {}), tools };
+    this.renderFavBar();
+    this.persist();
+    if (!before.length && tools.length) this.toast(loc("Starred tools sit on a small bar over the chart. Drag it by its handle to move it."));
+  }
+  // The bar of starred tools, over the charts. Drag it by the handle at its left end; its place is saved.
+  renderFavBar() {
+    const center = document.querySelector(".main > .center"), grid = $("#grid");
+    let bar = $("#favBar");
+    const tools = this.favTools();
+    if (!tools.length) return bar?.remove();
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "favBar";
+      bar.className = "fav-bar";
+      bar.setAttribute("role", "toolbar");
+      center.appendChild(bar);
+      bar.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-tool]");
+        if (b) this.pickDrawTool(b.dataset.tool);
+      });
+      bar.addEventListener("contextmenu", (e) => e.preventDefault());
+      bar.addEventListener("pointerdown", (e) => {
+        if (!e.target.closest(".fb-grip") || e.button !== 0) return;
+        e.preventDefault();
+        const start = { x: e.clientX, y: e.clientY, left: bar.offsetLeft - grid.offsetLeft, top: bar.offsetTop - grid.offsetTop };
+        bar.classList.add("moving");
+        bar.setPointerCapture(e.pointerId);
+        const move = (ev) => this.placeFavBar({ x: start.left + ev.clientX - start.x, y: start.top + ev.clientY - start.y }, false);
+        const up = () => {
+          bar.classList.remove("moving");
+          bar.removeEventListener("pointermove", move);
+          bar.removeEventListener("pointerup", up);
+          bar.removeEventListener("pointercancel", up);
+          this.state.favTools = { ...(this.state.favTools || {}), ...this._favPos };
+          this.persist();
+        };
+        bar.addEventListener("pointermove", move);
+        bar.addEventListener("pointerup", up);
+        bar.addEventListener("pointercancel", up);
+      });
+      new ResizeObserver(() => $("#favBar") && this.placeFavBar(this.state.favTools, false)).observe(grid);
+    }
+    const icon = (id) => `<svg viewBox="0 0 24 24">${TOOL_BY_ID[id].icon}</svg>`;
+    bar.innerHTML = `<span class="fb-grip" title="${esc(loc("Drag to move"))}"><svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="1.2"/><circle cx="15" cy="7" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="17" r="1.2"/><circle cx="15" cy="17" r="1.2"/></svg></span>` +
+      tools.map((id) => `<button data-tool="${id}" class="${this.tool === id ? "active" : ""}" title="${esc(loc(TOOL_BY_ID[id].label))}" aria-label="${esc(loc(TOOL_BY_ID[id].label))}">${icon(id)}</button>`).join("");
+    this.placeFavBar(this.state.favTools, false);
+  }
+  placeFavBar(pos) {
+    const bar = $("#favBar"), grid = $("#grid");
+    if (!bar || !grid) return;
+    const p = placeBar(pos, bar.offsetWidth, bar.offsetHeight, grid.clientWidth, grid.clientHeight);
+    this._favPos = p;
+    bar.style.left = `${grid.offsetLeft + p.x}px`;
+    bar.style.top = `${grid.offsetTop + p.y}px`;
   }
 
   setTool(tool) {
     this.tool = tool;
     document
-      .querySelectorAll("#drawbar [data-tool]")
+      .querySelectorAll("#drawbar [data-tool], #favBar [data-tool]")
       .forEach((b) => b.classList.toggle("active", b.dataset.tool === tool));
     for (const p of this.panes) p.setInteractive(tool === "cursor");
     document.body.style.cursor = tool === "cursor" ? "" : "crosshair";

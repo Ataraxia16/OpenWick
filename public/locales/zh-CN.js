@@ -1763,4 +1763,6 @@ export default {
   "New drawings with this tool will start with this style.": "此工具的新绘图将使用此样式。",
   "New drawings with this tool will start with the standard look.": "此工具的新绘图将使用标准外观。",
   "Use numbers separated by commas, like 0, 0.5, 1.": "请输入用逗号分隔的数字，例如 0, 0.5, 1。",
+  "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "加星标的工具会放在图表上方的小工具栏里。拖动它的手柄即可移动。",
+  "Drag to move": "拖动以移动",
 };
