@@ -1765,4 +1765,5 @@ export default {
   "Use numbers separated by commas, like 0, 0.5, 1.": "カンマ区切りの数値で入力してください（例：0, 0.5, 1）。",
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "星を付けたツールはチャート上の小さなバーに並びます。つまみをドラッグすると移動できます。",
   "Drag to move": "ドラッグして移動",
+  "Locked drawings stay. Unlock one to remove it.": "ロックされた描画は削除されません。削除するにはロックを解除してください。",
 };

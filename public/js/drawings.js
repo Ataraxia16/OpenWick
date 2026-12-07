@@ -227,6 +227,13 @@ export function constrain45(a, b) {
   };
 }
 
+// Points every `step` pixels from a to b (b included, a not), so a fast middle-button sweep doesn't
+// jump over a drawing between two mouse events.
+export function sweepPoints(a, b, step = 4) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+  return Array.from({ length: n }, (_, i) => ({ x: a.x + ((b.x - a.x) * (i + 1)) / n, y: a.y + ((b.y - a.y) * (i + 1)) / n }));
+}
+
 // Ctrl (Cmd on Mac): the bar's open, high, low or close nearest to `price`.
 export function snapToOHLC(bar, price) {
   return [bar.open, bar.high, bar.low, bar.close].reduce((best, v) =>
@@ -295,6 +302,8 @@ export class DrawingLayer {
     ctx.font = "11px -apple-system, Segoe UI, Roboto, sans-serif";
     for (const d of [...this.items, ...(this.temp ? [this.temp] : [])]) {
       if (d.hidden) continue;
+      // Drawings a middle-button sweep is about to remove are shown faint until the button is let go.
+      ctx.filter = this.marked?.has(d) ? "opacity(25%)" : "none";
       try {
         this.drawOne(ctx, size, d, d === this.selected || d === this.temp);
       } catch {
@@ -681,8 +690,19 @@ export class DrawingLayer {
     );
   }
 
-  // Nearest drawing within a few pixels of (x, y), for selecting.
-  hitTest(x, y) {
+  // Middle button (chart.js startSweep): adds to `marked` the drawing under (x, y), or with `all`
+  // every drawing there, leaving locked ones alone. Returns true when a locked drawing was there.
+  collect(x, y, marked, all = false) {
+    do {
+      const hit = this.hitTest(x, y, (d) => d.locked || marked.has(d));
+      if (!hit) break;
+      marked.add(hit);
+    } while (all);
+    return !!this.hitTest(x, y, (d) => !d.locked);
+  }
+
+  // Nearest drawing within a few pixels of (x, y), for selecting. `skip(d)` leaves drawings out.
+  hitTest(x, y, skip = null) {
     let best = null,
       bestD = 7;
     const segDist = (p, q) => {
@@ -695,7 +715,7 @@ export class DrawingLayer {
       return Math.hypot(x - (p.x + t * dx), y - (p.y + t * dy));
     };
     for (const d of this.items) {
-      if (d.hidden) continue;
+      if (d.hidden || skip?.(d)) continue;
       const pts = d.points.map((p) => ({
         x: this.x(p.time),
         y: this.y(p.price),

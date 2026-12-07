@@ -1765,4 +1765,5 @@ export default {
   "Use numbers separated by commas, like 0, 0.5, 1.": "Usa numeri separati da virgole, come 0, 0.5, 1.",
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "Gli strumenti con la stella finiscono su una piccola barra sopra il grafico. Trascinala dalla maniglia per spostarla.",
   "Drag to move": "Trascina per spostare",
+  "Locked drawings stay. Unlock one to remove it.": "I disegni bloccati restano. Sbloccane uno per rimuoverlo.",
 };

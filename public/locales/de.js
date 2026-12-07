@@ -1765,4 +1765,5 @@ export default {
   "Use numbers separated by commas, like 0, 0.5, 1.": "Gib Zahlen mit Kommas getrennt ein, etwa 0, 0.5, 1.",
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "Markierte Werkzeuge liegen auf einer kleinen Leiste über dem Chart. Zieh sie an ihrem Griff, um sie zu verschieben.",
   "Drag to move": "Zum Verschieben ziehen",
+  "Locked drawings stay. Unlock one to remove it.": "Gesperrte Zeichnungen bleiben. Entsperre eine, um sie zu entfernen.",
 };

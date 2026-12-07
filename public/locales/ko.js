@@ -1765,4 +1765,5 @@ export default {
   "Use numbers separated by commas, like 0, 0.5, 1.": "쉼표로 구분한 숫자를 입력하세요 (예: 0, 0.5, 1).",
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "별표한 도구는 차트 위의 작은 막대에 놓입니다. 손잡이를 끌어 옮길 수 있습니다.",
   "Drag to move": "끌어서 이동",
+  "Locked drawings stay. Unlock one to remove it.": "잠긴 그리기는 지워지지 않습니다. 지우려면 먼저 잠금을 푸세요.",
 };

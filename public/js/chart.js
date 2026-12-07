@@ -11,7 +11,7 @@ import {
   kagi,
   pointFigure,
 } from "../lib/series.js";
-import { DrawingLayer, TOOL_BY_ID, constrain45, snapToOHLC } from "./drawings.js";
+import { DrawingLayer, TOOL_BY_ID, constrain45, snapToOHLC, sweepPoints } from "./drawings.js";
 import { DrawToolbar } from "./draw-toolbar.js";
 import { currencyOf } from "./currency.js";
 import { CURRENCIES, fiatOf, canConvert, convertBars } from "./fx.js";
@@ -246,7 +246,9 @@ export class ChartPane {
       });
     });
     this.chartEl.addEventListener("mousemove", (e) => (this.mods = e), true);
-    this.chartEl.addEventListener("mousedown", (e) => this.startDrag(e), true);
+    this.chartEl.addEventListener("mousedown", (e) => (e.button === 1 ? this.startSweep(e) : this.startDrag(e)), true);
+    // The middle button removes drawings (startSweep); it doesn't paste or scroll here.
+    this.chartEl.addEventListener("auxclick", (e) => e.button === 1 && e.preventDefault());
     // Right-click: while a drawing tool is picked it cancels the tool; otherwise the chart's menu.
     this.chartEl.addEventListener("contextmenu", (e) => {
       e.preventDefault();
@@ -1203,6 +1205,48 @@ export class ChartPane {
     };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
+  }
+
+  // Middle button: click a drawing to remove it, or hold the button and sweep across several to
+  // remove them all. They fade while the button is held and go when it's let go, as one undo step.
+  // Locked drawings stay.
+  startSweep(e) {
+    const r = this.chartEl.getBoundingClientRect();
+    const at = (ev) => ({ x: ev.clientX - r.left, y: ev.clientY - r.top });
+    const start = at(e);
+    if (start.x > this.chart.timeScale().width() || start.y > this.chart.panes()[0].getHeight()) return;
+    const d = this.drawings;
+    if (d.temp) return;
+    e.preventDefault(); // no autoscroll
+    e.stopPropagation();
+    this.app.setActive?.(this);
+    const marked = new Set();
+    let lockedSeen = d.collect(start.x, start.y, marked);
+    let last = start, swept = false;
+    d.marked = marked;
+    d.update();
+    const move = (ev) => {
+      const p = at(ev);
+      if (!swept && Math.hypot(p.x - start.x, p.y - start.y) < 4) return;
+      swept = true;
+      for (const q of sweepPoints(last, p)) lockedSeen = d.collect(q.x, q.y, marked, true) || lockedSeen;
+      last = p;
+      d.update();
+    };
+    const up = (ev) => {
+      if (ev.button !== 1) return;
+      window.removeEventListener("mousemove", move, true);
+      window.removeEventListener("mouseup", up, true);
+      d.marked = null;
+      if (marked.size) {
+        d.items = d.items.filter((x) => !marked.has(x));
+        if (marked.has(d.selected)) d.selected = null;
+        this.app.saveDrawings(this.cfg.symbol, d.items);
+      } else if (lockedSeen) this.app.toast(loc("Locked drawings stay. Unlock one to remove it."));
+      d.update();
+    };
+    window.addEventListener("mousemove", move, true);
+    window.addEventListener("mouseup", up, true);
   }
 
   // Zoom buttons on the left toolbar: factor < 1 shows fewer bars, > 1 more. When the latest bar is

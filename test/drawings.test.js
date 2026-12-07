@@ -117,3 +117,34 @@ test("currency conversion uses each bar's daily rate through USD", () => {
   assert.equal(canConvert("USDT"), true);
   assert.equal(canConvert("BTC"), false);
 });
+
+import { sweepPoints } from "../public/js/drawings.js";
+
+test("the middle button removes the drawing under it, or every drawing a sweep crosses, but never a locked one", () => {
+  const layer = new DrawingLayer({ timeToX: (t) => t });
+  layer.attached({ series: { priceToCoordinate: (p) => p }, requestUpdate() {} });
+  const h1 = { type: "hline", points: [{ time: 0, price: 100 }] };
+  const h2 = { type: "hline", points: [{ time: 0, price: 102 }] };
+  const locked = { type: "hline", points: [{ time: 0, price: 200 }], locked: true };
+  const v = { type: "vline", points: [{ time: 300, price: 0 }] };
+  layer.setItems([h1, h2, locked, v]);
+  // A click takes the nearest drawing only.
+  let marked = new Set();
+  assert.equal(layer.collect(50, 101.4, marked), false);
+  assert.deepEqual([...marked], [h2]);
+  // A sweep takes every drawing it passes, two close lines included, and reports the locked one.
+  marked = new Set();
+  let locks = false;
+  for (const p of sweepPoints({ x: 50, y: 90 }, { x: 320, y: 210 })) locks = layer.collect(p.x, p.y, marked, true) || locks;
+  assert.deepEqual(new Set(marked), new Set([h1, h2, v]));
+  assert.equal(locks, true);
+  assert.ok(!marked.has(locked));
+});
+
+test("a sweep is checked every few pixels, so a fast move doesn't jump a line", () => {
+  const pts = sweepPoints({ x: 0, y: 0 }, { x: 40, y: 0 }, 4);
+  assert.equal(pts.length, 10);
+  assert.deepEqual(pts.at(-1), { x: 40, y: 0 });
+  assert.deepEqual(pts[0], { x: 4, y: 0 });
+  assert.equal(sweepPoints({ x: 5, y: 5 }, { x: 5, y: 5 }).length, 1);
+});
