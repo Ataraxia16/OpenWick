@@ -1814,4 +1814,7 @@ export default {
   "Ext": "Ext",
   "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "Horario extendido visible: preapertura 04:00–09:30 y posapertura 16:00–20:00, hora de Nueva York. Haz clic para ver solo la sesión regular.",
   "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "Solo la sesión regular. Haz clic para ver también las velas de preapertura (04:00–09:30) y posapertura (16:00–20:00).",
+  "1 bar": "1 barra",
+  "Shift + click the chart": "Shift + clic en el gráfico",
+  "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "Mide desde ahí: cambio de precio, porcentaje, barras y tiempo. Haz clic otra vez para fijar el final; Esc o el siguiente clic lo borra.",
 };

@@ -1814,4 +1814,7 @@ export default {
   "Ext": "시간외",
   "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "시간외 거래 표시 중: 프리마켓 04:00–09:30, 애프터마켓 16:00–20:00(뉴욕 시간). 클릭하면 정규장만 표시합니다.",
   "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "정규장만 표시 중. 클릭하면 프리마켓(04:00–09:30)과 애프터마켓(16:00–20:00) 캔들도 표시합니다.",
+  "1 bar": "봉 1개",
+  "Shift + click the chart": "Shift + 차트 클릭",
+  "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "그 지점부터 측정: 가격 변화, 퍼센트, 봉 수, 시간. 다시 클릭하면 끝점이 고정되고, Esc나 다음 클릭으로 지웁니다.",
 };

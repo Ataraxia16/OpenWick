@@ -34,6 +34,7 @@ export function shortcutSections(drawKeys, toolLabel) {
         ["/", locx("Add an indicator")],
         ["Alt + Shift + S", locx("Save a chart image")],
         [locx("Right-click the chart"), locx("Chart menu: price actions, drawings, indicators, image, settings")],
+        [locx("Shift + click the chart"), locx("Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it")],
         ["Esc", locx("Close a dialog, stop drawing or deselect")],
         ["?", locx("This list")],
       ],

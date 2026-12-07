@@ -12,6 +12,7 @@ import {
   pointFigure,
 } from "../lib/series.js";
 import { DrawingLayer, TOOL_BY_ID, constrain45, magnetPrice, sweepPoints } from "./drawings.js";
+import { MeasureLayer } from "./quick-measure.js";
 import { DrawToolbar } from "./draw-toolbar.js";
 import { alpha } from "./theme.js";
 import { currencyOf } from "./currency.js";
@@ -252,8 +253,11 @@ export class ChartPane {
         mods: e,
       });
     });
-    this.chartEl.addEventListener("mousemove", (e) => (this.mods = e), true);
-    this.chartEl.addEventListener("mousedown", (e) => (e.button === 1 ? this.startSweep(e) : this.startDrag(e)), true);
+    this.chartEl.addEventListener("mousemove", (e) => {
+      this.mods = e;
+      if (this.measure && !this.measure.fixed) this.measureMove(e);
+    }, true);
+    this.chartEl.addEventListener("mousedown", (e) => (e.button === 1 ? this.startSweep(e) : this.measureDown(e) || this.startDrag(e)), true);
     // Double-click a drawing to type its exact points (app.js editDrawingPoints).
     this.chartEl.addEventListener("dblclick", (e) => this.onDblClick(e));
     // The middle button removes drawings (startSweep); it doesn't paste or scroll here.
@@ -271,6 +275,8 @@ export class ChartPane {
     });
     this.chartEl.addEventListener("wheel", () => closeChartMenu(), { passive: true });
     this.drawings = new DrawingLayer(this);
+    this.measureLayer = new MeasureLayer(this);
+    this.measure = null;
     this.drawToolbar = new DrawToolbar(this);
     this.sessions = new SessionLayer(this);
     this.makeMainSeries();
@@ -402,6 +408,7 @@ export class ChartPane {
       });
     this.main.attachPrimitive(this.sessions);
     this.main.attachPrimitive(this.drawings);
+    this.main.attachPrimitive(this.measureLayer);
     this.markers = LW.createSeriesMarkers(this.main, []);
     this.mainType = t;
   }
@@ -473,6 +480,7 @@ export class ChartPane {
   async load({ keepView = false } = {}) {
     const token = (this.loadToken = {});
     this.stopLive();
+    this.clearMeasure();
     this.showMsg(loc("Loading {symbol}…", { symbol: ticker(this.cfg.symbol) }));
     this.moreLoading = null;
     try {
@@ -1176,6 +1184,61 @@ export class ChartPane {
   }
 
   // Cursor tool: drag a drawing to move it, or drag one of its points to resize it.
+  // ---------- quick measure (quick-measure.js) ----------
+  // The point under the mouse for a measurement: on a bar, with the magnet (or Ctrl) as for drawings,
+  // and kept on the price pane.
+  measurePoint(e) {
+    const r = this.chartEl.getBoundingClientRect();
+    const ts = this.chart.timeScale();
+    const x = Math.max(0, Math.min(ts.width(), e.clientX - r.left));
+    const y = Math.max(0, Math.min(this.chart.panes()[0].getHeight(), e.clientY - r.top));
+    const l = ts.coordinateToLogical(x), price = this.main.coordinateToPrice(y);
+    const time = l == null ? null : this.timeOfLogical(Math.round(l));
+    return time == null || price == null ? null : this.adjustPoint({ time, price }, null, e);
+  }
+  // Shift + click on the price pane starts one; the next click fixes its end; a click after that
+  // clears it (and does what it would have done anyway). Returns true when it used the click.
+  measureDown(e) {
+    if (this.app.tool !== "cursor" || e.button !== 0) return false;
+    const m = this.measure;
+    const stop = () => {
+      e.stopPropagation(); // no panning, no drawing picked
+      e.preventDefault();
+      return true;
+    };
+    if (m && !m.fixed) {
+      const pt = this.measurePoint(e);
+      this.measure = { ...m, b: pt || m.b, fixed: true };
+      this.measureLayer.set(this.measure);
+      return stop();
+    }
+    if (m) this.clearMeasure();
+    if (!e.shiftKey) return false;
+    const r = this.chartEl.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (x < 0 || x > this.chart.timeScale().width() || y < 0 || y > this.chart.panes()[0].getHeight()) return false;
+    // On a drawing, Shift keeps its own job (a handle dragged in 45° steps).
+    const d = this.drawings;
+    if ((d.selected && d.handleAt(d.selected, x, y) >= 0) || d.hitTest(x, y)) return false;
+    const pt = this.measurePoint(e);
+    if (!pt) return false;
+    this.measure = { a: pt, b: pt, fixed: false };
+    this.measureLayer.set(this.measure);
+    return stop();
+  }
+  measureMove(e) {
+    const pt = this.measurePoint(e);
+    if (!pt) return;
+    this.measure.b = pt;
+    this.measureLayer.update();
+  }
+  clearMeasure() {
+    if (!this.measure) return false;
+    this.measure = null;
+    this.measureLayer.set(null);
+    return true;
+  }
+
   startDrag(e) {
     if (this.app.tool === "brush" && e.button === 0) return this.startBrush(e);
     if (this.app.tool !== "cursor" || e.button !== 0) return;

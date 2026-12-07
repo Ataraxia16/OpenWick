@@ -1814,4 +1814,7 @@ export default {
   "Ext": "時間外",
   "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "時間外取引を表示中：プレマーケット 04:00–09:30、アフターアワー 16:00–20:00（ニューヨーク時間）。クリックすると通常取引時間のみ表示します。",
   "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "通常取引時間のみ。クリックするとプレマーケット（04:00–09:30）とアフターアワー（16:00–20:00）の足も表示します。",
+  "1 bar": "1 本",
+  "Shift + click the chart": "Shift + チャートをクリック",
+  "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "そこから計測：値幅、変化率、本数、経過時間。もう一度クリックで終点を固定、Esc か次のクリックで消去。",
 };

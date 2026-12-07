@@ -1814,4 +1814,7 @@ export default {
   "Ext": "盘前盘后",
   "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "显示盘前盘后：盘前 04:00–09:30，盘后 16:00–20:00（纽约时间）。点击只显示常规交易时段。",
   "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "仅显示常规交易时段。点击同时显示盘前（04:00–09:30）和盘后（16:00–20:00）的 K 线。",
+  "1 bar": "1 根 K 线",
+  "Shift + click the chart": "Shift + 点击图表",
+  "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "从该点开始测量：价格变化、百分比、K 线数量和时间。再次点击固定终点；按 Esc 或下一次点击清除。",
 };

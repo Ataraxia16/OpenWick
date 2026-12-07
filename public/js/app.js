@@ -1142,7 +1142,10 @@ class App {
     document
       .querySelectorAll("#drawbar [data-tool], #favBar [data-tool]")
       .forEach((b) => b.classList.toggle("active", b.dataset.tool === tool));
-    for (const p of this.panes) p.setInteractive(tool === "cursor");
+    for (const p of this.panes) {
+      p.setInteractive(tool === "cursor");
+      if (tool !== "cursor") p.clearMeasure();
+    }
     document.body.style.cursor = tool === "cursor" ? "" : "crosshair";
   }
 
@@ -1774,6 +1777,8 @@ class App {
       );
       if (e.key === "Escape") {
         if (!$("#modal").classList.contains("hidden")) return this.closeModal();
+        // A quick measure (Shift + click) goes first.
+        if (this.panes.map((p) => p.clearMeasure()).some(Boolean)) return;
         if (this.tool !== "cursor") return this.setTool("cursor");
         if (this.active?.drawings.selected) {
           this.active.drawings.selected = null;
