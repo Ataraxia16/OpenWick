@@ -93,3 +93,5 @@ OpenWick 是一個小巧的 Node.js 應用程式，沒有任何依賴。用 `npm
 ## 致謝
 
 由 **Sourav Chakraborty** 及[貢獻者](../AUTHORS)開發。基於 Lewis Jackson 的 Quant Terminal（MIT）。圖表由 [Lightweight Charts](https://github.com/tradingview/lightweight-charts)（Apache 2.0）繪製。首頁照片作者為 Dietmar Rabich（CC BY-SA 4.0）。詳情見 [`NOTICE`](../NOTICE) 和 [`LICENSE`](../LICENSE)。
+
+如果 OpenWick 對你有用，在 GitHub 上點個星能幫助更多人找到它。

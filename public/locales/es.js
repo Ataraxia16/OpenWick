@@ -1819,4 +1819,5 @@ export default {
   "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "Mide desde ahí: cambio de precio, porcentaje, barras y tiempo. Haz clic otra vez para fijar el final; Esc o el siguiente clic lo borra.",
   "Show in the header": "Mostrar en la barra superior",
   "Remove from the header": "Quitar de la barra superior",
+  "Star OpenWick on GitHub": "Dale una estrella a OpenWick en GitHub",
 };

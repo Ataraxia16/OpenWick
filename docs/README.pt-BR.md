@@ -93,3 +93,5 @@ O OpenWick é um pequeno aplicativo Node.js sem dependências. Rode-o a partir d
 ## Créditos
 
 Feito por **Sourav Chakraborty** e pelos [colaboradores](../AUTHORS). Baseado no Quant Terminal, de Lewis Jackson (MIT). Os gráficos são desenhados com [Lightweight Charts](https://github.com/tradingview/lightweight-charts) (Apache 2.0). A foto da página inicial é de Dietmar Rabich (CC BY-SA 4.0). Os detalhes estão em [`NOTICE`](../NOTICE) e [`LICENSE`](../LICENSE).
+
+Se o OpenWick é útil para você, uma estrela no GitHub ajuda outras pessoas a encontrá-lo.

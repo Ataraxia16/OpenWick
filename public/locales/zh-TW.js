@@ -1819,4 +1819,5 @@ export default {
   "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "從該點開始測量：價格變化、百分比、K 線數量和時間。再次點擊固定終點；按 Esc 或下一次點擊清除。",
   "Show in the header": "在頂部列顯示",
   "Remove from the header": "從頂部列移除",
+  "Star OpenWick on GitHub": "在 GitHub 上為 OpenWick 加星",
 };

@@ -1588,6 +1588,8 @@ class App {
         note(loc("Press {key} on the chart for the list of keyboard shortcuts.", { key: "<kbd>?</kbd>" })) + note(esc(loc("Everything you save stays on your computer, in your OpenWick data folder."))) +
         (window.openwickDesktop ? head(loc("Desktop app")) + row(esc(loc("Interface size")), `<select class="st-input" data-zoom><option value="auto">${loc("Auto (fits your screen)")}</option>` + [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((z) => `<option value="${z}">${Math.round(z * 100)}%</option>`).join("") + "</select>") + `<div class="st-desk"><button class="btn" data-desk="checkForUpdates">${loc("Check for updates")}</button><button class="btn" data-desk="openDataFolder">${loc("Open data folder")}</button><button class="btn" data-desk="about">${loc("About OpenWick")}</button></div>` : "") +
         note(esc(loc("OpenWick, created by Sourav Chakraborty and the OpenWick contributors. Open source under the MIT licence."))) +
+        // A quiet link to the project on GitHub (the desktop app opens it in the browser).
+        note(`<a href="https://github.com/openwickhq/OpenWick" target="_blank" rel="noopener">${esc(loc("Star OpenWick on GitHub"))}</a>`) +
         note(loc("Charts are drawn with {name}'s open-source Lightweight Charts™ library (Apache 2.0, see NOTICE).", { name: '<a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>' })),
     })[page];
     const card = this.modal(
