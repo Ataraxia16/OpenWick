@@ -5,6 +5,7 @@
 import { esc, fmtPrice, ticker } from "./api.js";
 import { TOOL_BY_ID } from "./drawings.js";
 import { ask } from "./dialog.js";
+import { loc } from "./i18n.js";
 
 const LINE_TYPES = ["trend", "ray", "extended", "hline", "hray"];
 const I = {
@@ -53,36 +54,36 @@ export function openChartMenu(pane, e) {
   const head = (t) => rows.push(`<div class="cm-h">${esc(t)}</div>`);
 
   if (item) {
-    head(TOOL_BY_ID[item.type]?.label || "Drawing");
-    if (LINE_TYPES.includes(item.type)) row("d-alert", "alert", "Add alert on this line", "Alt+A");
-    row("d-clone", "clone", "Clone", "Ctrl+D");
-    row("d-copy", "copy", "Copy", "Ctrl+C");
+    head(loc(TOOL_BY_ID[item.type]?.label || "Drawing"));
+    if (LINE_TYPES.includes(item.type)) row("d-alert", "alert", loc("Add alert on this line"), "Alt+A");
+    row("d-clone", "clone", loc("Clone"), "Ctrl+D");
+    row("d-copy", "copy", loc("Copy"), "Ctrl+C");
     sep();
-    row("d-lock", item.locked ? "unlock" : "lock", item.locked ? "Unlock" : "Lock");
-    row("d-hide", "eyeOff", "Hide");
-    row("d-front", "front", "Bring to front");
-    row("d-back", "back", "Send to back");
+    row("d-lock", item.locked ? "unlock" : "lock", item.locked ? loc("Unlock") : loc("Lock"));
+    row("d-hide", "eyeOff", loc("Hide"));
+    row("d-front", "front", loc("Bring to front"));
+    row("d-back", "back", loc("Send to back"));
     sep();
-    row("d-remove", "trash", "Remove", "Del", { danger: true });
+    row("d-remove", "trash", loc("Remove"), "Del", { danger: true });
   } else {
     // At most 10 rows: the price under the mouse, then the chart. The rest is in the top bar.
-    row("reset", "reset", "Reset chart view", "Alt+R");
+    row("reset", "reset", loc("Reset chart view"), "Alt+R");
     if (priceTxt != null) {
       sep();
-      row("alert-price", "alert", `Add alert at ${esc(priceTxt)}…`);
-      row("hline-price", "hline", `Horizontal line at ${esc(priceTxt)}`);
-      row("copy-price", "copy", `Copy price ${esc(priceTxt)}`);
-      if (app.drawingClipboard) row("paste", "paste", "Paste drawing", "Ctrl+V");
+      row("alert-price", "alert", loc("Add alert at {price}…", { price: esc(priceTxt) }));
+      row("hline-price", "hline", loc("Horizontal line at {price}", { price: esc(priceTxt) }));
+      row("copy-price", "copy", loc("Copy price {price}", { price: esc(priceTxt) }));
+      if (app.drawingClipboard) row("paste", "paste", loc("Paste drawing"), "Ctrl+V");
     }
     sep();
-    row("indicators", "ind", "Add indicator…", "/");
+    row("indicators", "ind", loc("Add indicator…"), "/");
     const items = d.items;
     const allHidden = items.length && items.every((x) => x.hidden);
-    row("hide-all", allHidden ? "eye" : "eyeOff", allHidden ? "Show drawings" : "Hide drawings", "Alt+Shift+H", { off: !items.length });
-    row("clear-draw", "trash", `Remove ${items.length || "all"} drawing${items.length === 1 ? "" : "s"}…`, "", { danger: true, off: !items.length });
-    row("clear-ind", "trash", "Remove all indicators…", "", { danger: true, off: !pane.cfg.indicators.length });
+    row("hide-all", allHidden ? "eye" : "eyeOff", allHidden ? loc("Show drawings") : loc("Hide drawings"), "Alt+Shift+H", { off: !items.length });
+    row("clear-draw", "trash", !items.length ? loc("Remove all drawings…") : items.length === 1 ? loc("Remove 1 drawing…") : loc("Remove {n} drawings…", { n: items.length }), "", { danger: true, off: !items.length });
+    row("clear-ind", "trash", loc("Remove all indicators…"), "", { danger: true, off: !pane.cfg.indicators.length });
     sep();
-    row("settings", "gear", "Chart settings…");
+    row("settings", "gear", loc("Chart settings…"));
   }
 
   const m = document.createElement("div");
@@ -143,7 +144,7 @@ async function run(pane, act, { item, price }) {
     // ----- on a drawing -----
     case "d-alert": return app.alertOnSelectedDrawing();
     case "d-clone": return pane.cloneDrawing(item);
-    case "d-copy": app.drawingClipboard = structuredClone(item); return app.toast("Drawing copied. Right-click a chart (or press Ctrl+V) to paste it.");
+    case "d-copy": app.drawingClipboard = structuredClone(item); return app.toast(loc("Drawing copied. Right-click a chart (or press Ctrl+V) to paste it."));
     case "d-lock": item.locked = !item.locked; return save();
     case "d-hide": item.hidden = true; d.selected = null; return save();
     case "d-front": d.items = [...d.items.filter((x) => x !== item), item]; return save();
@@ -154,9 +155,9 @@ async function run(pane, act, { item, price }) {
     case "copy-price":
       try {
         await navigator.clipboard.writeText(String(+price.toPrecision(10)));
-        return app.toast(`Copied ${fmtPrice(price)}`);
+        return app.toast(loc("Copied {price}", { price: fmtPrice(price) }));
       } catch {
-        return app.toast("The clipboard isn't available here.", "err");
+        return app.toast(loc("The clipboard isn't available here."), "err");
       }
     case "alert-price":
       return app.panels.openAlertDialog({ rules: [{ left: { kind: "price", field: "close" }, op: "crosses", right: { kind: "value", v: +price.toPrecision(10) } }] });
@@ -168,10 +169,10 @@ async function run(pane, act, { item, price }) {
     case "hide-all": return pane.toggleAllDrawings("hidden");
     case "lock-all": return pane.toggleAllDrawings("locked");
     case "clear-draw":
-      if (await ask(`Remove every drawing on ${ticker(pane.cfg.symbol)}?`, { ok: "Remove all", danger: true })) pane.clearDrawings();
+      if (await ask(loc("Remove every drawing on {symbol}?", { symbol: ticker(pane.cfg.symbol) }), { ok: loc("Remove all"), danger: true })) pane.clearDrawings();
       return;
     case "clear-ind":
-      if (await ask(`Remove all ${pane.cfg.indicators.length} indicators from this chart?`, { ok: "Remove all", danger: true })) {
+      if (await ask(loc("Remove all {n} indicators from this chart?", { n: pane.cfg.indicators.length }), { ok: loc("Remove all"), danger: true })) {
         pane.cfg.indicators = [];
         pane.render(false);
         app.persist();

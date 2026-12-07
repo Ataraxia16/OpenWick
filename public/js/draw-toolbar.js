@@ -3,6 +3,7 @@
 // as the chart scrolls and hides while a drawing is being made or dragged.
 import { colorOf, DASHES } from "./drawings.js";
 import { askText } from "./dialog.js";
+import { loc, locx } from "./i18n.js";
 
 const PALETTE = [
   "#f23645", "#ff9800", "#ffeb3b", "#4caf50", "#089981", "#00bcd4", "#2962ff", "#7c5cff", "#9c27b0", "#e91e63",
@@ -10,9 +11,9 @@ const PALETTE = [
 ];
 const WIDTHS = [1, 2, 3, 4];
 const STYLES = [
-  ["solid", "Solid"],
-  ["dashed", "Dashed"],
-  ["dotted", "Dotted"],
+  ["solid", locx("Solid")],
+  ["dashed", locx("Dashed")],
+  ["dotted", locx("Dotted")],
 ];
 const LINE_TYPES = new Set(["trend", "ray", "extended", "hline", "hray", "channel", "arrow", "crossline"]);
 const NO_STROKE = new Set(["text", "arrowup", "arrowdown"]);
@@ -82,14 +83,14 @@ export class DrawToolbar {
     const stroke = !NO_STROKE.has(d.type);
     const btn = (act, inner, title, cls = "") => `<button data-act="${act}" class="${cls}" title="${title}">${inner}</button>`;
     this.bar.innerHTML =
-      btn("color", `<span class="dtb-swatch" style="background:${colorOf(d)}"></span>`, "Colour") +
-      (stroke ? btn("width", lineIcon(d.width || 1.5, "solid"), "Line thickness") + btn("dash", lineIcon(2, d.dash || "solid"), "Line style") : "") +
-      (d.type === "text" ? btn("text", ICONS.text, "Edit text") : "") +
-      (LINE_TYPES.has(d.type) ? btn("alert", ICONS.alert, "Add alert on this line") : "") +
+      btn("color", `<span class="dtb-swatch" style="background:${colorOf(d)}"></span>`, loc("Colour")) +
+      (stroke ? btn("width", lineIcon(d.width || 1.5, "solid"), loc("Line thickness")) + btn("dash", lineIcon(2, d.dash || "solid"), loc("Line style")) : "") +
+      (d.type === "text" ? btn("text", ICONS.text, loc("Edit text")) : "") +
+      (LINE_TYPES.has(d.type) ? btn("alert", ICONS.alert, loc("Add alert on this line")) : "") +
       '<span class="dtb-sep"></span>' +
-      btn("lock", d.locked ? ICONS.lock : ICONS.unlock, d.locked ? "Unlock (allow moving)" : "Lock (stop it moving)", d.locked ? "on" : "") +
-      btn("clone", ICONS.clone, "Clone") +
-      btn("delete", ICONS.del, "Remove (Delete key)");
+      btn("lock", d.locked ? ICONS.lock : ICONS.unlock, d.locked ? loc("Unlock (allow moving)") : loc("Lock (stop it moving)"), d.locked ? "on" : "") +
+      btn("clone", ICONS.clone, loc("Clone")) +
+      btn("delete", ICONS.del, loc("Remove (Delete key)"));
   }
 
   save() {
@@ -115,7 +116,7 @@ export class DrawToolbar {
     if (["color", "width", "dash"].includes(act)) return this.togglePop(act, b);
     this.closePop();
     if (act === "text") {
-      const t = await askText("Note text:", d.text || "", { ok: "Done" });
+      const t = await askText(loc("Note text:"), d.text || "", { ok: loc("Done") });
       if (t != null && t.trim()) {
         d.text = t.trim();
         this.save();
@@ -148,11 +149,11 @@ export class DrawToolbar {
     if (kind === "color")
       pop.innerHTML =
         `<div class="dtb-pal">${PALETTE.map((c) => `<button data-set="color:${c}" class="${c === colorOf(d) ? "on" : ""}" style="background:${c}" title="${c}"></button>`).join("")}</div>` +
-        `<label class="dtb-custom">Custom <input type="color" value="${/^#[0-9a-f]{6}$/i.test(colorOf(d)) ? colorOf(d) : "#7c5cff"}" /></label>`;
+        `<label class="dtb-custom">${loc("Custom")} <input type="color" value="${/^#[0-9a-f]{6}$/i.test(colorOf(d)) ? colorOf(d) : "#7c5cff"}" /></label>`;
     if (kind === "width")
       pop.innerHTML = WIDTHS.map((w) => `<button data-set="width:${w}" class="row ${Math.round(d.width || 1.5) === w ? "on" : ""}">${lineIcon(w, "solid")}<span>${w}px</span></button>`).join("");
     if (kind === "dash")
-      pop.innerHTML = STYLES.map(([v, l]) => `<button data-set="dash:${v}" class="row ${(d.dash || "solid") === v ? "on" : ""}">${lineIcon(2, v)}<span>${l}</span></button>`).join("");
+      pop.innerHTML = STYLES.map(([v, l]) => `<button data-set="dash:${v}" class="row ${(d.dash || "solid") === v ? "on" : ""}">${lineIcon(2, v)}<span>${loc(l)}</span></button>`).join("");
     this.el.appendChild(pop);
     pop.style.left = `${anchor.offsetLeft}px`;
     const input = pop.querySelector('input[type="color"]');

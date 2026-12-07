@@ -4,19 +4,20 @@ import { api, esc, fmtPrice, fmtPct } from "./api.js";
 import { $, chartUrl, pageUrl, cls, mountSite, onThemeChange, wireSearch, ago, badge } from "./site.js";
 import { breadthHtml } from "./breadth.js";
 import { country, countryCode, home } from "./country.js";
+import { loc } from "./i18n.js";
 
 await mountSite("home");
 onThemeChange(() => drawTiles());
 wireSearch($("#heroQ"), $("#heroResults"));
 const H = home(), C = country(), INDIA = countryCode() === "IN";
 $("#chips").innerHTML = H.chips.map(([l, s]) => `<a href="${chartUrl(s)}">${esc(l)}</a>`).join("");
-$("#heroQ").placeholder = `Search a stock, index or coin: ${H.placeholder}`;
-$("#stocksHead").textContent = `${H.adjective} stocks`;
-document.querySelectorAll("[data-list]").forEach((el) => (el.textContent = C.list));
-$("#newsHead").textContent = `${INDIA ? "Indian" : H.adjective} markets`;
+$("#heroQ").placeholder = loc("Search a stock, index or coin: {examples}", { examples: H.placeholder });
+$("#stocksHead").textContent = loc(H.stocksHead);
+document.querySelectorAll("[data-list]").forEach((el) => (el.textContent = loc(C.list)));
+$("#newsHead").textContent = loc(H.marketsHead);
 $("#newsSources").textContent = H.newsSources;
-$("#calHead").textContent = H.calendar;
-$("#calNote").textContent = H.calendarNote;
+$("#calHead").textContent = loc(H.calendar);
+$("#calNote").textContent = loc(H.calendarNote);
 
 // ---------- market summary tiles with sparklines ----------
 const TILES = H.tiles;
@@ -69,13 +70,13 @@ function drawWatchlist() {
   const all = allSymbols(), syms = shownSymbols();
   if (!all.length) {
     $("#wlSum").textContent = "";
-    $("#wlRows").innerHTML = `<div class="hw-empty">Nothing here yet. Tap the star on any stock, index or coin to add it, and it shows up here.</div>`;
+    $("#wlRows").innerHTML = `<div class="hw-empty">${loc("Nothing here yet. Tap the star on any stock, index or coin to add it, and it shows up here.")}</div>`;
     $("#wlMore").innerHTML = "";
     return;
   }
   const moves = all.map((s) => wl.quotes[s]?.changePct).filter((v) => v != null);
   const up = moves.filter((v) => v > 0).length, down = moves.filter((v) => v < 0).length;
-  $("#wlSum").textContent = `${all.length} symbol${all.length === 1 ? "" : "s"}${moves.length ? ` · ${up} up · ${down} down` : ""}`;
+  $("#wlSum").textContent = loc(all.length === 1 ? "1 symbol" : "{n} symbols", { n: all.length }) + (moves.length ? ` · ${loc("{n} up", { n: up })} · ${loc("{n} down", { n: down })}` : "");
   $("#wlRows").classList.toggle("open", wl.open);
   $("#wlRows").innerHTML = syms.map((s) => {
     const q = wl.quotes[s] || {};
@@ -83,7 +84,7 @@ function drawWatchlist() {
     const sub = q.title && q.title !== label ? q.title : q.market || "";
     return `<a class="hw-row" href="${esc(pageUrl(s))}">${badge(s, label)}<span class="hw-name"><b>${esc(label)}</b><small>${esc(sub)}</small></span><span class="hw-px">${fmtPrice(q.price)}</span><span class="hw-ch ${cls(q.changePct)}">${fmtPct(q.changePct)}</span></a>`;
   }).join("");
-  $("#wlMore").innerHTML = all.length > WL_FOLDED ? `<button class="hw-toggle">${wl.open ? "Show less" : `Show all ${all.length}`}</button>` : "";
+  $("#wlMore").innerHTML = all.length > WL_FOLDED ? `<button class="hw-toggle">${wl.open ? loc("Show less") : loc("Show all {n}", { n: all.length })}</button>` : "";
 }
 async function loadWatchlist() {
   try {
@@ -147,11 +148,11 @@ async function loadIndia() {
     $("#breadth").innerHTML = breadthHtml(all);
     const rows = all.filter((r) => r.changePct != null && r.price != null);
     const sorted = [...rows].sort((a, b) => b.changePct - a.changePct);
-    $("#nseUp").innerHTML = sorted.slice(0, 8).map((r) => listRow(r.symbol, r.ticker, r.name, r.price, r.changePct)).join("") || empty("No prices yet.");
-    $("#nseDown").innerHTML = sorted.slice(-8).reverse().map((r) => listRow(r.symbol, r.ticker, r.name, r.price, r.changePct)).join("") || empty("No prices yet.");
+    $("#nseUp").innerHTML = sorted.slice(0, 8).map((r) => listRow(r.symbol, r.ticker, r.name, r.price, r.changePct)).join("") || empty(loc("No prices yet."));
+    $("#nseDown").innerHTML = sorted.slice(-8).reverse().map((r) => listRow(r.symbol, r.ticker, r.name, r.price, r.changePct)).join("") || empty(loc("No prices yet."));
   } catch (e) {
-    $("#breadth").innerHTML = empty(`Breadth isn't available right now (${e.message}).`);
-    $("#nseUp").innerHTML = $("#nseDown").innerHTML = empty(`${H.adjective} prices aren't loading right now (${e.message}).`);
+    $("#breadth").innerHTML = empty(loc("Breadth isn't available right now ({error}).", { error: e.message }));
+    $("#nseUp").innerHTML = $("#nseDown").innerHTML = empty(loc("Prices aren't loading right now ({error}).", { error: e.message }));
   }
   try {
     const SECTORS = ["NIFTY BANK", "NIFTY IT", "NIFTY AUTO", "NIFTY PHARMA", "NIFTY FMCG", "NIFTY METAL", "NIFTY REALTY", "NIFTY ENERGY", "NIFTY PSU BANK", "NIFTY INFRA", "NIFTY FINANCIAL SERVICES", "NIFTY MNC", "NIFTY CONSUMPTION", "NIFTY PSE"];
@@ -163,9 +164,9 @@ async function loadIndia() {
       const col = r.changePct >= 0 ? "var(--up)" : "var(--down)";
       const pos = r.changePct >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%`;
       return `<a href="${r.href || pageUrl(r.symbol)}"><span class="nm">${esc(r.ticker.replace(/^NIFTY /, ""))}</span><span class="track"><span class="fill" style="${pos};background:${col}"></span></span><span class="v ${cls(r.changePct)}">${fmtPct(r.changePct)}</span></a>`;
-    }).join("") || empty("No sector prices yet.");
+    }).join("") || empty(loc("No sector prices yet."));
   } catch (e) {
-    $("#sectors").innerHTML = empty(`Sector prices aren't loading right now (${e.message}).`);
+    $("#sectors").innerHTML = empty(loc("Sector prices aren't loading right now ({error}).", { error: e.message }));
   }
 }
 
@@ -180,7 +181,7 @@ async function loadCrypto() {
     $("#coinsUp").innerHTML = sorted.slice(0, 8).map((r) => listRow(r.symbol, r.ticker, r.name, r.price, r.changePct)).join("");
     $("#coinsDown").innerHTML = sorted.slice(-8).reverse().map((r) => listRow(r.symbol, r.ticker, r.name, r.price, r.changePct)).join("");
   } catch (e) {
-    $("#coinsTop").innerHTML = $("#coinsUp").innerHTML = $("#coinsDown").innerHTML = empty(`Crypto prices aren't loading right now (${e.message}).`);
+    $("#coinsTop").innerHTML = $("#coinsUp").innerHTML = $("#coinsDown").innerHTML = empty(loc("Crypto prices aren't loading right now ({error}).", { error: e.message }));
   }
 }
 
@@ -189,24 +190,24 @@ async function loadNews(box, symbol) {
     const r = await api.get(`/api/news?symbol=${encodeURIComponent(symbol)}`);
     $(box).innerHTML = (r.items || []).slice(0, 7).map((n) =>
       `<a href="${esc(n.url)}" target="_blank" rel="noopener"><b>${esc(n.title)}</b><span>${esc(n.source || "")}${n.time ? ` · ${esc(ago(n.time))}` : ""}</span></a>`,
-    ).join("") || empty("No headlines right now.");
+    ).join("") || empty(loc("No headlines right now."));
   } catch (e) {
-    $(box).innerHTML = empty(`News isn't loading right now (${e.message}).`);
+    $(box).innerHTML = empty(loc("News isn't loading right now ({error}).", { error: e.message }));
   }
 }
 
 async function loadCalendar() {
   try {
     const rows = (await api.get(INDIA ? "/api/calendar" : `/api/calendar?country=${countryCode()}`)).filter((r) => r.impact === "High" && Date.parse(r.date) > Date.now() - 6 * 3600e3);
-    const BANK = { US: "Fed", GB: "BoE", DE: "ECB", JP: "BoJ", HK: "Rates" };
-    const KIND = { rbi: "RBI", data: "Data", expiry: INDIA ? "F&O" : "Expiry", market: "NSE", budget: "Budget", bank: BANK[countryCode()] || "Rates" };
+    const BANK = { US: "Fed", GB: "BoE", DE: "ECB", JP: "BoJ", HK: loc("Rates") };
+    const KIND = { rbi: "RBI", data: loc("Data"), expiry: INDIA ? "F&O" : loc("Expiry"), market: "NSE", budget: loc("Budget"), bank: BANK[countryCode()] || loc("Rates") };
     $("#calendar").innerHTML = rows.slice(0, 9).map((r) => {
       const d = new Date(r.date);
       const when = d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
       return `<div class="ev"><span class="when">${esc(when)}</span><span class="cc">${esc(KIND[r.kind] || r.country)}</span><span>${esc(r.title.replace(/: NIFTY, BANKNIFTY.*/, " (NSE)"))}</span></div>`;
-    }).join("") || empty("No key events coming up.");
+    }).join("") || empty(loc("No key events coming up."));
   } catch (e) {
-    $("#calendar").innerHTML = empty(/429/.test(e.message) ? "The calendar source is busy. It comes back on its own within a few minutes." : `The calendar isn't loading right now (${e.message}).`);
+    $("#calendar").innerHTML = empty(/429/.test(e.message) ? loc("The calendar source is busy. It comes back on its own within a few minutes.") : loc("The calendar isn't loading right now ({error}).", { error: e.message }));
   }
 }
 

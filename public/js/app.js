@@ -1,6 +1,6 @@
 import { EXCHANGES } from "../lib/markets.js";
-import { homeExchange, home, HOME, starterWatchlist, starterLists, countryCode, PICKS } from "./country.js";
-import { marketStatus, exchangeStatus, forexOpen } from "./market-status.js";
+import { homeExchange, home, HOME, starterWatchlist, starterLists, countryCode, PICKS, placeName } from "./country.js";
+import { marketStatus, exchangeStatus, forexOpen, tzText } from "./market-status.js";
 import { firstRun, openSetup } from "./first-run.js";
 import { api, download, esc, fmtPrice, ticker, exchange, TAB_ID } from "./api.js";
 import { ChartPane, CHART_TYPES, newUid } from "./chart.js";
@@ -21,6 +21,7 @@ import { openIndicatorPicker as openPicker } from "./ind-picker.js";
 import { openSymbolSearch } from "./sym-search.js";
 import { initPickMenus, syncPickMenus } from "./pick-menus.js";
 import { ask, askText } from "./dialog.js";
+import { loc, locx, LANGS, savedLang, setLang } from "./i18n.js";
 import "./selects.js";
 import { initTopbarFit } from "./topbar-fit.js";
 
@@ -37,10 +38,13 @@ const DRAW_KEYS_BY_TOOL = Object.fromEntries(Object.entries(DRAW_KEYS).map(([k, 
 
 const $ = (s, el = document) => el.querySelector(s);
 const TF_QUICK = ["1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "1D", "1W", "1M"];
-const TF_NAMES = { s: "second", m: "minute", h: "hour", D: "day", W: "week", M: "month" };
+const TF_NAMES = {
+  s: [locx("{n} second"), locx("{n} seconds")], m: [locx("{n} minute"), locx("{n} minutes")], h: [locx("{n} hour"), locx("{n} hours")],
+  D: [locx("{n} day"), locx("{n} days")], W: [locx("{n} week"), locx("{n} weeks")], M: [locx("{n} month"), locx("{n} months")],
+};
 const tfName = (t) => {
   const m = /^(\d+)([smhDWM])$/.exec(t);
-  return m ? `${m[1]} ${TF_NAMES[m[2]]}${m[1] === "1" ? "" : "s"}` : t;
+  return m ? loc(TF_NAMES[m[2]][m[1] === "1" ? 0 : 1], { n: m[1] }) : t;
 };
 // The interval button shows D, W, M for one day, week, month, like most charting tools.
 const tfShort = (t) => ({ "1D": "D", "1W": "W", "1M": "M" })[t] || t;
@@ -193,7 +197,7 @@ class App {
   // ---------- range bar under the charts ----------
   buildRangebar() {
     $("#rangeButtons").innerHTML = RANGES.map(
-      ([k, tf]) => `<button data-range="${k}" title="Last ${k === "All" ? "everything" : k}, on ${tfName(tf)} bars">${k}</button>`,
+      ([k, tf]) => `<button data-range="${k}" title="${k === "All" ? loc("Everything, on {tf} bars", { tf: tfName(tf) }) : loc("Last {range}, on {tf} bars", { range: k, tf: tfName(tf) })}">${k === "All" ? loc("All") : k}</button>`,
     ).join("");
     $("#rangeButtons").onclick = (e) => {
       const k = e.target.closest("[data-range]")?.dataset.range;
@@ -203,8 +207,8 @@ class App {
     const tick = () => {
       // The picked country's exchange time (IST for India, New York time for the US…).
       const ex = EXCHANGES[homeExchange()];
-      $("#clock").textContent = `${new Date().toLocaleTimeString("en-GB", { timeZone: ex.tz, hour12: false })} ${ex.tzLabel === "IST" ? "IST" : ex.tzLabel}`;
-      $("#clock").title = `${ex.name} time (${ex.tzLabel === "IST" ? "India" : ex.tzLabel})`;
+      $("#clock").textContent = `${new Date().toLocaleTimeString("en-GB", { timeZone: ex.tz, hour12: false })} ${ex.tzLabel === "IST" ? "IST" : loc(ex.tzLabel)}`;
+      $("#clock").title = tzText(ex.tzLabel);
     };
     tick();
     setInterval(tick, 1000);
@@ -243,10 +247,10 @@ class App {
   async goToDate() {
     const p = this.active;
     if (!p?.bars.length) return;
-    const v = await askText("Go to date (YYYY-MM-DD):", new Date((p.bars.at(-1).time - 30 * 86400) * 1000).toISOString().slice(0, 10), { ok: "Go", field: { max: 10 } });
+    const v = await askText(loc("Go to date (YYYY-MM-DD):"), new Date((p.bars.at(-1).time - 30 * 86400) * 1000).toISOString().slice(0, 10), { ok: loc("Go"), field: { max: 10 } });
     if (!v) return;
     const t = Date.parse(`${v.trim()}T00:00:00Z`) / 1000;
-    if (!Number.isFinite(t)) return this.toast("Use a date like 2025-03-15.", "err");
+    if (!Number.isFinite(t)) return this.toast(loc("Use a date like 2025-03-15."), "err");
     const bars = p.shown?.length ? p.shown : p.bars;
     let i = bars.findIndex((b) => b.time >= t);
     if (i < 0) i = bars.length - 1;
@@ -283,7 +287,7 @@ class App {
       ? fetch("/api/state", { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json", "x-ow": "1", "x-tab": TAB_ID }, body })
       : api.put("/api/state", this.state);
     return sent
-      .catch((e) => closing || this.toast(`Couldn't save: ${e.message}`, "err"))
+      .catch((e) => closing || this.toast(loc("Couldn't save: {error}", { error: esc(e.message) }), "err"))
       .finally(() => (this.savePending = false));
   }
   // ---------- undo / redo ----------
@@ -392,7 +396,7 @@ class App {
     }
     // Any stock on OpenWick's lists, in any country; indices, crypto and forex have no figures.
     if (!/^(YAHOO|US|NSE|BSE):[^^=]+$/.test(symbol) || /=X$|-USD$/.test(symbol))
-      return (this.figures[symbol] = { error: "Company figures are for stocks" });
+      return (this.figures[symbol] = { error: loc("Company figures are for stocks") });
     const entry = (this.figures[symbol] = { loading: true, waiting: [then] });
     const done = (val) => {
       this.figures[symbol] = val;
@@ -402,25 +406,25 @@ class App {
       .get(`/api/company?id=${encodeURIComponent(symbol)}`)
       .then((r) =>
         done(
-          r?.kind !== "stock" ? { error: r?.error ? "Company figures are for stocks on OpenWick's lists" : "Company figures are for stocks" }
+          r?.kind !== "stock" ? { error: r?.error ? loc("Company figures are for stocks on OpenWick's lists") : loc("Company figures are for stocks") }
             : r.fin?.ann || r.fin?.qtr ? { fin: r.fin, shares: r.shares, currency: r.currency || (r.country === "IN" || !r.country ? "INR" : null), pence: !!r.pence }
-              : { error: r.finPending ? "Company figures are still downloading; try again in a minute" : "No company figures for this stock yet" },
+              : { error: r.finPending ? loc("Company figures are still downloading; try again in a minute") : loc("No company figures for this stock yet") },
         ),
       )
-      .catch((e) => done({ error: `Couldn't load company figures: ${e.message}` }));
+      .catch((e) => done({ error: loc("Couldn't load company figures: {error}", { error: e.message }) }));
     return null;
   }
 
   // ---------- saved layouts (layouts.js) ----------
   syncLayoutName() {
-    $("#layoutName").textContent = this.state.currentLayout || UNNAMED;
+    $("#layoutName").textContent = this.state.currentLayout || loc(UNNAMED);
   }
   // Before switching away from charts that were never saved under a name, keep them as "Unnamed".
   keepUnsaved() {
     if (this.state.currentLayout) return null;
     const all = this.state.layouts || {};
-    let n = UNNAMED, i = 2;
-    while (all[n]) n = `${UNNAMED} ${i++}`;
+    let n = loc(UNNAMED), i = 2;
+    while (all[n]) n = `${loc(UNNAMED)} ${i++}`;
     this.state.layouts = { ...all, [n]: layoutEntry(this.state) };
     return n;
   }
@@ -434,7 +438,7 @@ class App {
     this.persist();
     this.syncToolbar();
     this.syncLayoutName();
-    if (kept) this.toast(`Your unsaved charts are kept in Layouts as “${esc(kept)}”.`);
+    if (kept) this.toast(loc("Your unsaved charts are kept in Layouts as “{name}”.", { name: esc(kept) }));
   }
   loadLayout(name) {
     const L = this.state.layouts?.[name];
@@ -449,21 +453,21 @@ class App {
     const n = this.state.currentLayout;
     if (!n) return this.saveLayoutDialog();
     this.persist();
-    this.toast(`Layout “${esc(n)}” saved.`);
+    this.toast(loc("Layout “{name}” saved.", { name: esc(n) }));
   }
   saveLayoutDialog({ rename = false } = {}) {
     const cur = this.state.currentLayout;
-    const card = this.modal(rename ? "Rename layout" : "Save layout as", `<div class="form-grid">
-      <label class="field">Name<input id="layoutNameIn" placeholder="Intraday, Swing trades…" maxlength="40" autocomplete="off" value="${rename ? esc(cur) : ""}"></label>
-      </div><p class="hint-text">${rename ? "" : `Saves ${this.panes.length === 1 ? "this chart" : `these ${this.panes.length} charts`}: symbols, intervals, chart types, indicators and compared symbols. Later changes are saved to it automatically. `}Drawings belong to each symbol, so they show on every layout with that symbol.</p>`,
-      { foot: `<button class="btn primary" data-ok>${rename ? "Rename" : "Save"}</button>` });
+    const card = this.modal(rename ? loc("Rename layout") : loc("Save layout as"), `<div class="form-grid">
+      <label class="field">${loc("Name")}<input id="layoutNameIn" placeholder="${loc("Intraday, Swing trades…")}" maxlength="40" autocomplete="off" value="${rename ? esc(cur) : ""}"></label>
+      </div><p class="hint-text">${rename ? "" : `${this.panes.length === 1 ? loc("Saves this chart: symbols, intervals, chart types, indicators and compared symbols. Later changes are saved to it automatically.") : loc("Saves these {n} charts: symbols, intervals, chart types, indicators and compared symbols. Later changes are saved to it automatically.", { n: this.panes.length })} `}${loc("Drawings belong to each symbol, so they show on every layout with that symbol.")}</p>`,
+      { foot: `<button class="btn primary" data-ok>${rename ? loc("Rename") : loc("Save")}</button>` });
     const input = card.querySelector("#layoutNameIn");
     setTimeout(() => { input.focus(); input.select(); }, 30);
     const done = async () => {
       const n = cleanName(input.value);
       if (!n) return input.focus();
       const all = { ...(this.state.layouts || {}) };
-      if (n !== cur && all[n] && !(await ask(`Replace the layout “${n}”?`, { ok: "Replace" }))) return;
+      if (n !== cur && all[n] && !(await ask(loc("Replace the layout “{name}”?", { name: n }), { ok: loc("Replace") }))) return;
       if (rename && cur) delete all[cur];
       all[n] = layoutEntry(this.state);
       this.state.layouts = all;
@@ -471,7 +475,7 @@ class App {
       this.persist();
       this.syncLayoutName();
       this.closeModal();
-      this.toast(rename ? `Renamed to “${esc(n)}”.` : `Saved the layout “${esc(n)}”.`);
+      this.toast(rename ? loc("Renamed to “{name}”.", { name: esc(n) }) : loc("Saved the layout “{name}”.", { name: esc(n) }));
     };
     card.querySelector("[data-ok]").onclick = done;
     input.onkeydown = (e) => { if (e.key === "Enter") done(); };
@@ -486,12 +490,12 @@ class App {
     const names = Object.keys(all).sort((a, b) => (b === cur) - (a === cur) || a.localeCompare(b));
     const m = document.createElement("div");
     m.className = "wl-menu tpl-menu layouts-menu tb-menu";
-    m.innerHTML = `<div class="tpl-h">Layouts</div>${names.map((n) => `<div class="tpl-row ${n === cur ? "cur" : ""}"><button data-apply="${esc(n)}" title="${n === cur ? "In use" : "Switch to this layout"}"><span>${esc(n)}</span><span class="n">${esc(describeLayout(all[n]))}</span></button><button class="tpl-del" data-del="${esc(n)}" title="Delete"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join("") || '<div class="tpl-empty">None saved yet.</div>'}
+    m.innerHTML = `<div class="tpl-h">${loc("Layouts")}</div>${names.map((n) => `<div class="tpl-row ${n === cur ? "cur" : ""}"><button data-apply="${esc(n)}" title="${n === cur ? loc("In use") : loc("Switch to this layout")}"><span>${esc(n)}</span><span class="n">${esc(describeLayout(all[n]))}</span></button><button class="tpl-del" data-del="${esc(n)}" title="${loc("Delete")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join("") || `<div class="tpl-empty">${loc("None saved yet.")}</div>`}
       <div class="sep"></div>
-      <button data-cmd="save"><span>Save layout</span><span class="n">Ctrl+S</span></button>
-      <button data-cmd="saveas"><span>Save as a new layout…</span></button>
-      ${cur ? '<button data-cmd="rename"><span>Rename…</span></button>' : ""}
-      <button data-cmd="new"><span>New layout</span><span class="n">1 chart</span></button>`;
+      <button data-cmd="save"><span>${loc("Save layout")}</span><span class="n">Ctrl+S</span></button>
+      <button data-cmd="saveas"><span>${loc("Save as a new layout…")}</span></button>
+      ${cur ? `<button data-cmd="rename"><span>${loc("Rename…")}</span></button>` : ""}
+      <button data-cmd="new"><span>${loc("New layout")}</span><span class="n">${loc("1 chart")}</span></button>`;
     document.body.appendChild(m);
     const r = anchor.getBoundingClientRect();
     m.style.top = `${r.bottom + 4}px`;
@@ -502,7 +506,7 @@ class App {
       if (!b) return;
       if (b.dataset.del) {
         const n = b.dataset.del;
-        if (!(await ask(`Delete the layout “${n}”?${n === cur ? "\nThe charts on screen stay as they are." : ""}`, { ok: "Delete", danger: true }))) return;
+        if (!(await ask(loc(n === cur ? "Delete the layout “{name}”?\nThe charts on screen stay as they are." : "Delete the layout “{name}”?", { name: n }), { ok: loc("Delete"), danger: true }))) return;
         const next = { ...all };
         delete next[n];
         this.state.layouts = next;
@@ -568,7 +572,7 @@ class App {
       });
     } catch (e) {
       this.toast(
-        `Custom indicator ${file} failed to load: ${e.message}`,
+        loc("Custom indicator {file} failed to load: {error}", { file: esc(file), error: esc(e.message) }),
         "err",
       );
       return null;
@@ -654,9 +658,9 @@ class App {
     // Daily charts show a year first and fetch the rest in the background.
     if (pane.bars.length && pane.bars[0].time > t && pane.moreLoading) await pane.moreLoading.catch(() => {});
     const i = pane.bars.findLastIndex((b) => b.time <= t);
-    if (i < 0 || pane.bars[0].time > t) return this.toast("This chart's history doesn't go back to that trade. Pick a longer timeframe, or more bars in Settings → General.", "err");
+    if (i < 0 || pane.bars[0].time > t) return this.toast(loc("This chart's history doesn't go back to that trade. Pick a longer timeframe, or more bars in Settings → General."), "err");
     pane.startReplay(Math.max(1, i - 30));
-    this.toast("Replaying from 30 bars before your entry. Press play, or step forward bar by bar.");
+    this.toast(loc("Replaying from 30 bars before your entry. Press play, or step forward bar by bar."));
   }
 
   // ---------- toolbar ----------
@@ -712,7 +716,7 @@ class App {
           this.persist();
           this.active.load({ keepView: true });
         },
-        "Compare with…",
+        loc("Compare with…"),
       );
     $("#syncSymbol").checked = !!this.settings.syncSymbol;
     $("#syncSymbol").onchange = (e) => {
@@ -722,7 +726,7 @@ class App {
     $("#replayBtn").onclick = () => {
       if (this.active.replay) return this.active.stopReplay();
       this.setTool("replay-pick");
-      this.toast("Click the bar you want replay to start from.");
+      this.toast(loc("Click the bar you want replay to start from."));
     };
     $("#alertBtn").onclick = () => this.panels.openAlertDialog();
     $("#logBtn").onclick = () => {
@@ -838,22 +842,22 @@ class App {
     this.drawGroupPick = (g) => (g.tools.includes(picked[g.id]) ? picked[g.id] : g.tools[0]);
     const icon = (id) => `<svg viewBox="0 0 24 24">${TOOL_BY_ID[id].icon}</svg>`;
     const keyOf = (id) => (DRAW_KEYS_BY_TOOL[id] ? `Alt+${DRAW_KEYS_BY_TOOL[id]}` : "");
-    const titleOf = (id) => `${TOOL_BY_ID[id].label}${keyOf(id) ? ` (${keyOf(id)})` : ""}`;
+    const titleOf = (id) => `${loc(TOOL_BY_ID[id].label)}${keyOf(id) ? ` (${keyOf(id)})` : ""}`;
     const groupHtml = (g) => {
       const t = this.drawGroupPick(g);
-      return `<div class="dgrp" data-group="${g.id}"><button data-tool="${t}" title="${esc(titleOf(t))}">${icon(t)}</button>${g.tools.length > 1 ? `<span class="dg-more" data-fly="${g.id}" title="${esc(g.label)}"></span>` : ""}</div>`;
+      return `<div class="dgrp" data-group="${g.id}"><button data-tool="${t}" title="${esc(titleOf(t))}">${icon(t)}</button>${g.tools.length > 1 ? `<span class="dg-more" data-fly="${g.id}" title="${esc(loc(g.label))}"></span>` : ""}</div>`;
     };
     const svgBtn = (act, title, d) => `<button data-act="${act}" title="${title}"><svg viewBox="0 0 24 24">${d}</svg></button>`;
     bar.innerHTML =
       TOOL_GROUPS.filter((g) => !g.own).map((g, i) => `${i === 1 ? "<hr>" : ""}${groupHtml(g)}`).join("") +
       "<hr>" +
       TOOL_GROUPS.filter((g) => g.own).map(groupHtml).join("") +
-      svgBtn("zoomin", "Zoom in", '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6M10.5 7.5v6"/>') +
-      svgBtn("zoomout", "Zoom out", '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6"/>') +
-      '<hr><button data-act="alert" title="Alert when price crosses the selected line"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20h4"/></svg></button>' +
-      '<button data-act="delete" title="Delete selected drawing (Delete key)"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>' +
-      '<button data-act="clear" title="Remove all drawings on this symbol"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>' +
-      '<div class="spacer"></div><button data-act="paper" title="Paper trading: practise orders at live prices"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17M15 14.5h2.5M7 3.5h10"/></svg></button>';
+      svgBtn("zoomin", loc("Zoom in"), '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6M10.5 7.5v6"/>') +
+      svgBtn("zoomout", loc("Zoom out"), '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6"/>') +
+      `<hr><button data-act="alert" title="${loc("Alert when price crosses the selected line")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20h4"/></svg></button>` +
+      `<button data-act="delete" title="${loc("Delete selected drawing (Delete key)")}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>` +
+      `<button data-act="clear" title="${loc("Remove all drawings on this symbol")}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>` +
+      `<div class="spacer"></div><button data-act="paper" title="${loc("Paper trading: practise orders at live prices")}"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17M15 14.5h2.5M7 3.5h10"/></svg></button>`;
     const closeFly = () => document.querySelector(".draw-fly")?.remove();
     const openFly = (g, anchor) => {
       const open = document.querySelector(".draw-fly");
@@ -862,8 +866,8 @@ class App {
       const m = document.createElement("div");
       m.className = "draw-fly";
       m.dataset.group = g.id;
-      m.innerHTML = `<div class="df-h">${esc(g.label)}</div>${g.tools
-        .map((id) => `<button data-pick="${id}" class="${this.tool === id ? "on" : ""}">${icon(id)}<span>${esc(TOOL_BY_ID[id].label)}</span><kbd>${keyOf(id)}</kbd></button>`)
+      m.innerHTML = `<div class="df-h">${esc(loc(g.label))}</div>${g.tools
+        .map((id) => `<button data-pick="${id}" class="${this.tool === id ? "on" : ""}">${icon(id)}<span>${esc(loc(TOOL_BY_ID[id].label))}</span><kbd>${keyOf(id)}</kbd></button>`)
         .join("")}`;
       document.body.appendChild(m);
       const r = anchor.getBoundingClientRect();
@@ -909,10 +913,10 @@ class App {
       if (b.dataset.act === "alert") this.alertOnSelectedDrawing();
       if (b.dataset.act === "paper") this.panels?.togglePaper();
       if (b.dataset.act === "delete" && !this.active.deleteSelectedDrawing())
-        this.toast("Click a drawing first to select it.");
+        this.toast(loc("Click a drawing first to select it."));
       if (
         b.dataset.act === "clear" &&
-        (await ask(`Remove every drawing on ${ticker(this.active.cfg.symbol)}?`, { ok: "Remove all", danger: true }))
+        (await ask(loc("Remove every drawing on {symbol}?", { symbol: ticker(this.active.cfg.symbol) }), { ok: loc("Remove all"), danger: true }))
       )
         this.active.clearDrawings();
     };
@@ -950,7 +954,7 @@ class App {
     else p.render(true);
     this.persist();
     this.syncToolbar();
-    this.toast(`Applied the template “${esc(name)}”.`);
+    this.toast(loc("Applied the template “{name}”.", { name: esc(name) }));
   }
   openTemplates(anchor) {
     document.querySelector(".wl-menu")?.remove();
@@ -958,11 +962,11 @@ class App {
     const m = document.createElement("div");
     m.className = "wl-menu tpl-menu";
     const names = Object.keys(all).sort((a, b) => a.localeCompare(b));
-    m.innerHTML = `<div class="tpl-h">Chart templates</div>${names.map((n) => {
+    m.innerHTML = `<div class="tpl-h">${loc("Chart templates")}</div>${names.map((n) => {
       const t = all[n];
-      const note = [t.tf, `${(t.indicators || []).length} ind.`].filter(Boolean).join(" · ");
-      return `<div class="tpl-row"><button data-apply="${esc(n)}" title="Apply to this chart"><span>${esc(n)}</span><span class="n">${esc(note)}</span></button><button class="tpl-del" data-del="${esc(n)}" title="Delete"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
-    }).join("") || '<div class="tpl-empty">None saved yet.</div>'}<div class="sep"></div><button data-save="1"><span>Save this chart as a template…</span></button>`;
+      const note = [t.tf, loc("{n} ind.", { n: (t.indicators || []).length })].filter(Boolean).join(" · ");
+      return `<div class="tpl-row"><button data-apply="${esc(n)}" title="${loc("Apply to this chart")}"><span>${esc(n)}</span><span class="n">${esc(note)}</span></button><button class="tpl-del" data-del="${esc(n)}" title="${loc("Delete")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+    }).join("") || `<div class="tpl-empty">${loc("None saved yet.")}</div>`}<div class="sep"></div><button data-save="1"><span>${loc("Save this chart as a template…")}</span></button>`;
     document.body.appendChild(m);
     const r = anchor.getBoundingClientRect();
     m.style.top = `${r.bottom + 4}px`;
@@ -972,7 +976,7 @@ class App {
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.del) {
-        if (!(await ask(`Delete the template “${b.dataset.del}”?`, { ok: "Delete", danger: true }))) return;
+        if (!(await ask(loc("Delete the template “{name}”?", { name: b.dataset.del }), { ok: loc("Delete"), danger: true }))) return;
         const next = { ...all };
         delete next[b.dataset.del];
         this.state.chartTemplates = next;
@@ -993,21 +997,24 @@ class App {
     const p = this.active;
     if (!p) return;
     const inds = p.cfg.indicators.map((i) => BY_ID[i.id]?.name || i.id);
-    const card = this.modal("Save chart template", `<div class="form-grid">
-      <label class="field">Name<input id="tplName" placeholder="Swing setup" maxlength="40" autocomplete="off"></label>
-      <label class="field">Timeframe<select id="tplTf"><option value="0">Keep each chart's own</option><option value="1">Always ${esc(p.cfg.tf)}</option></select></label>
-      </div><p class="hint-text">Saves the chart type (${esc(CHART_TYPES.find((t) => t[0] === p.cfg.type)?.[1] || p.cfg.type)})${p.cfg.log ? ", log scale" : ""} and ${inds.length ? `${inds.length} indicator${inds.length === 1 ? "" : "s"}: ${esc(inds.join(", "))}` : "no indicators"}. The symbol and drawings aren't part of it.</p>`,
-      { foot: '<button class="btn primary" data-ok>Save</button>' });
+    const typeName = loc(CHART_TYPES.find((t) => t[0] === p.cfg.type)?.[1] || p.cfg.type);
+    const card = this.modal(loc("Save chart template"), `<div class="form-grid">
+      <label class="field">${loc("Name")}<input id="tplName" placeholder="${loc("Swing setup")}" maxlength="40" autocomplete="off"></label>
+      <label class="field">${loc("Timeframe")}<select id="tplTf"><option value="0">${loc("Keep each chart's own")}</option><option value="1">${loc("Always {tf}", { tf: esc(p.cfg.tf) })}</option></select></label>
+      </div><p class="hint-text">${esc(loc(!inds.length ? (p.cfg.log ? "Saves the chart type ({type}), log scale and no indicators. The symbol and drawings aren't part of it." : "Saves the chart type ({type}) and no indicators. The symbol and drawings aren't part of it.")
+        : p.cfg.log ? "Saves the chart type ({type}), log scale and {n} indicators: {list}. The symbol and drawings aren't part of it." : "Saves the chart type ({type}) and {n} indicators: {list}. The symbol and drawings aren't part of it.",
+        { type: typeName, n: inds.length, list: inds.join(", ") }))}</p>`,
+      { foot: `<button class="btn primary" data-ok>${loc("Save")}</button>` });
     const name = card.querySelector("#tplName");
     setTimeout(() => name.focus(), 30);
     const save = async () => {
       const n = name.value.trim();
       if (!n) return name.focus();
-      if (this.state.chartTemplates?.[n] && !(await ask(`Replace the template “${n}”?`, { ok: "Replace" }))) return;
+      if (this.state.chartTemplates?.[n] && !(await ask(loc("Replace the template “{name}”?", { name: n }), { ok: loc("Replace") }))) return;
       this.state.chartTemplates = { ...(this.state.chartTemplates || {}), [n]: this.templateFrom(p, card.querySelector("#tplTf").value === "1") };
       this.persist();
       this.closeModal();
-      this.toast(`Saved the template “${esc(n)}”.`);
+      this.toast(loc("Saved the template “{name}”.", { name: esc(n) }));
     };
     card.querySelector("[data-ok]").onclick = save;
     name.onkeydown = (e) => { if (e.key === "Enter") save(); };
@@ -1017,7 +1024,7 @@ class App {
   modal(title, bodyHtml, { foot = "", wide = false } = {}) {
     const card = $("#modalCard");
     card.style.width = wide ? "min(780px, 96vw)" : "";
-    card.innerHTML = `<div class="modal-head"><span>${esc(title)}</span><button data-close title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="modal-body">${bodyHtml}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ""}`;
+    card.innerHTML = `<div class="modal-head"><span>${esc(title)}</span><button data-close title="${loc("Close")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="modal-body">${bodyHtml}</div>${foot ? `<div class="modal-foot">${foot}</div>` : ""}`;
     $("#modal").classList.remove("hidden");
     card.querySelector("[data-close]").onclick = () => this.closeModal();
     $("#modal").onmousedown = (e) => {
@@ -1046,7 +1053,7 @@ class App {
   pickAnchor(pane, uid, key) {
     this.pendingAnchor = { pane, uid, key };
     this.setTool("anchor-pick");
-    this.toast("Click the bar to anchor it to.");
+    this.toast(loc("Click the bar to anchor it to."));
   }
 
   // One indicator's settings in three tabs (Inputs, Style, Visibility). Changes show on the chart
@@ -1068,14 +1075,14 @@ class App {
             .flatMap((x) => BY_ID[x.id].outputs.map((o) => [`ind:${x.uid}:${o.key}`, `${(/\(([^)]+)\)$/.exec(BY_ID[x.id].name)?.[1].split(" / ")[0] || BY_ID[x.id].name)} ${pane.indicatorParamsLabel(x)}: ${o.label}`]));
           const price = ["close", "open", "high", "low", "hl2", "hlc3", "ohlc4", "hlcc4"].map((x) => `<option ${x === v ? "selected" : ""}>${x}</option>`).join("");
           const inds = others.map(([val, label]) => `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(label)}</option>`).join("");
-          return row(esc(i.label), `<select class="st-select" data-k="${i.key}"><optgroup label="Price">${price}</optgroup>${inds ? `<optgroup label="Another indicator">${inds}</optgroup>` : ""}</select>`);
+          return row(esc(i.label), `<select class="st-select" data-k="${i.key}"><optgroup label="${loc("Price")}">${price}</optgroup>${inds ? `<optgroup label="${loc("Another indicator")}">${inds}</optgroup>` : ""}</select>`);
         }
         if (i.type === "bool") return row(check(`data-k="${i.key}" data-type="bool"`, v, i.label), "");
         if (i.type === "select")
           return row(esc(i.label), `<select class="st-select" data-k="${i.key}">${i.options.map((x) => `<option ${x === v ? "selected" : ""}>${x}</option>`).join("")}</select>`);
         if (i.type === "time") {
           const local = v ? new Date((v - new Date(v * 1000).getTimezoneOffset() * 60) * 1000).toISOString().slice(0, 16) : "";
-          return row(esc(i.label), `<input class="st-input" data-k="${i.key}" data-type="time" type="datetime-local" value="${local}"><button class="btn small" type="button" data-pick="${i.key}">Pick on chart</button>`);
+          return row(esc(i.label), `<input class="st-input" data-k="${i.key}" data-type="time" type="datetime-local" value="${local}"><button class="btn small" type="button" data-pick="${i.key}">${loc("Pick on chart")}</button>`);
         }
         return row(esc(i.label), `<input class="st-input" data-k="${i.key}" data-type="${i.type}" type="number" step="${i.type === "int" ? 1 : "any"}" value="${v}">`);
       }).join("");
@@ -1085,9 +1092,9 @@ class App {
       const tfs = MTF_CHOICES.filter((t) => parseTf(t).seconds > chartSec || t === ind.tf);
       const tfRow = def.fundamental || NO_MTF.has(def.id)
         ? ""
-        : row("Timeframe", `<select class="st-select" data-tf><option value="">Same as chart (${esc(pane.cfg.tf)})</option>${tfs.map((t) => `<option value="${t}" ${ind.tf === t ? "selected" : ""}>${esc(tfName(t))}</option>`).join("")}</select>`) +
-          '<p class="st-note">On a higher timeframe each value shows once that timeframe\'s bar has closed, so history never peeks ahead; the newest bar updates live.</p>';
-      return tfRow + (fields || '<p class="st-note">This indicator has no inputs.</p>');
+        : row(loc("Timeframe"), `<select class="st-select" data-tf><option value="">${loc("Same as chart ({tf})", { tf: esc(pane.cfg.tf) })}</option>${tfs.map((t) => `<option value="${t}" ${ind.tf === t ? "selected" : ""}>${esc(tfName(t))}</option>`).join("")}</select>`) +
+          `<p class="st-note">${loc("On a higher timeframe each value shows once that timeframe's bar has closed, so history never peeks ahead; the newest bar updates live.")}</p>`;
+      return tfRow + (fields || `<p class="st-note">${loc("This indicator has no inputs.")}</p>`);
     };
     const style = () => {
       const st = ind.style || {};
@@ -1097,26 +1104,26 @@ class App {
         const line = o.kind !== "histogram" && !o.dots && plots;
         return row(
           plots ? check(`data-off="${o.key}"`, !st.off?.[o.key], o.label) : `<span>${esc(o.label)}</span>`,
-          `<label class="st-swatch" title="Colour"><input type="color" data-c="${o.key}" value="${color}"></label>` +
+          `<label class="st-swatch" title="${loc("Colour")}"><input type="color" data-c="${o.key}" value="${color}"></label>` +
             (line
-              ? `<select class="st-select narrow" data-w="${o.key}" title="Thickness">${[1, 2, 3, 4].map((w) => `<option value="${w}" ${(st.width?.[o.key] || o.lineWidth || 1) === w ? "selected" : ""}>${w}px</option>`).join("")}</select>` +
-                `<select class="st-select narrow" data-d="${o.key}" title="Line style">${[[0, "Solid"], [2, "Dashed"], [1, "Dotted"]].map(([d, t]) => `<option value="${d}" ${(st.dash?.[o.key] || 0) === d ? "selected" : ""}>${t}</option>`).join("")}</select>`
+              ? `<select class="st-select narrow" data-w="${o.key}" title="${loc("Thickness")}">${[1, 2, 3, 4].map((w) => `<option value="${w}" ${(st.width?.[o.key] || o.lineWidth || 1) === w ? "selected" : ""}>${w}px</option>`).join("")}</select>` +
+                `<select class="st-select narrow" data-d="${o.key}" title="${loc("Line style")}">${[[0, loc("Solid")], [2, loc("Dashed")], [1, loc("Dotted")]].map(([d, t]) => `<option value="${d}" ${(st.dash?.[o.key] || 0) === d ? "selected" : ""}>${t}</option>`).join("")}</select>`
               : ""),
         );
       }).join("");
-      return head("Plots") + lines + head("Output values") +
-        row(check('data-s="scaleLabels"', st.scaleLabels ?? !def.overlay, "Labels on price scale"), "") +
-        row(check('data-s="statusValues"', st.statusValues !== false, "Values in status line"), "");
+      return head(loc("Plots")) + lines + head(loc("Output values")) +
+        row(check('data-s="scaleLabels"', st.scaleLabels ?? !def.overlay, loc("Labels on price scale")), "") +
+        row(check('data-s="statusValues"', st.statusValues !== false, loc("Values in status line")), "");
     };
-    const UNITS = [["s", "Seconds"], ["m", "Minutes"], ["h", "Hours"], ["D", "Days"], ["W", "Weeks"], ["M", "Months"]];
+    const UNITS = [["s", loc("Seconds")], ["m", loc("Minutes")], ["h", loc("Hours")], ["D", loc("Days")], ["W", loc("Weeks")], ["M", loc("Months")]];
     const visibility = () => UNITS.map(([u, name]) => row(check(`data-v="${u}"`, ind.visibility?.[u] !== false, name), "")).join("") +
-      '<p class="st-note">The indicator is drawn only on charts whose timeframe is ticked.</p>';
-    const TABS = { inputs: ["Inputs", inputs], style: ["Style", style], visibility: ["Visibility", visibility] };
+      `<p class="st-note">${loc("The indicator is drawn only on charts whose timeframe is ticked.")}</p>`;
+    const TABS = { inputs: [loc("Inputs"), inputs], style: [loc("Style"), style], visibility: [loc("Visibility"), visibility] };
     const shortName = def.short || /\(([^)]+)\)$/.exec(def.name)?.[1].split(" / ")[0] || def.name;
     const card = this.modal(
       shortName,
       `<div class="it-tabs">${Object.entries(TABS).map(([id, [name]]) => `<button data-tab="${id}" class="${id === tab ? "on" : ""}">${name}</button>`).join("")}</div><div class="it-body" id="itBody">${inputs()}</div>`,
-      { foot: '<button class="btn st-reset" data-reset>Defaults</button><span class="spacer"></span><button class="btn" data-cancel>Cancel</button><button class="btn primary" data-ok>Ok</button>' },
+      { foot: `<button class="btn st-reset" data-reset>${loc("Defaults")}</button><span class="spacer"></span><button class="btn" data-cancel>${loc("Cancel")}</button><button class="btn primary" data-ok>${loc("OK")}</button>` },
     );
     card.classList.add("it-card");
     const draw = () => {
@@ -1210,46 +1217,56 @@ class App {
     const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     const hex = (c, fallback) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : /^#[0-9a-f]{6}$/i.test(fallback) ? fallback : "#888888");
     const PAGES = [
-      ["symbol", "Symbol", '<path d="M8 4v16M16 4v16"/><rect x="5.5" y="8" width="5" height="7" rx="1"/><rect x="13.5" y="6" width="5" height="9" rx="1"/>'],
-      ["status", "Status line", '<path d="M4 7h16M4 12h10M4 17h13"/>'],
-      ["scales", "Scales and lines", '<path d="M19 4v16M19 8h-3M19 12h-5M19 16h-3M4 20h12"/>'],
-      ["canvas", "Canvas", '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 12h16M12 5v14"/>'],
-      ["events", "Events", '<rect x="4" y="5.5" width="16" height="14" rx="1.5"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/>'],
-      ["general", "General", '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'],
+      ["symbol", loc("Symbol"), '<path d="M8 4v16M16 4v16"/><rect x="5.5" y="8" width="5" height="7" rx="1"/><rect x="13.5" y="6" width="5" height="9" rx="1"/>'],
+      ["status", loc("Status line"), '<path d="M4 7h16M4 12h10M4 17h13"/>'],
+      ["scales", loc("Scales and lines"), '<path d="M19 4v16M19 8h-3M19 12h-5M19 16h-3M4 20h12"/>'],
+      ["canvas", loc("Canvas"), '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 12h16M12 5v14"/>'],
+      ["events", loc("Events"), '<rect x="4" y="5.5" width="16" height="14" rx="1.5"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/>'],
+      ["general", loc("General"), '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'],
     ];
     let page = this._settingsPage || "symbol";
+    // The interface language is kept on this computer (i18n.js), not with the charts; Ok applies it.
+    let pickedLang = savedLang();
+    const langSelect = () => `<select class="st-select" data-lang>${[["auto", loc("Same as the system")], ...LANGS].map(([code, name]) => `<option value="${code}" ${code === pickedLang ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
     const check = (key, label) => `<label class="st-check"><input type="checkbox" data-k="${key}" ${v[key] !== false ? "checked" : ""}><span class="box"></span>${label ? `<span>${esc(label)}</span>` : ""}</label>`;
     const color = (key, fallbackVar, title) => `<label class="st-swatch" title="${esc(title)}"><input type="color" data-k="${key}" value="${hex(v[key], cssVar(fallbackVar))}"></label>`;
     const select = (key, opts) => `<select class="st-select" data-k="${key}">${opts.map(([val, txt]) => `<option value="${val}" ${String(v[key]) === String(val) ? "selected" : ""}>${esc(txt)}</option>`).join("")}</select>`;
     const row = (label, controls) => `<div class="st-row"><div class="st-label">${label}</div><div class="st-ctrls">${controls}</div></div>`;
     const head = (t) => `<div class="st-head">${esc(t)}</div>`;
+    const span = (t) => `<span>${esc(t)}</span>`;
+    const note = (t) => `<p class="st-note">${t}</p>`;
+    const up = loc("Up"), down = loc("Down");
     const body = () => ({
-      symbol: head("Candles") +
-        row(check("body", "Body"), color("bodyUp", "--up", "Up") + color("bodyDown", "--down", "Down")) +
-        row(check("border", "Borders"), color("borderUp", "--up", "Up") + color("borderDown", "--down", "Down")) +
-        row(check("wick", "Wick"), color("wickUp", "--up", "Up") + color("wickDown", "--down", "Down")) +
-        '<p class="st-note">Colours apply to candles, hollow candles and bars. Line and area charts use the accent colour.</p>',
-      status: head("Symbol") + row(check("legendOhlc", "OHLC values"), "") + row(check("legendChange", "Bar change values"), "") +
-        head("Indicators") + row(check("legendIndArgs", "Arguments"), "") + row(check("legendIndValues", "Values"), ""),
-      scales: head("Price scale") + row(check("priceLine", "Last price line"), "") + row(check("priceLabel", "Last price label"), "") + row(check("countdown", "Countdown to bar close (under the last price label; also the clock below the price scale)"), "") + row(check("highLow", "High and low price labels (bars in view)"), "") + row(check("scalePriceOnly", "Scale price chart only (lines on the price chart don't stretch it)"), "") +
-        head("Time scale") + row('<span>Time zone</span>', select("utc", [["false", "My local time"], ["true", "UTC"]])) +
-        row(check("daySeparators", "Day separators (intraday)"), ""),
-      canvas: head("Chart basic styles") + row('<span>Grid lines</span>', select("grid", [["both", "Vert and horz"], ["v", "Vert only"], ["h", "Horz only"], ["none", "None"]])) +
-        row(check("nseHours", `Shade ${EXCHANGES[homeExchange()].name} hours on crypto and forex (intraday)`), "") +
-        head("Crosshair") + row(check("syncCrosshair", "Sync crosshair across charts"), ""),
-      events: head("On the chart") + row(check("corpActions", "Dividends and splits"), "") +
-        '<p class="st-note">Marked under the bar as D (dividend) and S (split), for UK, Japanese, German, Hong Kong and Indian stocks (the US price feed doesn\'t list them).</p>' +
-        row(check("journalMarks", "My trades from the Journal"), "") +
-        '<p class="st-note">An arrow where each trade you imported on the Journal page opened, and a dot with its result where it closed.</p>',
-      general: head("Data") + row('<span>Bars to load per chart</span>', `<input class="st-input" type="number" data-k="bars" min="200" max="20000" step="100" value="${Number(v.bars) || 3000}">`) +
-        head("Drawing") + row('<span>After placing a drawing</span>', select("stayInDrawMode", [["false", "Back to cursor"], ["true", "Keep the tool"]])) +
-        head("Markets") + row('<span>The markets you follow and your home market</span>', '<button class="btn" data-setup>Change…</button>') +
-        `<p class="st-note">Press <kbd>?</kbd> on the chart for the list of keyboard shortcuts.</p><p class="st-note">Everything you save stays on your computer, in your OpenWick data folder.</p>${window.openwickDesktop ? head("Desktop app") + row("Interface size", '<select class="st-input" data-zoom><option value="auto">Auto (fits your screen)</option>' + [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((z) => `<option value="${z}">${Math.round(z * 100)}%</option>`).join("") + '</select>') + '<div class="st-desk"><button class="btn" data-desk="checkForUpdates">Check for updates</button><button class="btn" data-desk="openDataFolder">Open data folder</button><button class="btn" data-desk="about">About OpenWick</button></div>' : ""}<p class="st-note">OpenWick, created by Sourav Chakraborty and the OpenWick contributors. Open source under the MIT licence.</p><p class="st-note">Charts are drawn with <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>'s open-source Lightweight Charts™ library (Apache 2.0, see NOTICE).</p>`,
+      symbol: head(loc("Candles")) +
+        row(check("body", loc("Body")), color("bodyUp", "--up", up) + color("bodyDown", "--down", down)) +
+        row(check("border", loc("Borders")), color("borderUp", "--up", up) + color("borderDown", "--down", down)) +
+        row(check("wick", loc("Wick")), color("wickUp", "--up", up) + color("wickDown", "--down", down)) +
+        note(loc("Colours apply to candles, hollow candles and bars. Line and area charts use the accent colour.")),
+      status: head(loc("Symbol")) + row(check("legendOhlc", loc("OHLC values")), "") + row(check("legendChange", loc("Bar change values")), "") +
+        head(loc("Indicators")) + row(check("legendIndArgs", loc("Arguments")), "") + row(check("legendIndValues", loc("Values")), ""),
+      scales: head(loc("Price scale")) + row(check("priceLine", loc("Last price line")), "") + row(check("priceLabel", loc("Last price label")), "") + row(check("countdown", loc("Countdown to bar close (under the last price label; also the clock below the price scale)")), "") + row(check("highLow", loc("High and low price labels (bars in view)")), "") + row(check("scalePriceOnly", loc("Scale price chart only (lines on the price chart don't stretch it)")), "") +
+        head(loc("Time scale")) + row(span(loc("Time zone")), select("utc", [["false", loc("My local time")], ["true", "UTC"]])) +
+        row(check("daySeparators", loc("Day separators (intraday)")), ""),
+      canvas: head(loc("Chart basic styles")) + row(span(loc("Grid lines")), select("grid", [["both", loc("Vert and horz")], ["v", loc("Vert only")], ["h", loc("Horz only")], ["none", loc("None")]])) +
+        row(check("nseHours", loc("Shade {exchange} hours on crypto and forex (intraday)", { exchange: loc(EXCHANGES[homeExchange()].name) })), "") +
+        head(loc("Crosshair")) + row(check("syncCrosshair", loc("Sync crosshair across charts")), ""),
+      events: head(loc("On the chart")) + row(check("corpActions", loc("Dividends and splits")), "") +
+        note(esc(loc("Marked under the bar as D (dividend) and S (split), for UK, Japanese, German, Hong Kong and Indian stocks (the US price feed doesn't list them)."))) +
+        row(check("journalMarks", loc("My trades from the Journal")), "") +
+        note(esc(loc("An arrow where each trade you imported on the Journal page opened, and a dot with its result where it closed."))),
+      general: head(loc("Language")) + row(span(loc("Interface language")), langSelect()) +
+        head(loc("Data")) + row(span(loc("Bars to load per chart")), `<input class="st-input" type="number" data-k="bars" min="200" max="20000" step="100" value="${Number(v.bars) || 3000}">`) +
+        head(loc("Drawing")) + row(span(loc("After placing a drawing")), select("stayInDrawMode", [["false", loc("Back to cursor")], ["true", loc("Keep the tool")]])) +
+        head(loc("Markets")) + row(span(loc("The markets you follow and your home market")), `<button class="btn" data-setup>${loc("Change…")}</button>`) +
+        note(loc("Press {key} on the chart for the list of keyboard shortcuts.", { key: "<kbd>?</kbd>" })) + note(esc(loc("Everything you save stays on your computer, in your OpenWick data folder."))) +
+        (window.openwickDesktop ? head(loc("Desktop app")) + row(esc(loc("Interface size")), `<select class="st-input" data-zoom><option value="auto">${loc("Auto (fits your screen)")}</option>` + [0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((z) => `<option value="${z}">${Math.round(z * 100)}%</option>`).join("") + "</select>") + `<div class="st-desk"><button class="btn" data-desk="checkForUpdates">${loc("Check for updates")}</button><button class="btn" data-desk="openDataFolder">${loc("Open data folder")}</button><button class="btn" data-desk="about">${loc("About OpenWick")}</button></div>` : "") +
+        note(esc(loc("OpenWick, created by Sourav Chakraborty and the OpenWick contributors. Open source under the MIT licence."))) +
+        note(loc("Charts are drawn with {name}'s open-source Lightweight Charts™ library (Apache 2.0, see NOTICE).", { name: '<a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView</a>' })),
     })[page];
     const card = this.modal(
-      "Settings",
+      loc("Settings"),
       `<div class="st"><nav class="st-nav">${PAGES.map(([id, name, icon]) => `<button data-page="${id}" class="${id === page ? "on" : ""}"><svg viewBox="0 0 24 24">${icon}</svg><span>${name}</span></button>`).join("")}</nav><div class="st-body" id="stBody">${body()}</div></div>`,
-      { wide: true, foot: '<button class="btn st-reset" data-reset>Reset to defaults</button><span class="spacer"></span><button class="btn" data-cancel>Cancel</button><button class="btn primary" data-ok>Ok</button>' },
+      { wide: true, foot: `<button class="btn st-reset" data-reset>${loc("Reset to defaults")}</button><span class="spacer"></span><button class="btn" data-cancel>${loc("Cancel")}</button><button class="btn primary" data-ok>${loc("OK")}</button>` },
     );
     card.classList.add("st-card");
     const read = () => {
@@ -1283,7 +1300,7 @@ class App {
       if (!sel || !window.openwickDesktop?.getZoom) return;
       const z = await window.openwickDesktop.getZoom();
       sel.value = String(z.setting);
-      sel.options[0].textContent = `Auto (fits your screen: ${Math.round(z.auto * 100)}%)`;
+      sel.options[0].textContent = loc("Auto (fits your screen: {pct}%)", { pct: Math.round(z.auto * 100) });
     };
     syncZoom();
     card.addEventListener("change", async (e) => {
@@ -1299,6 +1316,9 @@ class App {
         this.runSetup();
       }
     });
+    card.addEventListener("change", (e) => {
+      if (e.target.matches("[data-lang]")) pickedLang = e.target.value;
+    }, true);
     card.addEventListener("input", () => { read(); preview(); });
     card.addEventListener("change", () => { read(); preview(); });
     // Closing any way other than Ok (Cancel, ×, Esc, clicking outside) puts the old settings back.
@@ -1320,6 +1340,11 @@ class App {
       Object.assign(this.settings, v);
       this.closeModal();
       this.persist();
+      if (pickedLang !== savedLang()) {
+        // A new language: the page loads again in it, once the charts are saved.
+        setLang(pickedLang);
+        return this.flushSave().finally(() => location.reload());
+      }
       if (reload) this.panes.forEach((p) => p.load({ keepView: true }));
       else this.panes.forEach((p) => p.applyTheme());
     };
@@ -1427,7 +1452,7 @@ class App {
         if (e.code === "KeyC" && sel && !String(getSelection?.() || "")) {
           e.preventDefault();
           this.drawingClipboard = structuredClone(sel);
-          return this.toast(`${TOOL_BY_ID[sel.type]?.label || "Drawing"} copied. Ctrl+V pastes it on any chart.`);
+          return this.toast(loc("{name} copied. Ctrl+V pastes it on any chart.", { name: esc(loc(TOOL_BY_ID[sel.type]?.label || "Drawing")) }));
         }
         if (e.code === "KeyV" && this.drawingClipboard) {
           e.preventDefault();
@@ -1488,7 +1513,7 @@ class App {
     document.querySelector(".tf-type")?.remove();
     const box = document.createElement("div");
     box.className = "tf-type";
-    box.innerHTML = '<div class="tt-h">Change interval</div><input maxlength="8" autocomplete="off" spellcheck="false" /><div class="tt-hint"></div>';
+    box.innerHTML = `<div class="tt-h">${loc("Change interval")}</div><input maxlength="8" autocomplete="off" spellcheck="false" /><div class="tt-hint"></div>`;
     const r = (this.active?.el || document.body).getBoundingClientRect();
     box.style.left = `${r.left + r.width / 2}px`;
     box.style.top = `${r.top + Math.min(r.height * 0.35, 260)}px`;
@@ -1506,7 +1531,7 @@ class App {
     };
     const show = () => {
       const tf = read();
-      hint.textContent = input.value ? (tf ? tfName(tf) : "Not an interval. Try 15, 4h, 1D or 1W") : "15, 4h, 1D, 1W, 1M…";
+      hint.textContent = input.value ? (tf ? tfName(tf) : loc("Not an interval. Try 15, 4h, 1D or 1W")) : "15, 4h, 1D, 1W, 1M…";
       hint.classList.toggle("bad", !!input.value && !tf);
     };
     const close = () => box.remove();
@@ -1557,9 +1582,9 @@ class App {
 
   alertOnSelectedDrawing() {
     const d = this.active?.drawings.selected;
-    if (!d) return this.toast("Click a line on the chart first to select it.");
+    if (!d) return this.toast(loc("Click a line on the chart first to select it."));
     const right = this.lineOperandFor(d);
-    if (!right) return this.toast("Alerts work on trend lines, rays, extended and horizontal lines.");
+    if (!right) return this.toast(loc("Alerts work on trend lines, rays, extended and horizontal lines."));
     this.panels.openAlertDialog({ rules: [{ left: { kind: "price", field: "close" }, op: "crosses", right }] });
   }
 
@@ -1608,10 +1633,10 @@ class App {
     });
     es.addEventListener("alert", (m) => {
       const e = JSON.parse(m.data);
-      this.toast(`<b>Alert</b><br>${esc(e.text)}`, "alert", 12000);
+      this.toast(`<b>${loc("Alert")}</b><br>${esc(e.text)}`, "alert", 12000);
       this.beep();
       if ("Notification" in window && Notification.permission === "granted")
-        new Notification("OpenWick alert", { body: e.text });
+        new Notification(loc("OpenWick alert"), { body: e.text });
       this.panels?.onAlertFired?.(e);
     });
   }
@@ -1641,13 +1666,13 @@ class App {
       this.setStatus(
         failing.length ? "warn" : "ok",
         failing.length
-          ? `Some sources are failing (${failing.join(", ")}); fallbacks are in use.`
-          : "All data sources responding",
+          ? loc("Some sources are failing ({names}); fallbacks are in use.", { names: failing.join(", ") })
+          : loc("All data sources responding"),
       );
     } catch {
       this.setStatus(
         "bad",
-        "The local server is not responding. Is it still running?",
+        loc("The local server is not responding. Is it still running?"),
       );
     }
   }
@@ -1666,8 +1691,8 @@ class App {
     const offline = this.health?.level === "bad";
     b.classList.toggle("open", !offline && m.open === true);
     b.classList.toggle("closed", !offline && m.open === false);
-    const line = offline ? this.health.title : m.open == null ? "Market hours aren't known for this symbol" : `${m.market}: ${m.text}`;
-    b.title = `${line}\nClick for every market`;
+    const line = offline ? this.health.title : m.open == null ? loc("Market hours aren't known for this symbol") : `${m.market}: ${m.text}`;
+    b.title = `${line}\n${loc("Click for every market")}`;
     b.setAttribute("aria-label", line);
   }
 
@@ -1683,11 +1708,11 @@ class App {
     const m = document.createElement("div");
     m.className = "wl-menu mkt-menu";
     m.setAttribute("role", "menu");
-    m.innerHTML = `<div class="mk-h">This chart</div>${row(ticker(sym), mine.market || "", mine.open == null ? { open: null, text: "Hours not known" } : mine, true)}
-      <div class="mk-h">Markets</div>${PICKS.map((c) => row(c.short || c.name, EXCHANGES[c.ex].name, exchangeStatus(c.ex), c.ex === mine.ex)).join("")}
-      ${row("Crypto", "Every exchange", { open: true, text: "Open 24/7" })}
-      ${row("Forex", "Currencies and gold", { open: fx, text: fx ? "Open · closes Friday 22:00 UTC" : "Closed · opens Sunday 22:00 UTC" })}
-      <div class="mk-foot">Times are each exchange's regular session; public holidays aren't shown.${this.health?.title ? `<br>Data: ${esc(this.health.title)}` : ""}</div>`;
+    m.innerHTML = `<div class="mk-h">${loc("This chart")}</div>${row(ticker(sym), mine.market || "", mine.open == null ? { open: null, text: loc("Hours not known") } : mine, true)}
+      <div class="mk-h">${loc("Markets")}</div>${PICKS.map((c) => row(placeName(c), loc(EXCHANGES[c.ex].name), exchangeStatus(c.ex), c.ex === mine.ex)).join("")}
+      ${row(loc("Crypto"), loc("Every exchange"), { open: true, text: loc("Open 24/7") })}
+      ${row(loc("Forex"), loc("Currencies and gold"), { open: fx, text: fx ? loc("Open · closes Friday 22:00 UTC") : loc("Closed · opens Sunday 22:00 UTC") })}
+      <div class="mk-foot">${esc(loc("Times are each exchange's regular session; public holidays aren't shown."))}${this.health?.title ? `<br>${loc("Data: {status}", { status: esc(this.health.title) })}` : ""}</div>`;
     document.body.append(m);
     const r = $("#mktBtn").getBoundingClientRect();
     m.style.top = `${r.bottom + 6}px`;
@@ -1723,6 +1748,6 @@ app.init().catch((e) => {
   console.error(e);
   document.body.insertAdjacentHTML(
     "beforeend",
-    `<div class="toast err" style="position:fixed;left:20px;bottom:20px">Startup failed: ${esc(e.message)}</div>`,
+    `<div class="toast err" style="position:fixed;left:20px;bottom:20px">${loc("Startup failed: {error}", { error: esc(e.message) })}</div>`,
   );
 });

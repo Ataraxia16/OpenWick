@@ -3,7 +3,9 @@
 // in use is saved again after every change, so switching never loses anything. Drawings belong to
 // each symbol, so they show on every layout that has that symbol.
 
-export const UNNAMED = "Unnamed";
+import { loc, locx } from "./i18n.js";
+
+export const UNNAMED = locx("Unnamed");
 
 export const cleanName = (s) => String(s || "").trim().replace(/\s+/g, " ").slice(0, 40);
 
@@ -22,5 +24,5 @@ export function describeLayout(L) {
   const panes = L?.panes || [];
   const n = panes.length || 1;
   const names = [...new Set(panes.map((p) => String(p.symbol || "").split(":").pop().replace(/\.(NS|BO)$/, "").replace(/^\^/, "")))].filter(Boolean);
-  return `${n} chart${n === 1 ? "" : "s"}${names.length ? ` · ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : ""}`;
+  return `${n === 1 ? loc("1 chart") : loc("{n} charts", { n })}${names.length ? ` · ${names.slice(0, 3).join(", ")}${names.length > 3 ? "…" : ""}` : ""}`;
 }

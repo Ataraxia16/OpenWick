@@ -1,6 +1,7 @@
 // The chart-type and chart-layout menus in the top bar: an icon, a label and a caret, opening a
 // menu like the Interval one, with an icon on every row; the current choice is ticked (the tick is drawn by the menu style).
 import { CHART_TYPES } from "./chart.js";
+import { loc } from "./i18n.js";
 
 const s = (d) => `<svg viewBox="0 0 24 24">${d}</svg>`;
 export const TYPE_ICONS = {
@@ -22,14 +23,14 @@ export const TYPE_ICONS = {
 };
 const g = (d) => s(`<rect x="3.5" y="4.5" width="17" height="15" rx="2"/>${d}`);
 export const GRIDS = [
-  ["1", "1 chart", g("")],
-  ["2v", "2 side by side", g('<path d="M12 4.5v15"/>')],
-  ["2h", "2 stacked", g('<path d="M3.5 12h17"/>')],
-  ["3", "3 charts", g('<path d="M10 4.5v15M10 12h10.5"/>')],
-  ["4", "4 charts", g('<path d="M12 4.5v15M3.5 12h17"/>')],
-  ["6", "6 charts", g('<path d="M9.2 4.5v15M14.8 4.5v15M3.5 12h17"/>')],
-  ["8", "8 charts", g('<path d="M7.75 4.5v15M12 4.5v15M16.25 4.5v15M3.5 12h17"/>')],
-  ["16", "16 charts", g('<path d="M7.75 4.5v15M12 4.5v15M16.25 4.5v15M3.5 8.25h17M3.5 12h17M3.5 15.75h17"/>')],
+  ["1", loc("1 chart"), g("")],
+  ["2v", loc("2 side by side"), g('<path d="M12 4.5v15"/>')],
+  ["2h", loc("2 stacked"), g('<path d="M3.5 12h17"/>')],
+  ["3", loc("{n} charts", { n: 3 }), g('<path d="M10 4.5v15M10 12h10.5"/>')],
+  ["4", loc("{n} charts", { n: 4 }), g('<path d="M12 4.5v15M3.5 12h17"/>')],
+  ["6", loc("{n} charts", { n: 6 }), g('<path d="M9.2 4.5v15M14.8 4.5v15M3.5 12h17"/>')],
+  ["8", loc("{n} charts", { n: 8 }), g('<path d="M7.75 4.5v15M12 4.5v15M16.25 4.5v15M3.5 12h17"/>')],
+  ["16", loc("{n} charts", { n: 16 }), g('<path d="M7.75 4.5v15M12 4.5v15M16.25 4.5v15M3.5 8.25h17M3.5 12h17M3.5 15.75h17"/>')],
 ];
 // Groups in the chart-type menu, with a line between them.
 const TYPE_BREAKS = new Set(["line", "renko"]);
@@ -63,14 +64,14 @@ function wire(dd, btn, menu, title, items, current, pick, breaks = new Set()) {
 
 export function initPickMenus(app) {
   const $ = (q) => document.querySelector(q);
-  const types = CHART_TYPES.map(([v, l]) => [v, l, TYPE_ICONS[v] || TYPE_ICONS.candles]);
-  wire($("#typeDd"), $("#typeBtn"), $("#typeMenu"), "Chart type", types, () => app.active?.cfg.type, (v) => {
+  const types = CHART_TYPES.map(([v, l]) => [v, loc(l), TYPE_ICONS[v] || TYPE_ICONS.candles]);
+  wire($("#typeDd"), $("#typeBtn"), $("#typeMenu"), loc("Chart type"), types, () => app.active?.cfg.type, (v) => {
     app.active.cfg.type = v;
     app.active.render(true);
     app.persist();
     syncPickMenus(app);
   }, TYPE_BREAKS);
-  wire($("#gridDd"), $("#gridBtn"), $("#gridMenu"), "Charts", GRIDS, () => app.state.layout, (v) => {
+  wire($("#gridDd"), $("#gridBtn"), $("#gridMenu"), loc("Charts"), GRIDS, () => app.state.layout, (v) => {
     app.setLayout(v);
     syncPickMenus(app);
   });
@@ -82,7 +83,7 @@ export function syncPickMenus(app) {
   const t = app.active?.cfg.type || "candles";
   const name = CHART_TYPES.find(([v]) => v === t)?.[1] || "Candles";
   $("#typeIcon").innerHTML = TYPE_ICONS[t] || TYPE_ICONS.candles;
-  $("#typeLabel").textContent = name;
+  $("#typeLabel").textContent = loc(name);
   const gr = GRIDS.find(([v]) => v === String(app.state.layout)) || GRIDS[0];
   $("#gridIcon").innerHTML = gr[2];
   $("#gridLabel").textContent = gr[1];

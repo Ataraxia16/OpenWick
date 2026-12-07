@@ -6,10 +6,11 @@
 // Enter confirms, Escape or a click outside cancels, focus goes to the field or the main button and
 // comes back to where it was afterwards. Only one shows at a time; a newer one replaces an older one.
 import { esc } from "./api.js";
+import { loc } from "./i18n.js";
 
 let current = null;
 
-function open({ title, message, field, ok = "OK", cancel = "Cancel", danger = false, hideCancel = false }) {
+function open({ title, message, field, ok = loc("OK"), cancel = loc("Cancel"), danger = false, hideCancel = false }) {
   current?.close(undefined);
   const before = document.activeElement;
   const wrap = document.createElement("div");
@@ -61,6 +62,6 @@ function open({ title, message, field, ok = "OK", cancel = "Cancel", danger = fa
   });
 }
 
-export const notice = (message, opts = {}) => open({ message, ok: "OK", hideCancel: true, ...opts }).then(() => undefined);
-export const ask = (message, opts = {}) => open({ message, ok: "OK", ...opts });
-export const askText = (message, value = "", opts = {}) => open({ ok: "Save", ...opts, message, field: { ...(opts.field || {}), value } });
+export const notice = (message, opts = {}) => open({ message, ok: loc("OK"), hideCancel: true, ...opts }).then(() => undefined);
+export const ask = (message, opts = {}) => open({ message, ok: loc("OK"), ...opts });
+export const askText = (message, value = "", opts = {}) => open({ ok: loc("Save"), ...opts, message, field: { ...(opts.field || {}), value } });

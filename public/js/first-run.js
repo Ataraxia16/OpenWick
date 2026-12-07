@@ -4,12 +4,12 @@
 // folder (/api/setup), so the desktop app and a browser on the same computer agree. It can be run
 // again from Settings → General, which only adds lists, never replaces them.
 import { api, esc } from "./api.js";
-import { PICKS, countryCode, starterLists } from "./country.js";
-import { shortName } from "../lib/markets.js";
+import { PICKS, countryCode, starterLists, placeName } from "./country.js";
+import { loc } from "./i18n.js";
 
 const KEY = "ow.country";
 // The exchanges under each name, short enough for the box.
-const WHERE = { IN: "NSE · BSE", US: "NYSE · Nasdaq", GB: "London (LSE)", JP: "Tokyo (TSE)", DE: "Xetra · Frankfurt", HK: "HKEX" };
+const WHERE = { IN: "NSE · BSE", US: "NYSE · Nasdaq", GB: loc("London (LSE)"), JP: loc("Tokyo (TSE)"), DE: loc("Xetra · Frankfurt"), HK: "HKEX" };
 
 // Called first thing on every page. Shows the setup on a new install; on a browser (or the
 // desktop app) that hasn't picked a market yet, uses the one saved on this computer.
@@ -56,15 +56,15 @@ export function openSetup({ again = false, current = null } = {}) {
   wrap.className = `fr-wrap ${again ? "again" : ""}`;
   wrap.innerHTML = `<div class="fr" role="dialog" aria-modal="true" aria-labelledby="frTitle">
     <img class="fr-logo" src="/img/logo.svg" alt="" width="40" height="40" />
-    <h2 id="frTitle">${again ? "Your markets" : "Welcome to OpenWick"}</h2>
-    <p class="fr-sub">Which markets do you follow? Tick one or more.</p>
+    <h2 id="frTitle">${again ? loc("Your markets") : loc("Welcome to OpenWick")}</h2>
+    <p class="fr-sub">${loc("Which markets do you follow? Tick one or more.")}</p>
     <div class="fr-grid">
-      ${PICKS.map((c) => `<label class="fr-opt"><input type="checkbox" value="${c.code}" ${picked.has(c.code) ? "checked" : ""}><span class="fr-box"></span><span class="fr-name">${esc(shortName(c))}</span><span class="fr-ex">${esc(WHERE[c.code] || "")}</span></label>`).join("")}
-      <label class="fr-opt"><input type="checkbox" value="CRYPTO" ${crypto ? "checked" : ""}><span class="fr-box"></span><span class="fr-name">Crypto</span><span class="fr-ex">BTC, ETH and more</span></label>
+      ${PICKS.map((c) => `<label class="fr-opt"><input type="checkbox" value="${c.code}" ${picked.has(c.code) ? "checked" : ""}><span class="fr-box"></span><span class="fr-name">${esc(placeName(c))}</span><span class="fr-ex">${esc(WHERE[c.code] || "")}</span></label>`).join("")}
+      <label class="fr-opt"><input type="checkbox" value="CRYPTO" ${crypto ? "checked" : ""}><span class="fr-box"></span><span class="fr-name">${loc("Crypto")}</span><span class="fr-ex">${loc("BTC, ETH and more")}</span></label>
     </div>
-    <label class="fr-home"><span>Home market</span><select></select></label>
+    <label class="fr-home"><span>${loc("Home market")}</span><select></select></label>
     <p class="fr-note"></p>
-    <div class="fr-btns">${again ? '<button type="button" class="btn" data-r="cancel">Cancel</button>' : ""}<button type="button" class="btn primary" data-r="ok">${again ? "Add" : "Start"}</button></div>
+    <div class="fr-btns">${again ? `<button type="button" class="btn" data-r="cancel">${loc("Cancel")}</button>` : ""}<button type="button" class="btn primary" data-r="ok">${again ? loc("Add") : loc("Start")}</button></div>
   </div>`;
   document.body.append(wrap);
   const sel = wrap.querySelector("select");
@@ -75,15 +75,16 @@ export function openSetup({ again = false, current = null } = {}) {
     const ticked = PICKS.filter((c) => picked.has(c.code));
     const homes = ticked.length ? ticked : PICKS;
     if (!homes.some((c) => c.code === home)) home = homes[0].code;
-    sel.innerHTML = homes.map((c) => `<option value="${c.code}" ${c.code === home ? "selected" : ""}>${esc(shortName(c))}</option>`).join("");
+    sel.innerHTML = homes.map((c) => `<option value="${c.code}" ${c.code === home ? "selected" : ""}>${esc(placeName(c))}</option>`).join("");
     const lists = Object.keys(starterLists({ countries: [...picked], home, crypto }, again ? current?.lists || {} : null));
     ok.disabled = !ticked.length && !crypto;
-    if (again) ok.textContent = lists.length ? "Add" : "Save";
+    if (again) ok.textContent = lists.length ? loc("Add") : loc("Save");
+    const names = lists.join(", "), market = placeName(PICKS.find((c) => c.code === home));
     note.textContent = ok.disabled
-      ? "Tick at least one."
+      ? loc("Tick at least one.")
       : again
-        ? lists.length ? `Adds ${lists.length === 1 ? "a watchlist" : "watchlists"}: ${lists.join(", ")}. Your lists stay as they are.` : "Those watchlists are already there; this only changes your home market."
-        : `Your first ${lists.length === 1 ? "watchlist" : "watchlists"}: ${lists.join(", ")}, with the main indices and the five biggest stocks of each market. The home page, screener and calendar open on ${shortName(PICKS.find((c) => c.code === home))}. You can change all of it later.`;
+        ? lists.length ? loc(lists.length === 1 ? "Adds a watchlist: {names}. Your lists stay as they are." : "Adds watchlists: {names}. Your lists stay as they are.", { names }) : loc("Those watchlists are already there; this only changes your home market.")
+        : loc(lists.length === 1 ? "Your first watchlist: {names}, with the main indices and the five biggest stocks of each market. The home page, screener and calendar open on {market}. You can change all of it later." : "Your first watchlists: {names}, with the main indices and the five biggest stocks of each market. The home page, screener and calendar open on {market}. You can change all of it later.", { names, market });
   };
   draw();
   wrap.addEventListener("change", (e) => {

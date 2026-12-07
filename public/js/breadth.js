@@ -4,6 +4,7 @@
 import { api, esc, fmtPct } from "./api.js";
 import { cls } from "./site.js";
 import { countryCode } from "./country.js";
+import { loc } from "./i18n.js";
 
 export const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
 export const slugOf = (name) => name.toUpperCase().replace(/&/g, " AND ").replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -68,11 +69,11 @@ export function breadthStats(rows) {
   return { moved, up, down, flat: moved.length - up - down, highs: near("fromHigh"), lows: near("fromLow"), a50: above("vsSma50"), a200: above("vsSma200"), avg };
 }
 
-export function breadthHtml(rows, { what = "stocks" } = {}) {
+export function breadthHtml(rows) {
   const s = breadthStats(rows);
-  if (!s.moved.length) return `<div class="empty">No prices yet.</div>`;
+  if (!s.moved.length) return `<div class="empty">${loc("No prices yet.")}</div>`;
   const big = (lbl, val, sub, c = "") => `<div class="b-stat"><div class="lbl">${lbl}</div><div class="val ${c}">${val}</div><div class="sub">${sub}</div></div>`;
-  const meter = (n, of, lbl) => `<div class="b-meter"><div class="lbl"><span>${lbl}</span><b>${pct(n, of)}%</b></div><div class="bar"><span style="width:${pct(n, of)}%"></span></div><div class="sub">${n} of ${of}</div></div>`;
+  const meter = (n, of, lbl) => `<div class="b-meter"><div class="lbl"><span>${lbl}</span><b>${pct(n, of)}%</b></div><div class="bar"><span style="width:${pct(n, of)}%"></span></div><div class="sub">${loc("{n} of {of}", { n, of })}</div></div>`;
   // Sectors: the share of each sector's stocks that rose, best average move first.
   const by = {};
   for (const r of s.moved) (by[r.sector || "Other"] ||= []).push(r);
@@ -83,15 +84,15 @@ export function breadthHtml(rows, { what = "stocks" } = {}) {
   return `
     <div class="b-top">
       <div class="b-ad">
-        <div class="b-ad-row"><span class="up">${s.up} up</span><span class="muted">${s.flat} unchanged</span><span class="down">${s.down} down</span></div>
+        <div class="b-ad-row"><span class="up">${loc("{n} up", { n: s.up })}</span><span class="muted">${loc("{n} unchanged", { n: s.flat })}</span><span class="down">${loc("{n} down", { n: s.down })}</span></div>
         <div class="b-ad-bar"><span class="u" style="flex:${s.up}"></span><span class="f" style="flex:${s.flat}"></span><span class="d" style="flex:${s.down}"></span></div>
-        <div class="sub">Advance / decline ratio ${s.down ? (s.up / s.down).toFixed(2) : "—"} · ${s.moved.length} ${what} priced</div>
+        <div class="sub">${loc("Advance / decline ratio {ratio} · {n} stocks priced", { ratio: s.down ? (s.up / s.down).toFixed(2) : "—", n: s.moved.length })}</div>
       </div>
-      ${big("At 52-week high", s.highs, "within 1% of the high", "up")}
-      ${big("At 52-week low", s.lows, "within 1% of the low", "down")}
-      ${meter(s.a50.n, s.a50.of, "Above 50-day average")}
-      ${meter(s.a200.n, s.a200.of, "Above 200-day average")}
+      ${big(loc("At 52-week high"), s.highs, loc("within 1% of the high"), "up")}
+      ${big(loc("At 52-week low"), s.lows, loc("within 1% of the low"), "down")}
+      ${meter(s.a50.n, s.a50.of, loc("Above 50-day average"))}
+      ${meter(s.a200.n, s.a200.of, loc("Above 200-day average"))}
     </div>
-    ${sectors.length > 1 ? `<h3>Sectors <small>share of stocks up today · average move</small></h3>
-    <div class="b-sectors">${sectors.map((x) => `<a href="/screener?sector=${encodeURIComponent(x.name)}" title="${esc(x.name)}: ${x.up} of ${x.n} up"><span class="nm">${esc(x.name)}</span><span class="bar"><span class="u" style="width:${pct(x.up, x.n)}%"></span></span><span class="cnt">${x.up}/${x.n}</span><span class="v ${cls(x.avg)}">${fmtPct(x.avg)}</span></a>`).join("")}</div>` : ""}`;
+    ${sectors.length > 1 ? `<h3>${loc("Sectors")} <small>${loc("share of stocks up today · average move")}</small></h3>
+    <div class="b-sectors">${sectors.map((x) => `<a href="/screener?sector=${encodeURIComponent(x.name)}" title="${esc(x.name)}: ${loc("{n} of {of} up", { n: x.up, of: x.n })}"><span class="nm">${esc(x.name)}</span><span class="bar"><span class="u" style="width:${pct(x.up, x.n)}%"></span></span><span class="cnt">${x.up}/${x.n}</span><span class="v ${cls(x.avg)}">${fmtPct(x.avg)}</span></a>`).join("")}</div>` : ""}`;
 }

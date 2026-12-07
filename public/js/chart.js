@@ -22,25 +22,26 @@ import { askText } from "./dialog.js";
 import { openChartMenu, closeChartMenu } from "./chart-menu.js";
 import { exchangeOf, sessionNow, barCloseIn as sessionBarCloseIn } from "../lib/markets.js";
 import { journalMarkers } from "./journal-marks.js";
+import { loc, locx } from "./i18n.js";
 
 const LW = window.LightweightCharts;
 
 export const CHART_TYPES = [
-  ["candles", "Candles"],
-  ["hollow", "Hollow candles"],
-  ["bars", "Bars"],
-  ["heikin", "Heikin Ashi"],
-  ["line", "Line"],
-  ["linemarkers", "Line with markers"],
-  ["step", "Step line"],
-  ["area", "Area"],
-  ["baseline", "Baseline"],
-  ["columns", "Columns"],
-  ["renko", "Renko"],
-  ["linebreak", "Line break"],
-  ["range", "Range bars"],
-  ["kagi", "Kagi"],
-  ["pnf", "Point & figure"],
+  ["candles", locx("Candles")],
+  ["hollow", locx("Hollow candles")],
+  ["bars", locx("Bars")],
+  ["heikin", locx("Heikin Ashi")],
+  ["line", locx("Line")],
+  ["linemarkers", locx("Line with markers")],
+  ["step", locx("Step line")],
+  ["area", locx("Area")],
+  ["baseline", locx("Baseline")],
+  ["columns", locx("Columns")],
+  ["renko", locx("Renko")],
+  ["linebreak", locx("Line break")],
+  ["range", locx("Range bars")],
+  ["kagi", locx("Kagi")],
+  ["pnf", locx("Point & figure")],
 ];
 // Chart types built from price alone, with no meaningful volume per bar.
 const PRICE_ONLY = ["renko", "linebreak", "kagi", "pnf"];
@@ -172,8 +173,8 @@ export class ChartPane {
     el.innerHTML =
       '<div class="chart"></div><div class="cur-label hidden"></div>' +
       '<button class="cd-toggle hidden" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.5V13l2.5 1.5M10 3h4"/></svg></button>' +
-      `<div class="nav-ctl">${nb("out", "Zoom out", '<path d="M6 12h12"/>')}${nb("in", "Zoom in", '<path d="M6 12h12M12 6v12"/>')}${nb("left", "Scroll left", '<path d="M14 6l-6 6 6 6"/>')}${nb("right", "Scroll right", '<path d="M10 6l6 6-6 6"/>')}${nb("reset", "Reset chart view (Alt+R)", '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4v4h4"/>')}</div>` +
-      '<div class="legend"></div><div class="pane-msg hidden"></div><button class="to-latest hidden" title="Scroll to the latest bar"><svg viewBox="0 0 24 24"><path d="M6 7l5 5-5 5M13 7l5 5-5 5" /></svg></button>';
+      `<div class="nav-ctl">${nb("out", loc("Zoom out"), '<path d="M6 12h12"/>')}${nb("in", loc("Zoom in"), '<path d="M6 12h12M12 6v12"/>')}${nb("left", loc("Scroll left"), '<path d="M14 6l-6 6 6 6"/>')}${nb("right", loc("Scroll right"), '<path d="M10 6l6 6-6 6"/>')}${nb("reset", loc("Reset chart view (Alt+R)"), '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4v4h4"/>')}</div>` +
+      `<div class="legend"></div><div class="pane-msg hidden"></div><button class="to-latest hidden" title="${loc("Scroll to the latest bar")}"><svg viewBox="0 0 24 24"><path d="M6 7l5 5-5 5M13 7l5 5-5 5" /></svg></button>`;
     this.chartEl = el.querySelector(".chart");
     this.legendEl = el.querySelector(".legend");
     this.msgEl = el.querySelector(".pane-msg");
@@ -464,7 +465,7 @@ export class ChartPane {
   async load({ keepView = false } = {}) {
     const token = (this.loadToken = {});
     this.stopLive();
-    this.showMsg(`Loading ${ticker(this.cfg.symbol)}…`);
+    this.showMsg(loc("Loading {symbol}…", { symbol: ticker(this.cfg.symbol) }));
     this.moreLoading = null;
     try {
       const limit = this.app.settings.bars || 3000;
@@ -483,7 +484,7 @@ export class ChartPane {
       this.el.querySelector(".replay-bar")?.remove();
       this.drawings.setItems(this.app.getDrawings(r.symbol));
       this.showMsg(
-        this.bars.length ? "" : "No data for this symbol and timeframe.",
+        this.bars.length ? "" : loc("No data for this symbol and timeframe."),
       );
       await this.loadCompare();
       await this.loadFx();
@@ -498,7 +499,7 @@ export class ChartPane {
       this.bars = [];
       this.render(true);
       this.showMsg(
-        `Couldn't load ${esc(this.cfg.symbol)} on ${esc(this.cfg.tf)}.\n${esc(e.message)}`,
+        `${loc("Couldn't load {symbol} on {tf}.", { symbol: esc(this.cfg.symbol), tf: esc(this.cfg.tf) })}\n${esc(e.message)}`,
       );
     }
   }
@@ -946,7 +947,7 @@ export class ChartPane {
     const extras = this.cfg.compare.length + this.cfg.indicators.filter((x) => BY_ID[x.id]).length;
     const folded = !!stl.legendFolded && extras > 0;
     const foldBtn = extras
-      ? `<div class="row lg-fold"><button data-act="fold" title="${folded ? "Show the indicator list" : "Hide the indicator list"}"><svg viewBox="0 0 24 24"><path d="${folded ? "M7 10l5 5 5-5" : "M7 14l5-5 5 5"}"/></svg>${folded ? `<span>${extras}</span>` : ""}</button></div>`
+      ? `<div class="row lg-fold"><button data-act="fold" title="${folded ? loc("Show the indicator list") : loc("Hide the indicator list")}"><svg viewBox="0 0 24 24"><path d="${folded ? "M7 10l5 5 5-5" : "M7 14l5-5 5 5"}"/></svg>${folded ? `<span>${extras}</span>` : ""}</button></div>`
       : "";
     if (folded) {
       this.legendEl.innerHTML = html + foldBtn;
@@ -954,7 +955,7 @@ export class ChartPane {
       return;
     }
     for (const sym of this.cfg.compare) {
-      html += `<div class="row ind" data-compare="${esc(sym)}"><span class="name">${esc(ticker(sym))} (compare)</span><span class="acts"><button data-act="rmcompare" title="Remove">${ICON.x}</button></span></div>`;
+      html += `<div class="row ind" data-compare="${esc(sym)}"><span class="name">${esc(ticker(sym))} (${loc("compare")})</span><span class="acts"><button data-act="rmcompare" title="${loc("Remove")}">${ICON.x}</button></span></div>`;
     }
     for (const ind of this.cfg.indicators) {
       const def = BY_ID[ind.id];
@@ -976,7 +977,7 @@ export class ChartPane {
             .join(" ");
       const short =
         def.short || /\(([^)]+)\)$/.exec(def.name)?.[1].split(" / ")[0] || def.name;
-      html += `<div class="row ind" data-uid="${ind.uid}" style="${ind.hidden ? "opacity:.45" : ""}"><span class="name">${esc(short)} ${esc(params)}</span><span class="vals">${vals}</span><span class="acts"><button data-act="settings" title="Settings">${ICON.gear}</button><button data-act="hide" title="${ind.hidden ? "Show" : "Hide"}">${ind.hidden ? ICON.eyeOff : ICON.eye}</button><button data-act="remove" title="Remove">${ICON.x}</button></span></div>`;
+      html += `<div class="row ind" data-uid="${ind.uid}" style="${ind.hidden ? "opacity:.45" : ""}"><span class="name">${esc(short)} ${esc(params)}</span><span class="vals">${vals}</span><span class="acts"><button data-act="settings" title="${loc("Settings")}">${ICON.gear}</button><button data-act="hide" title="${ind.hidden ? loc("Show") : loc("Hide")}">${ind.hidden ? ICON.eyeOff : ICON.eye}</button><button data-act="remove" title="${loc("Remove")}">${ICON.x}</button></span></div>`;
     }
     for (const note of this.notes || [])
       html += `<div class="row note">${esc(note)}</div>`;
@@ -1055,7 +1056,7 @@ export class ChartPane {
       this.app.setTool("cursor");
       this.render(false);
       this.app.persist();
-      this.app.toast("Anchored.");
+      this.app.toast(loc("Anchored."));
       return;
     }
     if (tool === "replay-pick") {
@@ -1086,7 +1087,7 @@ export class ChartPane {
       if (i < 0) return;
       this.addIndicator(def.indicator, { anchor: this.bars[i].time });
       if (!this.app.settings.stayInDrawMode) this.app.setTool("cursor");
-      this.app.toast("Anchored VWAP added. Change or remove it from its line in the legend.");
+      this.app.toast(loc("Anchored VWAP added. Change or remove it from its line in the legend."));
       return;
     }
     if (!d.temp) {
@@ -1111,7 +1112,7 @@ export class ChartPane {
       };
       if (item.type !== "text") return place();
       d.update();
-      askText("Note text:", "", { ok: "Add", field: { placeholder: "What should the note say?", max: 500 } }).then((text) => {
+      askText(loc("Note text:"), "", { ok: loc("Add"), field: { placeholder: loc("What should the note say?"), max: 500 } }).then((text) => {
         if (!text?.trim()) {
           d.update();
           this.app.setTool("cursor");
@@ -1302,7 +1303,7 @@ export class ChartPane {
       const [from, to] = await Promise.all([this.app.usdRates(fiatOf(native)), this.app.usdRates(want)]);
       this.fx = { code: want, from, to };
     } catch (e) {
-      this.app.toast(`Couldn't load ${esc(want)} exchange rates, so prices stay in ${esc(native)}: ${esc(e.message)}`, "err");
+      this.app.toast(loc("Couldn't load {want} exchange rates, so prices stay in {native}: {error}", { want: esc(want), native: esc(native), error: esc(e.message) }), "err");
     }
   }
   async setCurrency(code) {
@@ -1317,13 +1318,13 @@ export class ChartPane {
   openCurrencyMenu(anchor) {
     document.querySelector(".cur-menu")?.remove();
     const native = currencyOf(this.cfg.symbol);
-    if (!canConvert(native)) return this.app.toast(native ? `Prices in ${esc(native)} can't be converted to another currency.` : "This chart isn't priced in a currency.");
+    if (!canConvert(native)) return this.app.toast(native ? loc("Prices in {currency} can't be converted to another currency.", { currency: esc(native) }) : loc("This chart isn't priced in a currency."));
     const cur = this.shownCurrency();
     const m = document.createElement("div");
     m.className = "wl-menu cur-menu";
     const row = (code, name, note = "") => `<button data-cur="${code}" class="${code === cur ? "current" : ""}"><span><b>${code}</b> ${esc(name)}</span><span class="n">${note}</span></button>`;
     const nativeName = CURRENCIES.find(([c]) => c === fiatOf(native))?.[1] || native;
-    m.innerHTML = `<div class="tpl-h">Show prices in</div>${row(native, nativeName, "symbol's own")}<div class="sep"></div><div class="cur-list">${CURRENCIES.filter(([c]) => c !== native).map(([c, n]) => row(c, n)).join("")}</div><div class="cur-note">Converted with each day's exchange rate. Volume isn't converted.</div>`;
+    m.innerHTML = `<div class="tpl-h">${loc("Show prices in")}</div>${row(native, nativeName, loc("symbol's own"))}<div class="sep"></div><div class="cur-list">${CURRENCIES.filter(([c]) => c !== native).map(([c, n]) => row(c, n)).join("")}</div><div class="cur-note">${esc(loc("Converted with each day's exchange rate. Volume isn't converted."))}</div>`;
     document.body.appendChild(m);
     const r = anchor.getBoundingClientRect();
     m.style.top = `${r.bottom + 4}px`;
@@ -1384,7 +1385,7 @@ export class ChartPane {
       const c = this.shownCurrency();
       cur.textContent = c || "";
       cur.classList.toggle("converted", !!this.fx);
-      cur.title = c ? (canConvert(currencyOf(this.cfg.symbol)) ? "Currency: click to show prices in another one" : "Currency") : "";
+      cur.title = c ? (canConvert(currencyOf(this.cfg.symbol)) ? loc("Currency: click to show prices in another one") : loc("Currency")) : "";
       cur.classList.toggle("hidden", !c || !scaleW);
       cur.style.width = `${scaleW}px`;
       const cd = this.el.querySelector(".cd-toggle");
@@ -1522,7 +1523,7 @@ export class ChartPane {
     for (const x of items) x[flag] = on;
     if (flag === "hidden" && on) this.drawings.selected = null;
     this.saveDrawingsNow();
-    this.app.toast(flag === "hidden" ? (on ? `${items.length} drawings hidden. Alt+Shift+H shows them.` : "Drawings shown.") : on ? "Drawings locked." : "Drawings unlocked.");
+    this.app.toast(flag === "hidden" ? (on ? loc("{n} drawings hidden. Alt+Shift+H shows them.", { n: items.length }) : loc("Drawings shown.")) : on ? loc("Drawings locked.") : loc("Drawings unlocked."));
   }
   // Arrow keys nudge the selected drawing by a pixel (ten with Shift).
   nudgeDrawing(dx, dy) {
@@ -1714,14 +1715,14 @@ export class ChartPane {
     if (!bar) {
       bar = document.createElement("div");
       bar.className = "replay-bar";
-      bar.innerHTML = `<span class="hint">Replay</span>
-        <button data-r="back" title="Step back">&#9664;&#9664;</button>
-        <button data-r="play" title="Play / pause">&#9654;</button>
-        <button data-r="fwd" title="Step forward">&#9654;&#9654;</button>
-        <select data-r="speed" title="Speed"><option value="0.5">0.5x</option><option value="1">1x</option><option value="2" selected>2x</option><option value="5">5x</option><option value="10">10x</option></select>
-        <button data-r="pick" title="Pick a new start bar">Jump to…</button>
-        ${this.app.panes.length > 1 ? `<label class="hint" title="Replay every chart in the layout to the same moment"><input type="checkbox" data-r="sync" ${this.app.settings.syncReplay ? "checked" : ""}> All charts</label>` : ""}
-        <button data-r="exit" title="Back to live">Exit</button>`;
+      bar.innerHTML = `<span class="hint">${loc("Replay")}</span>
+        <button data-r="back" title="${loc("Step back")}">&#9664;&#9664;</button>
+        <button data-r="play" title="${loc("Play / pause")}">&#9654;</button>
+        <button data-r="fwd" title="${loc("Step forward")}">&#9654;&#9654;</button>
+        <select data-r="speed" title="${loc("Speed")}"><option value="0.5">0.5x</option><option value="1">1x</option><option value="2" selected>2x</option><option value="5">5x</option><option value="10">10x</option></select>
+        <button data-r="pick" title="${loc("Pick a new start bar")}">${loc("Jump to…")}</button>
+        ${this.app.panes.length > 1 ? `<label class="hint" title="${loc("Replay every chart in the layout to the same moment")}"><input type="checkbox" data-r="sync" ${this.app.settings.syncReplay ? "checked" : ""}> ${loc("All charts")}</label>` : ""}
+        <button data-r="exit" title="${loc("Back to live")}">${loc("Exit")}</button>`;
       this.el.appendChild(bar);
       bar.addEventListener("click", (e) => {
         const r = e.target.closest("[data-r]")?.dataset.r;
@@ -1762,7 +1763,7 @@ export class ChartPane {
       this.el.querySelector(".replay-bar")?.remove();
       const tag = document.createElement("div");
       tag.className = "replay-bar follower";
-      tag.innerHTML = '<span class="hint">Synced replay</span>';
+      tag.innerHTML = `<span class="hint">${loc("Synced replay")}</span>`;
       this.el.appendChild(tag);
     } else this.replay.index = i;
     this.render(false);
@@ -1839,7 +1840,7 @@ export class ChartPane {
       this._cdOn = on;
       cd.classList.toggle("off", !on);
       cd.setAttribute("aria-pressed", String(on));
-      cd.title = on ? "Countdown to bar close: on (click to hide it)" : "Countdown to bar close: off (click to show it)";
+      cd.title = on ? loc("Countdown to bar close: on (click to hide it)") : loc("Countdown to bar close: off (click to show it)");
     }
     const left = on ? this.barCloseIn() : null;
     let txt = "";

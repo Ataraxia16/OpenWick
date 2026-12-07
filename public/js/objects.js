@@ -10,6 +10,8 @@ import { BY_ID } from "../lib/indicators.js";
 import { TOOL_BY_ID } from "./drawings.js";
 import { isIntraday } from "../lib/series.js";
 import { ask } from "./dialog.js";
+import { loc } from "./i18n.js";
+import { CHART_TYPES } from "./chart.js";
 
 const I = {
   eye: '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>',
@@ -36,24 +38,25 @@ function treeHtml(pane) {
   const row = (attrs, name, sub, btns, dim = false) =>
     `<div class="ot-row ${dim ? "dim" : ""}" ${attrs}><span class="nm">${name}${sub ? `<small>${sub}</small>` : ""}</span><span class="acts">${btns}</span></div>`;
   const btn = (act, icon, title) => `<button data-act="${act}" title="${title}">${icon}</button>`;
-  let h = `<div class="ot-sec">Chart</div>${row("", `<b>${esc(ticker(pane.cfg.symbol))}</b>`, `${esc(pane.cfg.tf)} · ${esc(pane.cfg.type)}`, "")}`;
+  const typeName = CHART_TYPES.find(([v]) => v === pane.cfg.type)?.[1] || pane.cfg.type;
+  let h = `<div class="ot-sec">${loc("Chart")}</div>${row("", `<b>${esc(ticker(pane.cfg.symbol))}</b>`, `${esc(pane.cfg.tf)} · ${esc(loc(typeName))}`, "")}`;
   const inds = pane.cfg.indicators.filter((x) => BY_ID[x.id]);
-  h += `<div class="ot-sec">Indicators <span class="muted">${inds.length}</span></div>`;
+  h += `<div class="ot-sec">${loc("Indicators")} <span class="muted">${inds.length}</span></div>`;
   h += inds.length
     ? inds.map((ind) => row(`data-uid="${esc(ind.uid)}"`, esc(shortName(BY_ID[ind.id])), esc(pane.indicatorParamsLabel(ind)),
-        btn("ind-hide", ind.hidden ? I.eyeOff : I.eye, ind.hidden ? "Show" : "Hide") + btn("ind-settings", I.gear, "Settings") + btn("ind-remove", I.x, "Remove"), ind.hidden)).join("")
-    : '<div class="ot-empty">None. Add one from Indicators in the top bar.</div>';
+        btn("ind-hide", ind.hidden ? I.eyeOff : I.eye, ind.hidden ? loc("Show") : loc("Hide")) + btn("ind-settings", I.gear, loc("Settings")) + btn("ind-remove", I.x, loc("Remove")), ind.hidden)).join("")
+    : `<div class="ot-empty">${loc("None. Add one from Indicators in the top bar.")}</div>`;
   if (pane.cfg.compare.length) {
-    h += `<div class="ot-sec">Compared <span class="muted">${pane.cfg.compare.length}</span></div>`;
-    h += pane.cfg.compare.map((s) => row(`data-cmp="${esc(s)}"`, esc(ticker(s)), "", btn("cmp-remove", I.x, "Remove"))).join("");
+    h += `<div class="ot-sec">${loc("Compared")} <span class="muted">${pane.cfg.compare.length}</span></div>`;
+    h += pane.cfg.compare.map((s) => row(`data-cmp="${esc(s)}"`, esc(ticker(s)), "", btn("cmp-remove", I.x, loc("Remove")))).join("");
   }
   const items = pane.drawings.items;
-  h += `<div class="ot-sec">Drawings <span class="muted">${items.length}</span>${items.length ? `<span class="spacer"></span><button class="ot-link" data-act="draw-showall">Show all</button><button class="ot-link" data-act="draw-clear">Remove all</button>` : ""}</div>`;
+  h += `<div class="ot-sec">${loc("Drawings")} <span class="muted">${items.length}</span>${items.length ? `<span class="spacer"></span><button class="ot-link" data-act="draw-showall">${loc("Show all")}</button><button class="ot-link" data-act="draw-clear">${loc("Remove all")}</button>` : ""}</div>`;
   h += items.length
-    ? items.map((d, i) => row(`data-di="${i}"`, esc(TOOL_BY_ID[d.type]?.label || d.type), esc(drawingDetail(d)),
-        btn("draw-hide", d.hidden ? I.eyeOff : I.eye, d.hidden ? "Show" : "Hide") + btn("draw-lock", d.locked ? I.lock : I.unlock, d.locked ? "Unlock (allow moving)" : "Lock (stop it moving)") + btn("draw-remove", I.x, "Remove"),
+    ? items.map((d, i) => row(`data-di="${i}"`, esc(TOOL_BY_ID[d.type] ? loc(TOOL_BY_ID[d.type].label) : d.type), esc(drawingDetail(d)),
+        btn("draw-hide", d.hidden ? I.eyeOff : I.eye, d.hidden ? loc("Show") : loc("Hide")) + btn("draw-lock", d.locked ? I.lock : I.unlock, d.locked ? loc("Unlock (allow moving)") : loc("Lock (stop it moving)")) + btn("draw-remove", I.x, loc("Remove")),
         d.hidden).replace('class="ot-row', `class="ot-row ${d === pane.drawings.selected ? "sel" : ""} ${d.locked ? "locked" : ""}`)).join("")
-    : '<div class="ot-empty">None. Pick a tool on the left, or press Alt+T for a trend line.</div>';
+    : `<div class="ot-empty">${loc("None. Pick a tool on the left, or press Alt+T for a trend line.")}</div>`;
   return h;
 }
 
@@ -84,7 +87,7 @@ function wireTree(el, pane, app, redraw) {
     if (act === "draw-remove" && item) { d.items = d.items.filter((x) => x !== item); if (d.selected === item) d.selected = null; d.update(); save(); }
     if (act === "draw-showall") { d.items.forEach((x) => (x.hidden = false)); d.update(); save(); }
     if (act === "draw-clear") {
-      if (!(await ask(`Remove all ${d.items.length} drawings on ${ticker(pane.cfg.symbol)}?`, { ok: "Remove all", danger: true }))) return;
+      if (!(await ask(loc("Remove all {n} drawings on {symbol}?", { n: d.items.length, symbol: ticker(pane.cfg.symbol) }), { ok: loc("Remove all"), danger: true }))) return;
       pane.clearDrawings();
     }
     redraw();
@@ -94,7 +97,7 @@ function wireTree(el, pane, app, redraw) {
 // ---------- data window ----------
 function dataHtml(pane, index) {
   const bars = pane.shown || [];
-  if (!bars.length) return '<div class="ot-empty">No bars loaded.</div>';
+  if (!bars.length) return `<div class="ot-empty">${loc("No bars loaded.")}</div>`;
   const i = index == null ? bars.length - 1 : Math.max(0, Math.min(bars.length - 1, index));
   const b = bars[i], prev = bars[i - 1];
   const chg = prev ? b.close - prev.close : null;
@@ -105,12 +108,12 @@ function dataHtml(pane, index) {
   const kv = (k, v, c = "") => `<div class="dw-row"><span>${k}</span><b class="${c}" ${c.startsWith("color:") ? `style="${c}"` : ""}>${v}</b></div>`;
   const up = chg == null ? "" : chg >= 0 ? "up" : "down";
   let h = `<div class="dw-head"><b>${esc(ticker(pane.cfg.symbol))}</b> <span class="muted">${esc(pane.cfg.tf)}</span><div class="muted">${esc(date)}${time ? ` · ${esc(time)}` : ""}${index == null ? " · latest bar" : ""}</div></div>`;
-  h += `<div class="dw-sec">Price</div>`;
-  h += kv("Open", fmtPrice(b.open)) + kv("High", fmtPrice(b.high)) + kv("Low", fmtPrice(b.low)) + kv("Close", fmtPrice(b.close), up);
-  h += kv("Change", chg == null ? "—" : `${chg >= 0 ? "+" : ""}${fmtPrice(chg)}`, up) + kv("Change %", chg == null ? "—" : fmtPct((chg / prev.close) * 100), up);
-  h += kv("Range", fmtPrice(b.high - b.low)) + kv("Volume", b.volume ? Math.round(b.volume).toLocaleString(/\.(NS|BO)$/.test(pane.cfg.symbol) ? "en-IN" : "en-US") : "—");
+  h += `<div class="dw-sec">${loc("Price")}</div>`;
+  h += kv(loc("Open"), fmtPrice(b.open)) + kv(loc("High"), fmtPrice(b.high)) + kv(loc("Low"), fmtPrice(b.low)) + kv(loc("Close"), fmtPrice(b.close), up);
+  h += kv(loc("Change"), chg == null ? "—" : `${chg >= 0 ? "+" : ""}${fmtPrice(chg)}`, up) + kv(loc("Change %"), chg == null ? "—" : fmtPct((chg / prev.close) * 100), up);
+  h += kv(loc("Range"), fmtPrice(b.high - b.low)) + kv(loc("Volume"), b.volume ? Math.round(b.volume).toLocaleString(/\.(NS|BO)$/.test(pane.cfg.symbol) ? "en-IN" : "en-US") : "—");
   for (const e of pane.eventsAt?.(b.time, bars[i + 1]?.time) || [])
-    h += e.kind === "split" ? kv("Split / bonus", esc(e.ratio), "color:#e5a43a") : kv("Dividend", divText(pane.cfg.symbol, e.amount), "color:#9e9e9e");
+    h += e.kind === "split" ? kv(loc("Split / bonus"), esc(e.ratio), "color:#e5a43a") : kv(loc("Dividend"), divText(pane.cfg.symbol, e.amount), "color:#9e9e9e");
   for (const ind of pane.cfg.indicators) {
     const def = BY_ID[ind.id];
     if (!def || ind.hidden) continue;
@@ -119,7 +122,7 @@ function dataHtml(pane, index) {
     if (res.error) { h += `<div class="ot-empty down">${esc(res.error)}</div>`; continue; }
     for (const o of def.outputs || []) {
       const v = res[o.key]?.[i];
-      h += kv(esc(!o.label || o.label === def.name ? "Value" : o.label), Number.isFinite(v) ? (def.fmt ? def.fmt(v, pane.app.figures?.[pane.cfg.symbol]) : fmtPrice(v)) : "—", `color:${ind.colors?.[o.key] || o.color || "inherit"}`);
+      h += kv(esc(!o.label || o.label === def.name ? loc("Value") : o.label), Number.isFinite(v) ? (def.fmt ? def.fmt(v, pane.app.figures?.[pane.cfg.symbol]) : fmtPrice(v)) : "—", `color:${ind.colors?.[o.key] || o.color || "inherit"}`);
     }
   }
   return h;
@@ -131,7 +134,7 @@ export function objectsPanel(side, app) {
   let hover = null; // bar index under the crosshair, null = latest
   const draw = () => {
     const pane = app.active;
-    side.innerHTML = `<div class="ot-top"><div class="seg small"><button data-sub="tree" class="${sub === "tree" ? "active" : ""}">Object tree</button><button data-sub="data" class="${sub === "data" ? "active" : ""}">Data window</button></div></div><div class="ot-body" id="otBody"></div>`;
+    side.innerHTML = `<div class="ot-top"><div class="seg small"><button data-sub="tree" class="${sub === "tree" ? "active" : ""}">${loc("Object tree")}</button><button data-sub="data" class="${sub === "data" ? "active" : ""}">${loc("Data window")}</button></div></div><div class="ot-body" id="otBody"></div>`;
     side.querySelectorAll("[data-sub]").forEach((b) => (b.onclick = () => {
       sub = b.dataset.sub;
       try { localStorage.setItem("ow-objects-tab", sub); } catch { /* storage off */ }

@@ -1,6 +1,7 @@
 // Side panel (watchlist, alerts, calendar, news) and bottom panel (tester, paper, editor, seasonals, financials).
 // The screener and heatmap have their own pages (public/screener.html, public/heatmap.html).
-import { countryCode, PICKS } from "./country.js";
+import { countryCode, PICKS, placeName } from "./country.js";
+import { loc, locx } from "./i18n.js";
 import { currencyOf } from "./currency.js";
 import { exchangeOf } from "../lib/markets.js";
 import {
@@ -71,7 +72,7 @@ export function initPanels(app) {
     bottomEl.classList.toggle("max", on);
     const b = $("#bottomMax");
     if (b) {
-      b.title = on ? "Back to the chart (Esc)" : "Full screen";
+      b.title = on ? loc("Back to the chart (Esc)") : loc("Full screen");
       b.innerHTML = on ? '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
     }
     setTimeout(() => window.dispatchEvent(new Event("resize")), 30);
@@ -126,7 +127,7 @@ export function initPanels(app) {
     }
     bottomTab = t;
     bottomEl.classList.remove("collapsed");
-    $("#bottomTitle").textContent = "Strategy tester";
+    $("#bottomTitle").textContent = loc("Strategy tester");
     syncTesterBtn();
     return renderBottom();
   }
@@ -148,7 +149,7 @@ export function initPanels(app) {
   // Header (list name, add, menu), column titles, rows grouped by kind (folding), and a details
   // card for the chart's symbol underneath.
   let quotes = {};
-  const GROUPS = [["index", "Indices"], ["stock", "Stocks"], ["crypto", "Crypto"], ["forex", "Forex"], ["other", "Other"]];
+  const GROUPS = [["index", loc("Indices")], ["stock", loc("Stocks")], ["crypto", loc("Crypto")], ["forex", loc("Forex")], ["other", loc("Other")]];
   const CRYPTO_EX = ["BINANCE", "COINBASE", "KRAKEN", "BYBIT", "BLOFIN"];
   function kindOf(s) {
     if (quotes[s]?.kind) return quotes[s].kind;
@@ -186,7 +187,7 @@ export function initPanels(app) {
     refreshQuotes();
   }
   // Colour flags, one per symbol across all lists.
-  const FLAGS = { red: ["Red", "#ef5350"], orange: ["Orange", "#e5a43a"], green: ["Green", "#18a57b"], blue: ["Blue", "#3b82f6"], purple: ["Purple", "#a78bfa"] };
+  const FLAGS = { red: [locx("Red flag"), "#ef5350"], orange: [locx("Orange flag"), "#e5a43a"], green: [locx("Green flag"), "#18a57b"], blue: [locx("Blue flag"), "#3b82f6"], purple: [locx("Purple flag"), "#a78bfa"] };
   const flagOf = (s) => app.state.wlFlags?.[s];
   function setFlag(s, f) {
     const flags = { ...(app.state.wlFlags || {}) };
@@ -197,16 +198,16 @@ export function initPanels(app) {
     drawRows();
   }
   const flagItems = (s) => [
-    ...Object.entries(FLAGS).map(([k, [name, color]]) => ({ label: `● ${name} flag`, color, current: flagOf(s) === k, run: () => setFlag(s, flagOf(s) === k ? null : k) })),
-    ...(flagOf(s) ? [{ label: "Remove flag", run: () => setFlag(s, null) }] : []),
+    ...Object.entries(FLAGS).map(([k, [name, color]]) => ({ label: `● ${loc(name)}`, color, current: flagOf(s) === k, run: () => setFlag(s, flagOf(s) === k ? null : k) })),
+    ...(flagOf(s) ? [{ label: loc("Remove flag"), run: () => setFlag(s, null) }] : []),
   ];
   const at = (x, y) => ({ getBoundingClientRect: () => ({ left: x, bottom: y }) });
   async function askSection(title, value = "") {
-    const n = (await askText(title, value, { ok: value ? "Rename" : "Add", field: { max: 40 } }))?.trim().slice(0, 40);
+    const n = (await askText(title, value, { ok: value ? loc("Rename") : loc("Add"), field: { max: 40 } }))?.trim().slice(0, 40);
     return n || null;
   }
   // Sorting by a column: off, then one way, then the other, then off again.
-  const SORTS = { sym: "Symbol", last: "Last", chg: "Chg", pct: "Chg%" };
+  const SORTS = { sym: loc("Symbol"), last: loc("Last"), chg: loc("Chg"), pct: loc("Chg%") };
   function sortValue(s, k) {
     const q = quotes[s] || {};
     const live = app.prices[s] ?? q.price;
@@ -233,7 +234,7 @@ export function initPanels(app) {
       const f = inp.files[0];
       if (!f) return;
       const { list, skipped } = importList(await f.text());
-      if (!symbolsOf(list).length) return app.toast(`No symbols OpenWick knows were found in ${f.name}.`, "err");
+      if (!symbolsOf(list).length) return app.toast(loc("No symbols OpenWick knows were found in {file}.", { file: esc(f.name) }), "err");
       let name = f.name.replace(/\.[^.]+$/, "").slice(0, 50) || "Imported";
       for (let i = 2; app.state.watchlists[name]; i++) name = `${name.replace(/ \d+$/, "")} ${i}`;
       app.state.watchlists[name] = list;
@@ -241,7 +242,7 @@ export function initPanels(app) {
       app.persist();
       renderWatchlist();
       refreshQuotes();
-      app.toast(`Imported ${symbolsOf(list).length} symbols into “${esc(name)}”.${skipped.length ? ` Left out ${skipped.length} from other markets (${esc(skipped.slice(0, 4).join(", "))}${skipped.length > 4 ? "…" : ""}).` : ""}`);
+      app.toast(loc("Imported {n} symbols into “{name}”.", { n: symbolsOf(list).length, name: esc(name) }) + (skipped.length ? ` ${loc("Left out {n} from other markets ({list}).", { n: skipped.length, list: esc(skipped.slice(0, 4).join(", ")) + (skipped.length > 4 ? "…" : "") })}` : ""));
     };
     inp.click();
   }
@@ -264,9 +265,9 @@ export function initPanels(app) {
     setTimeout(() => document.addEventListener("click", () => m.remove(), { once: true }));
   }
   function renderWatchlist() {
-    side.innerHTML = `<div class="wl-top"><span class="wl-label">Watchlist</span><button class="wl-title" id="wlTitle" title="Switch to another list">${esc(app.state.activeWatchlist)}<svg class="caret" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2"><path d="M7 10l5 5 5-5"/></svg></button><span class="spacer"></span><button class="tb icon" id="wlAddBtn" title="Add symbol"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="tb icon" id="wlMore" title="List options"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button></div>
-      <div class="wl-cols">${Object.entries(SORTS).map(([k, l]) => { const so = app.settings.wlSort; const on = so?.k === k; return `<span data-sort="${k}" class="${on ? "sorted" : ""}" title="Sort by ${l}">${on ? `${so.dir < 0 ? "↓" : "↑"} ` : ""}${l}</span>`; }).join("")}</div>
-      <div class="wl-scroll" id="wlRows"></div><div class="wl-split" id="wlSplit" title="Drag to resize, double-click to reset"></div><div class="details" id="wlDetails"></div>`;
+    side.innerHTML = `<div class="wl-top"><span class="wl-label">${loc("Watchlist")}</span><button class="wl-title" id="wlTitle" title="${loc("Switch to another list")}">${esc(app.state.activeWatchlist)}<svg class="caret" viewBox="0 0 24 24" style="fill:none;stroke:currentColor;stroke-width:2"><path d="M7 10l5 5 5-5"/></svg></button><span class="spacer"></span><button class="tb icon" id="wlAddBtn" title="${loc("Add symbol")}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="tb icon" id="wlMore" title="${loc("List options")}"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg></button></div>
+      <div class="wl-cols">${Object.entries(SORTS).map(([k, l]) => { const so = app.settings.wlSort; const on = so?.k === k; return `<span data-sort="${k}" class="${on ? "sorted" : ""}" title="${loc("Sort by {column}", { column: l })}">${on ? `${so.dir < 0 ? "↓" : "↑"} ` : ""}${l}</span>`; }).join("")}</div>
+      <div class="wl-scroll" id="wlRows"></div><div class="wl-split" id="wlSplit" title="${loc("Drag to resize, double-click to reset")}"></div><div class="details" id="wlDetails"></div>`;
     $("#wlTitle").onclick = (e) => {
       e.stopPropagation();
       popMenu(e.currentTarget, Object.entries(app.state.watchlists).map(([n, l]) => ({
@@ -274,33 +275,33 @@ export function initPanels(app) {
         run: () => { app.state.activeWatchlist = n; app.persist(); renderWatchlist(); refreshQuotes(); },
       })));
     };
-    $("#wlAddBtn").onclick = () => app.openSymbolSearch("", addToList, `Add to ${app.state.activeWatchlist}`);
+    $("#wlAddBtn").onclick = () => app.openSymbolSearch("", addToList, loc("Add to {list}", { list: app.state.activeWatchlist }));
     $("#wlMore").onclick = (e) => {
       e.stopPropagation();
       popMenu(e.currentTarget, [
-        { label: "Add symbol…", run: () => app.openSymbolSearch("", addToList, `Add to ${app.state.activeWatchlist}`) },
-        { label: "Add the chart's symbol", run: () => app.active && addToList(app.active.cfg.symbol) },
-        { label: "Add a section…", run: async () => {
-          const n = await askSection("Section name (it goes at the bottom; drag symbols under it):");
+        { label: loc("Add symbol…"), run: () => app.openSymbolSearch("", addToList, loc("Add to {list}", { list: app.state.activeWatchlist })) },
+        { label: loc("Add the chart's symbol"), run: () => app.active && addToList(app.active.cfg.symbol) },
+        { label: loc("Add a section…"), run: async () => {
+          const n = await askSection(loc("Section name (it goes at the bottom; drag symbols under it):"));
           if (n) setList([...wlList(), `###${n}`]);
         } },
-        { label: app.settings.wlFlaggedOnly ? "Show all symbols" : "Show flagged only", run: () => { app.settings.wlFlaggedOnly = !app.settings.wlFlaggedOnly; app.persist(); drawRows(); } },
-        ...(app.settings.wlSort?.k ? [{ label: "Turn sorting off", note: SORTS[app.settings.wlSort.k], run: () => { app.settings.wlSort = null; app.persist(); renderWatchlist(); } }] : []),
+        { label: app.settings.wlFlaggedOnly ? loc("Show all symbols") : loc("Show flagged only"), run: () => { app.settings.wlFlaggedOnly = !app.settings.wlFlaggedOnly; app.persist(); drawRows(); } },
+        ...(app.settings.wlSort?.k ? [{ label: loc("Turn sorting off"), note: SORTS[app.settings.wlSort.k], run: () => { app.settings.wlSort = null; app.persist(); renderWatchlist(); } }] : []),
         { sep: true },
-        { label: "Import list…", note: ".txt", run: importFromFile },
-        { label: "Export list", note: ".txt", run: () => download(`${app.state.activeWatchlist}.txt`, exportList(wlList())) },
+        { label: loc("Import list…"), note: ".txt", run: importFromFile },
+        { label: loc("Export list"), note: ".txt", run: () => download(`${app.state.activeWatchlist}.txt`, exportList(wlList())) },
         { sep: true },
-        { label: "New list…", run: async () => {
-          const n = (await askText("Name for the new list:", "", { ok: "Create", field: { placeholder: "e.g. Swing ideas", max: 60 } }))?.trim();
+        { label: loc("New list…"), run: async () => {
+          const n = (await askText(loc("Name for the new list:"), "", { ok: loc("Create"), field: { placeholder: loc("e.g. Swing ideas"), max: 60 } }))?.trim();
           if (!n || app.state.watchlists[n]) return;
           app.state.watchlists[n] = [];
           app.state.activeWatchlist = n;
           app.persist();
           renderWatchlist();
         } },
-        { label: "Rename list…", run: async () => {
+        { label: loc("Rename list…"), run: async () => {
           const old = app.state.activeWatchlist;
-          const n = (await askText("New name for the list:", old, { ok: "Rename", field: { max: 60 } }))?.trim();
+          const n = (await askText(loc("New name for the list:"), old, { ok: loc("Rename"), field: { max: 60 } }))?.trim();
           if (!n || n === old || app.state.watchlists[n]) return;
           const entries = Object.entries(app.state.watchlists).map(([k, v]) => [k === old ? n : k, v]);
           app.state.watchlists = Object.fromEntries(entries);
@@ -308,9 +309,9 @@ export function initPanels(app) {
           app.persist();
           renderWatchlist();
         } },
-        { label: "Delete list", run: async () => {
-          if (Object.keys(app.state.watchlists).length < 2) return app.toast("Keep at least one list.");
-          if (!(await ask(`Delete the list “${app.state.activeWatchlist}”?`, { ok: "Delete", danger: true }))) return;
+        { label: loc("Delete list"), run: async () => {
+          if (Object.keys(app.state.watchlists).length < 2) return app.toast(loc("Keep at least one list."));
+          if (!(await ask(loc("Delete the list “{name}”?", { name: app.state.activeWatchlist }), { ok: loc("Delete"), danger: true }))) return;
           delete app.state.watchlists[app.state.activeWatchlist];
           app.state.activeWatchlist = Object.keys(app.state.watchlists)[0];
           app.persist();
@@ -338,8 +339,8 @@ export function initPanels(app) {
       if (head) {
         const h = head.dataset.h;
         return popMenu(at(e.clientX, e.clientY), [
-          { label: "Rename section…", run: async () => { const n = await askSection("New name:", sectionName(h)); if (n) setList(list.map((x) => (x === h ? `###${n}` : x))); } },
-          { label: "Remove section", note: "keeps its symbols", run: () => setList(list.filter((x) => x !== h)) },
+          { label: loc("Rename section…"), run: async () => { const n = await askSection(loc("New name:"), sectionName(h)); if (n) setList(list.map((x) => (x === h ? `###${n}` : x))); } },
+          { label: loc("Remove section"), note: loc("keeps its symbols"), run: () => setList(list.filter((x) => x !== h)) },
         ]);
       }
       const s = row.dataset.sym;
@@ -348,10 +349,10 @@ export function initPanels(app) {
       const items = [
         ...flagItems(s),
         { sep: true },
-        ...sections.map((h) => ({ label: `Move to ${sectionName(h)}`, run: () => { const i = list.indexOf(h); setList(moveEntry(list, s, list.slice(i + 1).find((x) => isSection(x)) ?? null)); } })),
-        { label: "Add a section above…", run: async () => { const n = await askSection("Section name:"); if (n) { const l = [...list]; l.splice(l.indexOf(s), 0, `###${n}`); setList(l); } } },
-        ...(/^YAHOO:/.test(s) ? [{ label: "Open the stock page", run: () => window.open(/\.(NS|BO)$/.test(s) ? `/symbol/${encodeURIComponent(ticker(s).replace(/\.(NS|BO)$/, ""))}` : `/symbol/${encodeURIComponent(labelFor(s))}`, "_blank") }] : []),
-        { label: "Remove from list", run: () => setList(list.filter((x) => x !== s)) },
+        ...sections.map((h) => ({ label: loc("Move to {section}", { section: sectionName(h) }), run: () => { const i = list.indexOf(h); setList(moveEntry(list, s, list.slice(i + 1).find((x) => isSection(x)) ?? null)); } })),
+        { label: loc("Add a section above…"), run: async () => { const n = await askSection(loc("Section name:")); if (n) { const l = [...list]; l.splice(l.indexOf(s), 0, `###${n}`); setList(l); } } },
+        ...(/^YAHOO:/.test(s) ? [{ label: loc("Open the stock page"), run: () => window.open(/\.(NS|BO)$/.test(s) ? `/symbol/${encodeURIComponent(ticker(s).replace(/\.(NS|BO)$/, ""))}` : `/symbol/${encodeURIComponent(labelFor(s))}`, "_blank") }] : []),
+        { label: loc("Remove from list"), run: () => setList(list.filter((x) => x !== s)) },
       ];
       popMenu(at(e.clientX, e.clientY), items);
     };
@@ -470,7 +471,7 @@ export function initPanels(app) {
       const abs = absChange(live, pct);
       const cls = pct == null ? "" : pct >= 0 ? "up" : "down";
       const f = flagOf(s);
-      return `<div class="wl-row ${s === cur ? "current" : ""} ${f ? "flagged" : ""}" data-sym="${esc(s)}" title="${esc(q.title || s)}" ${canDrag ? 'draggable="true"' : ""}><button class="flag" title="Flag" ${f ? `style="--fc:${FLAGS[f]?.[1]}"` : ""}><svg viewBox="0 0 24 24"><path d="M6 21V4h11l-2 4 2 4H6"/></svg></button><span class="sym">${badge(s)}<b>${esc(labelFor(s))}</b></span><span>${fmtPrice(live)}</span><span class="${cls}">${abs == null ? "—" : (abs >= 0 ? "+" : "") + fmtPrice(abs)}</span><span class="${cls}">${fmtPct(pct)}</span><button class="x" title="Remove"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+      return `<div class="wl-row ${s === cur ? "current" : ""} ${f ? "flagged" : ""}" data-sym="${esc(s)}" title="${esc(q.title || s)}" ${canDrag ? 'draggable="true"' : ""}><button class="flag" title="${loc("Flag")}" ${f ? `style="--fc:${FLAGS[f]?.[1]}"` : ""}><svg viewBox="0 0 24 24"><path d="M6 21V4h11l-2 4 2 4H6"/></svg></button><span class="sym">${badge(s)}<b>${esc(labelFor(s))}</b></span><span>${fmtPrice(live)}</span><span class="${cls}">${abs == null ? "—" : (abs >= 0 ? "+" : "") + fmtPrice(abs)}</span><span class="${cls}">${fmtPct(pct)}</span><button class="x" title="${loc("Remove")}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
     };
     // Your own sections when the list has any; otherwise grouped by kind (indices, stocks, crypto…).
     let groups;
@@ -484,14 +485,14 @@ export function initPanels(app) {
     }
     const shown = symbolsOf(raw).filter(keep).length;
     box.innerHTML = !raw.length
-      ? '<div class="wl-empty">Empty list. Press + to add a symbol.</div>'
+      ? `<div class="wl-empty">${loc("Empty list. Press + to add a symbol.")}</div>`
       : !shown && onlyFlagged
-        ? '<div class="wl-empty">No flagged symbols in this list. Right-click a symbol, or click the flag at its left, to flag it.</div>'
+        ? `<div class="wl-empty">${loc("No flagged symbols in this list. Right-click a symbol, or click the flag at its left, to flag it.")}</div>`
         : groups.map((g) => {
           const items = sorted(g.items.filter(keep));
           if (g.key == null) return items.map(row).join("");
           const closed = app.settings.wlClosed?.[`${app.state.activeWatchlist}:${g.key}`];
-          return `<div class="wl-group ${g.header ? "wl-section" : ""} ${closed ? "closed" : ""}" data-g="${esc(g.key)}" ${g.header ? `data-h="${esc(g.header)}" title="Right-click to rename or remove"` : ""}><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>${esc(g.title)}<span class="muted">${g.items.length}</span></div>${closed ? "" : items.map(row).join("")}`;
+          return `<div class="wl-group ${g.header ? "wl-section" : ""} ${closed ? "closed" : ""}" data-g="${esc(g.key)}" ${g.header ? `data-h="${esc(g.header)}" title="${loc("Right-click to rename or remove")}"` : ""}><svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg>${esc(g.title)}<span class="muted">${g.items.length}</span></div>${closed ? "" : items.map(row).join("")}`;
         }).join("");
     drawDetails();
   }
@@ -526,21 +527,21 @@ export function initPanels(app) {
     const prev = pct != null && price != null ? price / (1 + pct / 100) : null;
     const pos = hi != null && hi > lo ? Math.max(0, Math.min(100, ((price - lo) / (hi - lo)) * 100)) : 50;
     const [open, status] = marketStatus(s);
-    const sub = [q.title && q.title !== labelFor(s) ? q.title : "", marketFor(s), q.sector || (k === "index" ? "Index" : "")].filter(Boolean);
+    const sub = [q.title && q.title !== labelFor(s) ? q.title : "", marketFor(s), q.sector || (k === "index" ? loc("Index") : "")].filter(Boolean);
     const news = newsCache[s];
     box.innerHTML = `<div class="d-head">${badge(s)}<span class="d-sym">${esc(labelFor(s))}</span></div>
       <div class="d-name">${sub.map(esc).join(" · ")}</div>
       <div class="d-price">${fmtPrice(price)}<small>${cur}</small></div>
       <div class="d-chg ${cls}">${abs == null ? "" : `${abs >= 0 ? "+" : ""}${fmtPrice(abs)}`} &nbsp;${fmtPct(pct)}</div>
       <div class="d-status ${open ? "open" : ""}"><i></i>${esc(status)}</div>
-      ${hi != null ? `<div class="d-range">Day's range<div class="d-bar"><i style="left:${pos}%"></i></div><div><span>${fmtPrice(lo)}</span><span>${fmtPrice(hi)}</span></div></div>` : ""}
+      ${hi != null ? `<div class="d-range">${loc("Day's range")}<div class="d-bar"><i style="left:${pos}%"></i></div><div><span>${fmtPrice(lo)}</span><span>${fmtPrice(hi)}</span></div></div>` : ""}
       <div class="d-stats">
-        <div>Open<b>${fmtPrice(today[0]?.open)}</b></div>
-        <div>Prev close<b>${fmtPrice(prev)}</b></div>
-        <div>Volume<b>${vol ? fmtNum(vol, 0) : "—"}</b></div>
-        <div>Chart<b>${esc(p.cfg.tf)} · ${esc(p.provider || exchange(s))}</b></div>
+        <div>${loc("Open")}<b>${fmtPrice(today[0]?.open)}</b></div>
+        <div>${loc("Prev close")}<b>${fmtPrice(prev)}</b></div>
+        <div>${loc("Volume")}<b>${vol ? fmtNum(vol, 0) : "—"}</b></div>
+        <div>${loc("Chart")}<b>${esc(p.cfg.tf)} · ${esc(p.provider || exchange(s))}</b></div>
       </div>
-      ${news?.title ? `<a class="d-news" href="${esc(news.url)}" target="_blank" rel="noopener"><span>News</span>${esc(news.title)}</a>` : ""}`;
+      ${news?.title ? `<a class="d-news" href="${esc(news.url)}" target="_blank" rel="noopener"><span>${loc("News")}</span>${esc(news.title)}</a>` : ""}`;
     if (k !== "other" && !(s in newsCache)) {
       newsCache[s] = null;
       api.get(`/api/news?symbol=${encodeURIComponent(s)}`).then((r) => {
@@ -569,7 +570,7 @@ export function initPanels(app) {
   // ======================= ALERTS =======================
   async function renderAlerts() {
     side.innerHTML =
-      '<div class="pad row-flex"><button class="btn primary" id="alNew">New alert</button><button class="btn" id="alPerm">Desktop notifications</button></div><div id="alList"></div><div id="alScreens"></div><h4 class="pad" style="margin:0;padding-bottom:0">Recent</h4><div id="alLog"></div>';
+      `<div class="pad row-flex"><button class="btn primary" id="alNew">${loc("New alert")}</button><button class="btn" id="alPerm">${loc("Desktop notifications")}</button></div><div id="alList"></div><div id="alScreens"></div><h4 class="pad" style="margin:0;padding-bottom:0">${loc("Recent")}</h4><div id="alLog"></div>`;
     $("#alNew").onclick = () => openAlertDialog();
     const perm = $("#alPerm");
     if (!("Notification" in window) || Notification.permission === "granted")
@@ -592,10 +593,10 @@ export function initPanels(app) {
       list
         .map(
           (a) =>
-            `<div class="card" data-id="${a.id}"><div class="top"><div><b>${a.watchlist ? `Watchlist: ${esc(a.watchlist)}` : esc(ticker(a.symbol))}</b> <span class="muted">${esc(a.tf)}</span><div>${esc(describeAlert(a))}</div><div class="sub">${a.active ? "Active" : "Stopped"} · ${{ once: "only once", oncePerBar: "once per bar", oncePerBarClose: "once per bar close" }[a.trigger] || a.trigger}${a.webhook ? " · webhook" : ""}${a.fired ? ` · fired ${a.fired}x` : ""}</div></div><div class="row-flex" style="flex-wrap:nowrap"><button class="btn small" data-act="toggle">${a.active ? "Stop" : "Restart"}</button><button class="btn small danger" data-act="del">Delete</button></div></div></div>`,
+            `<div class="card" data-id="${a.id}"><div class="top"><div><b>${a.watchlist ? loc("Watchlist: {name}", { name: esc(a.watchlist) }) : esc(ticker(a.symbol))}</b> <span class="muted">${esc(a.tf)}</span><div>${esc(describeAlert(a))}</div><div class="sub">${a.active ? loc("Active") : loc("Stopped")} · ${{ once: loc("only once"), oncePerBar: loc("once per bar"), oncePerBarClose: loc("once per bar close") }[a.trigger] || a.trigger}${a.webhook ? ` · ${loc("webhook")}` : ""}${a.fired ? ` · ${loc("fired {n}x", { n: a.fired })}` : ""}</div></div><div class="row-flex" style="flex-wrap:nowrap"><button class="btn small" data-act="toggle">${a.active ? loc("Stop") : loc("Restart")}</button><button class="btn small danger" data-act="del">${loc("Delete")}</button></div></div></div>`,
         )
         .join("") ||
-      '<div class="pad hint-text">No alerts yet. They run inside the app, so they keep firing with this tab closed as long as the app is running.</div>';
+      `<div class="pad hint-text">${loc("No alerts yet. They run inside the app, so they keep firing with this tab closed as long as the app is running.")}</div>`;
     $("#alLog").innerHTML =
       log
         .slice(0, 30)
@@ -603,7 +604,7 @@ export function initPanels(app) {
           (e) =>
             `<div class="card"><div>${esc(e.text)}</div><div class="sub">${new Date(e.at).toLocaleString()}${e.webhook ? ` · webhook ${esc(e.webhook)}` : ""}</div></div>`,
         )
-        .join("") || '<div class="pad hint-text">Nothing has fired yet.</div>';
+        .join("") || `<div class="pad hint-text">${loc("Nothing has fired yet.")}</div>`;
     $("#alList").onclick = async (e) => {
       const btn = e.target.closest("[data-act]");
       if (!btn) return;
@@ -629,10 +630,10 @@ export function initPanels(app) {
     }
     const box = $("#alScreens");
     if (!box) return;
-    const MK = { nse: "NIFTY 500", indices: "India indices", crypto500: "Top 500 coins", crypto: "Binance pairs", us: "S&P 500 + Nasdaq-100", gb: "FTSE 350", jp: "Nikkei 225", de: "DAX and MDAX", hk: "Hang Seng Index" };
-    box.innerHTML = `<h4 class="pad" style="margin:0;padding-bottom:0">Screener alerts</h4>${list.map((a) =>
-      `<div class="card" data-sid="${esc(a.id)}"><div class="top"><div><b>${esc(a.name)}</b> <span class="muted">${esc(MK[a.universe] || a.universe)}</span><div class="sub">${a.active ? "Active" : "Paused"} · alerts when a new one matches${a.matching != null ? ` · ${a.matching} matching` : ""}${a.webhook ? " · webhook" : ""}${a.fired ? ` · fired ${a.fired}x` : ""}</div></div><div class="row-flex" style="flex-wrap:nowrap"><button class="btn small" data-sact="toggle">${a.active ? "Pause" : "Resume"}</button><button class="btn small danger" data-sact="del">Delete</button></div></div></div>`).join("") ||
-      '<div class="pad hint-text">None yet. Set filters on the <a href="/screener" target="_blank">Screener</a> and press “Alert on new matches”.</div>'}`;
+    const MK = { nse: "NIFTY 500", indices: loc("India indices"), crypto500: loc("Top 500 coins"), crypto: loc("Binance pairs"), us: "S&P 500 + Nasdaq-100", gb: "FTSE 350", jp: "Nikkei 225", de: loc("DAX and MDAX"), hk: loc("Hang Seng Index") };
+    box.innerHTML = `<h4 class="pad" style="margin:0;padding-bottom:0">${loc("Screener alerts")}</h4>${list.map((a) =>
+      `<div class="card" data-sid="${esc(a.id)}"><div class="top"><div><b>${esc(a.name)}</b> <span class="muted">${esc(MK[a.universe] || a.universe)}</span><div class="sub">${a.active ? loc("Active") : loc("Paused")} · ${loc("alerts when a new one matches")}${a.matching != null ? ` · ${loc("{n} matching", { n: a.matching })}` : ""}${a.webhook ? ` · ${loc("webhook")}` : ""}${a.fired ? ` · ${loc("fired {n}x", { n: a.fired })}` : ""}</div></div><div class="row-flex" style="flex-wrap:nowrap"><button class="btn small" data-sact="toggle">${a.active ? loc("Pause") : loc("Resume")}</button><button class="btn small danger" data-sact="del">${loc("Delete")}</button></div></div></div>`).join("") ||
+      `<div class="pad hint-text">${loc("None yet. Set filters on the {screener} and press “Alert on new matches”.", { screener: `<a href="/screener" target="_blank">${loc("Screener")}</a>` })}</div>`}`;
     box.onclick = async (e) => {
       const b = e.target.closest("[data-sact]");
       if (!b) return;
@@ -640,7 +641,7 @@ export function initPanels(app) {
       const a = list.find((x) => x.id === id);
       try {
         if (b.dataset.sact === "del") {
-          if (!(await ask(`Delete the screener alert “${a.name}”?`, { ok: "Delete", danger: true }))) return;
+          if (!(await ask(loc("Delete the screener alert “{name}”?", { name: a.name }), { ok: loc("Delete"), danger: true }))) return;
           await api.del(`/api/screen-alerts/${id}`);
         } else await api.patch(`/api/screen-alerts/${id}`, { active: !a.active });
       } catch (err) {
@@ -675,22 +676,22 @@ export function initPanels(app) {
       right: { kind: "value", v: Number(price.toPrecision(6)) },
     }];
     const card = app.modal(
-      "Create alert",
-      `<div class="form-grid"><label class="field">Symbol<input id="aSym" value="${esc(preset.symbol || p?.cfg.symbol || "")}"></label><label class="field">Check<select id="aScope"><option value="">Just this symbol</option>${Object.keys(app.state.watchlists || {}).map((n) => `<option value="${esc(n)}">Every symbol on ${esc(n)}</option>`).join("")}</select></label><label class="field">Timeframe<input id="aTf" value="${esc(p?.cfg.tf || "1h")}"></label></div>
-      <h4>Conditions</h4><div class="rules" id="aRule">${rules.map(ruleHtml).join("")}</div>
-      <div class="row-flex"><button class="btn small" id="aAdd">+ Condition</button><label class="field" style="flex-direction:row;align-items:center;gap:6px">Fire when<select id="aMatch"><option value="all">all are true</option><option value="any">any is true</option></select></label><span class="hint-text">Up to 5.</span></div>
-      <div class="form-grid"><label class="field">Trigger<select id="aTrig"><option value="once">Only once</option><option value="oncePerBar">Once per bar</option><option value="oncePerBarClose">Once per bar close</option></select></label><label class="field">Message (optional)<input id="aMsg" placeholder="BTC broke out"></label></div>
-      <h4>Also send to (optional)</h4><div class="row-flex"><input class="in" id="aHook" placeholder="Discord, Slack or Telegram webhook URL" style="flex:1"><button class="btn" id="aTest">Test</button></div>
-      <p class="hint-text">Telegram: https://api.telegram.org/bot&lt;token&gt;/sendMessage?chat_id=&lt;your id&gt;. Alerts are checked every 15 seconds while the app runs.</p>`,
+      loc("Create alert"),
+      `<div class="form-grid"><label class="field">${loc("Symbol")}<input id="aSym" value="${esc(preset.symbol || p?.cfg.symbol || "")}"></label><label class="field">${loc("Check")}<select id="aScope"><option value="">${loc("Just this symbol")}</option>${Object.keys(app.state.watchlists || {}).map((n) => `<option value="${esc(n)}">${loc("Every symbol on {list}", { list: esc(n) })}</option>`).join("")}</select></label><label class="field">${loc("Timeframe")}<input id="aTf" value="${esc(p?.cfg.tf || "1h")}"></label></div>
+      <h4>${loc("Conditions")}</h4><div class="rules" id="aRule">${rules.map(ruleHtml).join("")}</div>
+      <div class="row-flex"><button class="btn small" id="aAdd">${loc("+ Condition")}</button><label class="field" style="flex-direction:row;align-items:center;gap:6px">${loc("Fire when")}<select id="aMatch"><option value="all">${loc("all are true")}</option><option value="any">${loc("any is true")}</option></select></label><span class="hint-text">${loc("Up to 5.")}</span></div>
+      <div class="form-grid"><label class="field">${loc("Trigger")}<select id="aTrig"><option value="once">${loc("Only once")}</option><option value="oncePerBar">${loc("Once per bar")}</option><option value="oncePerBarClose">${loc("Once per bar close")}</option></select></label><label class="field">${loc("Message (optional)")}<input id="aMsg" placeholder="${loc("BTC broke out")}"></label></div>
+      <h4>${loc("Also send to (optional)")}</h4><div class="row-flex"><input class="in" id="aHook" placeholder="${loc("Discord, Slack or Telegram webhook URL")}" style="flex:1"><button class="btn" id="aTest">${loc("Test")}</button></div>
+      <p class="hint-text">Telegram: https://api.telegram.org/bot&lt;token&gt;/sendMessage?chat_id=&lt;your id&gt;. ${loc("Alerts are checked every 15 seconds while the app runs.")}</p>`,
       {
-        foot: '<button class="btn primary" id="aOk">Create alert</button>',
+        foot: `<button class="btn primary" id="aOk">${loc("Create alert")}</button>`,
         wide: true,
       },
     );
     bindRules(card.querySelector("#aRule"));
     card.querySelector("#aAdd").onclick = () => {
       const box = card.querySelector("#aRule");
-      if (box.querySelectorAll(".rule").length >= 5) return app.toast("An alert can have up to 5 conditions.");
+      if (box.querySelectorAll(".rule").length >= 5) return app.toast(loc("An alert can have up to 5 conditions."));
       box.insertAdjacentHTML("beforeend", ruleHtml({ left: { kind: "price", field: "close" }, op: ">", right: { kind: "value", v: Number(price.toPrecision(6)) } }));
     };
     card.querySelector("#aTest").onclick = async () => {
@@ -699,7 +700,7 @@ export function initPanels(app) {
           url: card.querySelector("#aHook").value.trim(),
         });
         app.toast(
-          r.ok ? "Test message sent." : `Webhook replied HTTP ${r.status}`,
+          r.ok ? loc("Test message sent.") : loc("Webhook replied HTTP {status}", { status: r.status }),
           r.ok ? "" : "err",
         );
       } catch (e) {
@@ -708,7 +709,7 @@ export function initPanels(app) {
     };
     card.querySelector("#aOk").onclick = async () => {
       const rs = readRules(card.querySelector("#aRule"));
-      if (!rs.length) return app.toast("Add a condition.", "err");
+      if (!rs.length) return app.toast(loc("Add a condition."), "err");
       const c = compileRules({ rules: rs });
       try {
         const watchlist = card.querySelector("#aScope").value;
@@ -727,7 +728,7 @@ export function initPanels(app) {
           webhook: card.querySelector("#aHook").value.trim(),
         });
         app.closeModal();
-        app.toast("Alert created.");
+        app.toast(loc("Alert created."));
         if ("Notification" in window && Notification.permission === "default")
           Notification.requestPermission();
         showSide("alerts");
@@ -743,17 +744,20 @@ export function initPanels(app) {
   // world's week, or earnings / dividends.
   const CAL_COUNTRIES = PICKS.filter((c) => c.code !== "CRYPTO");
   let calFilter = "Medium", calView = CAL_COUNTRIES.some((c) => c.code === countryCode()) ? countryCode() : "economic", calMine = false;
-  const CAL_KIND = { rbi: "RBI", data: "Data", expiry: "Expiry", market: "Market", budget: "Budget", bank: "Central bank" };
+  const CAL_KIND = { rbi: "RBI", data: loc("Data"), expiry: loc("Expiry"), market: loc("Market"), budget: loc("Budget"), bank: loc("Central bank") };
   const CAL_NOTE = {
-    IN: "Dates follow the RBI's published schedule, NSE's holiday list and the usual release days for government data. Times are IST, shown in your local time.",
-    other: "This week's releases come from the live economic calendar; central-bank decisions (from each bank's published schedule) and index expiries are worked out by OpenWick. Times are shown in your local time.",
+    IN: loc("Dates follow the RBI's published schedule, NSE's holiday list and the usual release days for government data. Times are IST, shown in your local time."),
+    other: loc("This week's releases come from the live economic calendar; central-bank decisions (from each bank's published schedule) and index expiries are worked out by OpenWick. Times are shown in your local time."),
   };
+  // How important a calendar event is, as the calendar sources name it.
+  const IMPACT = { High: locx("High"), Medium: locx("Medium"), Low: locx("Low"), Holiday: locx("Holiday") };
+  const impactText = (v) => (IMPACT[v] ? loc(IMPACT[v]) : v);
   async function renderCalendar() {
-    side.innerHTML = `<div class="pad row-flex"><select class="in" id="calV">${CAL_COUNTRIES.map((c) => `<option value="${c.code}">${esc(c.short || c.name)}</option>`).join("")}<option value="economic">World (this week)</option></select><span class="spacer"></span>${
+    side.innerHTML = `<div class="pad row-flex"><select class="in" id="calV">${CAL_COUNTRIES.map((c) => `<option value="${c.code}">${esc(placeName(c))}</option>`).join("")}<option value="economic">${loc("World (this week)")}</option></select><span class="spacer"></span>${
       calView === "economic" || CAL_COUNTRIES.some((c) => c.code === calView)
-        ? '<select class="in" id="calF"><option value="all">All</option><option value="Medium">Medium + high</option><option value="High">High impact</option></select>'
-        : `<label class="hint-text"><input type="checkbox" id="calMine" ${calMine ? "checked" : ""}> My watchlists</label>`
-    }</div><div id="calList" class="pad hint-text">Loading…</div>`;
+        ? `<select class="in" id="calF"><option value="all">${loc("All")}</option><option value="Medium">${loc("Medium + high")}</option><option value="High">${loc("High impact")}</option></select>`
+        : `<label class="hint-text"><input type="checkbox" id="calMine" ${calMine ? "checked" : ""}> ${loc("My watchlists")}</label>`
+    }</div><div id="calList" class="pad hint-text">${loc("Loading…")}</div>`;
     $("#calV").value = calView;
     $("#calV").onchange = (e) => { calView = e.target.value; renderCalendar(); };
     if ($("#calF")) { $("#calF").value = calFilter; $("#calF").onchange = (e) => { calFilter = e.target.value; renderCalendar(); }; }
@@ -772,10 +776,10 @@ export function initPanels(app) {
           const d = new Date(r.date);
           const label = d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
           const head = label !== day ? dayHead((day = label)) : "";
-          const time = (r.kind === "market" && /holiday/i.test(r.title)) || r.impact === "Holiday" ? "All day" : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-          const extra = [r.note, r.forecast ? `forecast ${r.forecast}` : "", r.previous ? `previous ${r.previous}` : ""].filter(Boolean).map(esc).join(" · ");
+          const time = (r.kind === "market" && /holiday/i.test(r.title)) || r.impact === "Holiday" ? loc("All day") : d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+          const extra = [r.note, r.forecast ? loc("forecast {value}", { value: r.forecast }) : "", r.previous ? loc("previous {value}", { value: r.previous }) : ""].filter(Boolean).map(esc).join(" · ");
           const tag = CAL_KIND[r.kind] && r.kind !== "bank" && !r.title.startsWith(CAL_KIND[r.kind]) ? `<b>${esc(CAL_KIND[r.kind])}</b> ` : "";
-          return `${head}<div class="card"><div class="top"><span>${tag}${esc(r.title)}</span><span class="impact-${esc(r.impact)}">${esc(r.impact)}</span></div><div class="sub">${esc(time)}${extra ? ` · ${extra}` : ""}</div></div>`;
+          return `${head}<div class="card"><div class="top"><span>${tag}${esc(r.title)}</span><span class="impact-${esc(r.impact)}">${esc(impactText(r.impact))}</span></div><div class="sub">${esc(time)}${extra ? ` · ${extra}` : ""}</div></div>`;
         }).join("") + `<p class="pad hint-text">${CAL_NOTE[calView] || CAL_NOTE.other}</p>`;
         return;
       }
@@ -788,8 +792,8 @@ export function initPanels(app) {
           const d = new Date(r.date);
           const label = d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
           const head = label !== day ? dayHead((day = label)) : "";
-          return `${head}<div class="card"><div class="top"><span><b>${esc(r.country)}</b> ${esc(r.title)}</span><span class="impact-${esc(r.impact)}">${esc(r.impact)}</span></div><div class="sub">${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}${r.forecast ? ` · forecast ${esc(r.forecast)}` : ""}${r.previous ? ` · previous ${esc(r.previous)}` : ""}</div></div>`;
-        }).join("") || '<div class="pad hint-text">Nothing at this impact level this week.</div>';
+          return `${head}<div class="card"><div class="top"><span><b>${esc(r.country)}</b> ${esc(r.title)}</span><span class="impact-${esc(r.impact)}">${esc(impactText(r.impact))}</span></div><div class="sub">${d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}${r.forecast ? ` · ${esc(loc("forecast {value}", { value: r.forecast }))}` : ""}${r.previous ? ` · ${esc(loc("previous {value}", { value: r.previous }))}` : ""}</div></div>`;
+        }).join("") || `<div class="pad hint-text">${loc("Nothing at this impact level this week.")}</div>`;
         return;
       }
       const rows = (await api.get(`/api/${calView}?days=5`)).filter((r) => !calMine || mine.has(r.symbol));
@@ -798,15 +802,15 @@ export function initPanels(app) {
       list.className = "";
       list.innerHTML = rows.slice(0, 250).map((r) => {
         const head = r.date !== day ? dayHead(fmtDay((day = r.date))) : "";
-        const star = mine.has(r.symbol) ? ' <span class="up" title="On your watchlist">●</span>' : "";
+        const star = mine.has(r.symbol) ? ` <span class="up" title="${loc("On your watchlist")}">●</span>` : "";
         const sub = calView === "earnings"
           ? `${esc(r.when)}${r.epsForecast ? ` · EPS forecast ${esc(r.epsForecast)}` : ""}${r.lastYearEps ? ` · last year ${esc(r.lastYearEps)}` : ""}${r.marketCap ? ` · cap ${fmtNum(r.marketCap)}` : ""}`
           : `${r.amount != null ? `${fmtPrice(r.amount)} a share` : ""}${r.payDate ? ` · paid ${esc(r.payDate)}` : ""}${r.annual ? ` · ${fmtPrice(r.annual)} a year` : ""}`;
         return `${head}<div class="card cal-row" data-sym="${esc(r.symbol)}" style="cursor:pointer"><div class="top"><span><b>${esc(r.ticker)}</b>${star} <span class="muted">${esc((r.name || "").slice(0, 34))}</span></span></div><div class="sub">${sub}</div></div>`;
-      }).join("") || `<div class="pad hint-text">${calMine ? "None of your watchlist symbols in the next five trading days." : "Nothing listed for the next five trading days."}</div>`;
+      }).join("") || `<div class="pad hint-text">${calMine ? loc("None of your watchlist symbols in the next five trading days.") : loc("Nothing listed for the next five trading days.")}</div>`;
       list.onclick = (e) => { const row = e.target.closest(".cal-row"); if (row) app.setSymbol(row.dataset.sym); };
     } catch (e) {
-      list.textContent = `Calendar unavailable: ${e.message}`;
+      list.textContent = loc("Calendar unavailable: {error}", { error: e.message });
     }
   }
 

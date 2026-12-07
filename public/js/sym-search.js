@@ -4,15 +4,19 @@
 import { countryCode, HOME } from "./country.js";
 import { api, esc, ticker, logoUrl, logoImg } from "./api.js";
 import SYMBOLS from "./symbol-index.js";
+import { loc, locx } from "./i18n.js";
 
 const RECENT_KEY = "ow.recentSymbols";
 export const FILTERS = [
-  ["all", "All"],
-  ["stock", "Stocks"],
-  ["index", "Indices"],
-  ["crypto", "Crypto"],
-  ["forex", "Forex"],
+  ["all", loc("All")],
+  ["stock", loc("Stocks")],
+  ["index", loc("Indices")],
+  ["crypto", loc("Crypto")],
+  ["forex", loc("Forex")],
 ];
+// Headings and "no match" lines for each filter, whole so every language can word them its own way.
+export const POPULAR_TITLE = { all: locx("Popular"), stock: locx("Popular stocks"), index: locx("Popular indices"), crypto: locx("Popular crypto"), forex: locx("Popular forex") };
+const NO_MATCH = { all: locx("Nothing found for “{q}”."), stock: locx("No stocks match “{q}”."), index: locx("No indices match “{q}”."), crypto: locx("No crypto matches “{q}”."), forex: locx("No forex pairs match “{q}”.") };
 
 // Group a search result's type into one of the filters.
 export function categoryOf(r) {
@@ -139,8 +143,8 @@ export function openSymbolSearch(app, initial = "", onPick = null, title = "Symb
     `<div class="ss">
       ${title === "Symbol search" ? "" : `<div class="ss-title">${esc(title)}</div>`}
       <label class="ss-box"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-        <input id="symQ" placeholder="Search" autocomplete="off" spellcheck="false" value="${esc(initial)}">
-        <button class="ss-clear" title="Clear" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>
+        <input id="symQ" placeholder="${loc("Search")}" autocomplete="off" spellcheck="false" value="${esc(initial)}">
+        <button class="ss-clear" title="${loc("Clear")}" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></label>
       <div class="ss-filters">${FILTERS.map(([k, l]) => `<button data-f="${k}">${l}</button>`).join("")}</div>
       <div class="ss-list" id="symList"></div>
     </div>`,
@@ -186,15 +190,15 @@ export function openSymbolSearch(app, initial = "", onPick = null, title = "Symb
       const popular = POPULAR[filter].filter((r) => !seen.has(r.symbol));
       shown = [...recent, ...popular];
       let i = 0;
-      if (recent.length) html += `<div class="ss-h">Recent</div>${recent.map((r) => row(r, i++, "")).join("")}`;
-      html += `<div class="ss-h">Popular${filter === "all" ? "" : ` ${FILTERS.find(([k]) => k === filter)[1].toLowerCase()}`}</div>${popular.map((r) => row(r, i++, "")).join("")}`;
+      if (recent.length) html += `<div class="ss-h">${loc("Recent")}</div>${recent.map((r) => row(r, i++, "")).join("")}`;
+      html += `<div class="ss-h">${loc(POPULAR_TITLE[filter])}</div>${popular.map((r) => row(r, i++, "")).join("")}`;
     } else {
       shown = results.filter(keep);
       html = shown.map((r, i) => row(r, i, term)).join("");
       if (!shown.length)
         html = loading
-          ? '<div class="ss-empty">Searching…</div>'
-          : `<div class="ss-empty">${results.length ? `No ${esc(FILTERS.find(([k]) => k === filter)[1].toLowerCase())} match “${esc(term)}”. <button class="linkish" data-f="all">Search all</button>` : `Nothing found for “${esc(term)}”.`}</div><div class="ss-row raw" data-raw="1"><span class="ss-logo"><i>↵</i></span><span class="ss-tk">Open ${esc(term.toUpperCase())}</span><span class="ss-name">as typed</span><span class="ss-type"></span><span class="ss-ex">Enter</span></div>`;
+          ? `<div class="ss-empty">${loc("Searching…")}</div>`
+          : `<div class="ss-empty">${results.length ? `${loc(NO_MATCH[filter], { q: esc(term) })} <button class="linkish" data-f="all">${loc("Search all")}</button>` : loc("Nothing found for “{q}”.", { q: esc(term) })}</div><div class="ss-row raw" data-raw="1"><span class="ss-logo"><i>↵</i></span><span class="ss-tk">${loc("Open {symbol}", { symbol: esc(term.toUpperCase()) })}</span><span class="ss-name">${loc("as typed")}</span><span class="ss-type"></span><span class="ss-ex">Enter</span></div>`;
     }
     list.innerHTML = html;
     list.querySelector(".ss-row.sel")?.scrollIntoView({ block: "nearest" });

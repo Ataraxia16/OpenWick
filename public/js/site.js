@@ -1,12 +1,13 @@
 // Shared top bar for the full pages (home, screener, heatmap, news): logo, search with Ctrl+K,
 // page links, light/dark switch and the "Charts" button.
 import { api, esc, fmtNum, ticker, logoUrl, logoImg } from "./api.js";
-import { FILTERS, POPULAR, categoryOf, recentSymbols, rememberSymbol, localSearch } from "./sym-search.js";
+import { loc } from "./i18n.js";
+import { FILTERS, POPULAR, POPULAR_TITLE, categoryOf, recentSymbols, rememberSymbol, localSearch } from "./sym-search.js";
 import INDEX_NAMES from "./index-names.js";
 import SYMBOLS from "./symbol-index.js";
 import { askText, notice } from "./dialog.js";
 import "./selects.js";
-import { country, setCountry, PICKS } from "./country.js";
+import { country, setCountry, PICKS, placeName } from "./country.js";
 import { firstRun } from "./first-run.js";
 import { exchangeStatus } from "./market-status.js";
 import { EXCHANGES, sessionNow, shortName, bigMoney } from "../lib/markets.js";
@@ -30,12 +31,12 @@ export const cls = (v) => (v == null ? "" : v >= 0 ? "up" : "down");
 
 const LOGO = `<img src="/img/logo.svg" width="30" height="30" alt="" />`;
 const LINKS = [
-  ["markets", "/movers", "Markets"],
-  ["screener", "/screener", "Screener"],
-  ["heatmap", "/heatmap", "Heatmap"],
-  ["news", "/news", "News"],
-  ["portfolio", "/portfolio", "Portfolio"],
-  ["journal", "/journal", "Journal"],
+  ["markets", "/movers", loc("Markets")],
+  ["screener", "/screener", loc("Screener")],
+  ["heatmap", "/heatmap", loc("Heatmap")],
+  ["news", "/news", loc("News")],
+  ["portfolio", "/portfolio", loc("Portfolio")],
+  ["journal", "/journal", loc("Journal")],
 ];
 const NOTES_ICON = '<svg viewBox="0 0 24 24"><path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM14 4v5h5M8.5 13h7M8.5 16.5h4.5" /></svg>';
 const GLOBE_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.5 3.6 5.3 3.6 8.5s-1.2 6-3.6 8.5c-2.4-2.5-3.6-5.3-3.6-8.5s1.2-6 3.6-8.5z" /></svg>';
@@ -59,11 +60,12 @@ export function wireSearch(input, box) {
       const popular = POPULAR[filter].filter((r) => !seen.has(r.symbol));
       items = [...recent, ...popular];
       let i = 0;
-      if (recent.length) html += `<div class="hs-h">Recent</div>${recent.map((r) => rowHtml(r, i++)).join("")}`;
-      html += `<div class="hs-h">Popular</div>${popular.map((r) => rowHtml(r, i++)).join("")}`;
+      if (recent.length) html += `<div class="hs-h">${loc("Recent")}</div>${recent.map((r) => rowHtml(r, i++)).join("")}`;
+      html += `<div class="hs-h">${loc(POPULAR_TITLE.all)}</div>${popular.map((r) => rowHtml(r, i++)).join("")}`;
     } else {
       items = results.filter(keep).slice(0, 12);
-      html = items.map(rowHtml).join("") || `<div class="hs-empty">${loading ? "Searching…" : `Nothing found for “${esc(q)}”${filter === "all" ? "" : " here"}. Press Enter to open it on the chart.`}</div>`;
+      const allFilters = filter === "all";
+      html = items.map(rowHtml).join("") || `<div class="hs-empty">${loading ? loc("Searching…") : loc(allFilters ? "Nothing found for “{q}”. Press Enter to open it on the chart." : "Nothing found for “{q}” here. Press Enter to open it on the chart.", { q: esc(q) })}</div>`;
     }
     box.innerHTML = chips + html;
     box.classList.toggle("open", open);
@@ -131,7 +133,7 @@ async function loadWatchlists() {
 }
 export const inWatchlist = (sym) => !!WL && Object.values(WL.lists).some((l) => l.includes(sym));
 export const starButton = (sym, label = "") =>
-  `<button type="button" class="wstar ${inWatchlist(sym) ? "on" : ""} ${label ? "labelled" : ""}" data-watch="${esc(sym)}" title="Add to a watchlist">${STAR}${label ? `<span>${esc(label)}</span>` : ""}</button>`;
+  `<button type="button" class="wstar ${inWatchlist(sym) ? "on" : ""} ${label ? "labelled" : ""}" data-watch="${esc(sym)}" title="${loc("Add to a watchlist")}">${STAR}${label ? `<span>${esc(label)}</span>` : ""}</button>`;
 const markStars = (sym) => document.querySelectorAll("[data-watch]").forEach((b) => b.dataset.watch === sym && b.classList.toggle("on", inWatchlist(sym)));
 
 export async function openWatchMenu(sym, x, y) {
@@ -144,9 +146,9 @@ export async function openWatchMenu(sym, x, y) {
   const m = document.createElement("div");
   m.className = "wpop";
   const draw = () => {
-    m.innerHTML = `<div class="wpop-h">Add ${esc(ticker(sym))} to</div>${Object.entries(WL.lists)
+    m.innerHTML = `<div class="wpop-h">${loc("Add {symbol} to", { symbol: esc(ticker(sym)) })}</div>${Object.entries(WL.lists)
       .map(([n, l]) => `<button data-l="${esc(n)}" class="${l.includes(sym) ? "in" : ""}"><span class="tick">${l.includes(sym) ? "✓" : ""}</span><span>${esc(n)}</span><span class="n">${l.filter((s) => !s.startsWith("###")).length}</span></button>`)
-      .join("")}<button data-new="1"><span class="tick">+</span><span>New list…</span></button>`;
+      .join("")}<button data-new="1"><span class="tick">+</span><span>${loc("New list…")}</span></button>`;
   };
   draw();
   document.body.appendChild(m);
@@ -158,7 +160,7 @@ export async function openWatchMenu(sym, x, y) {
     if (!b) return;
     let body;
     if (b.dataset.new) {
-      const name = await askText("Name for the new list:", "", { ok: "Create", field: { placeholder: "e.g. Swing ideas", max: 60 } });
+      const name = await askText(loc("Name for the new list:"), "", { ok: loc("Create"), field: { placeholder: loc("e.g. Swing ideas"), max: 60 } });
       if (!name?.trim()) return;
       body = { action: "create", list: name.trim(), symbol: sym };
     } else body = { action: WL.lists[b.dataset.l].includes(sym) ? "remove" : "add", list: b.dataset.l, symbol: sym };
@@ -184,10 +186,10 @@ function openCountryMenu(btn) {
   const m = document.createElement("div");
   m.className = "dd-menu country-menu";
   m.setAttribute("role", "menu");
-  m.innerHTML = `<div class="cm-title">Market</div>${PICKS.map((c) => {
+  m.innerHTML = `<div class="cm-title">${loc("Market")}</div>${PICKS.map((c) => {
     const st = sessionNow(c.ex);
-    return `<button role="menuitemradio" aria-checked="${c.code === cur}" data-c="${c.code}" class="${c.code === cur ? "on" : ""}"><span class="cm-name">${esc(c.name)}</span><span class="cm-ex">${esc(EXCHANGES[c.ex].name)}</span><span class="cm-dot ${st.open ? "open" : ""}" title="${esc(exchangeStatus(c.ex).text)}"></span></button>`;
-  }).join("")}<div class="cm-foot">Charts, watchlists and notes work for every market, whichever is picked. Crypto is on every page.</div>`;
+    return `<button role="menuitemradio" aria-checked="${c.code === cur}" data-c="${c.code}" class="${c.code === cur ? "on" : ""}"><span class="cm-name">${esc(loc(c.name))}</span><span class="cm-ex">${esc(loc(EXCHANGES[c.ex].name))}</span><span class="cm-dot ${st.open ? "open" : ""}" title="${esc(exchangeStatus(c.ex).text)}"></span></button>`;
+  }).join("")}<div class="cm-foot">${loc("Charts, watchlists and notes work for every market, whichever is picked. Crypto is on every page.")}</div>`;
   document.body.append(m);
   const r = btn.getBoundingClientRect();
   m.style.top = `${r.bottom + 8}px`;
@@ -220,13 +222,13 @@ export async function mountSite(active) {
   await firstRun();
   const header = $("header.h-nav");
   header.innerHTML = `<a class="h-brand" href="/">${LOGO}<span>OpenWick</span></a>
-    <div class="h-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="navQ" placeholder="Search (Ctrl+K)" autocomplete="off" /><div class="h-results" id="navResults"></div></div>
+    <div class="h-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="navQ" placeholder="${loc("Search (Ctrl+K)")}" autocomplete="off" /><div class="h-results" id="navResults"></div></div>
     <nav class="h-links">${LINKS.map(([k, href, label]) => `<a href="${href}" class="${k === active ? "active" : ""}">${label}</a>`).join("")}</nav>
     <span class="spacer"></span>
-    <button class="h-country" id="countryBtn" title="Pick the market the pages show" aria-haspopup="menu">${GLOBE_ICON}<span>${esc(shortName(country()))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></svg></button>
-    <a class="h-icon ${active === "notes" ? "active" : ""}" href="/notes" title="Notes" aria-label="Notes">${NOTES_ICON}</a>
-    <button class="h-icon" id="themeBtn" title="Light / dark"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></button>
-    <a class="h-btn" href="/chart">Charts</a>`;
+    <button class="h-country" id="countryBtn" title="${loc("Pick the market the pages show")}" aria-haspopup="menu">${GLOBE_ICON}<span>${esc(placeName(country()))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></svg></button>
+    <a class="h-icon ${active === "notes" ? "active" : ""}" href="/notes" title="${loc("Notes")}" aria-label="${loc("Notes")}">${NOTES_ICON}</a>
+    <button class="h-icon" id="themeBtn" title="${loc("Light / dark")}"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></button>
+    <a class="h-btn" href="/chart">${loc("Charts")}</a>`;
   wireSearch($("#navQ"), $("#navResults"));
   $("#countryBtn").onclick = (e) => {
     e.stopPropagation();
@@ -272,9 +274,9 @@ export async function mountSite(active) {
 export function ago(t) {
   if (!t) return "";
   const m = Math.round((Date.now() - t) / 60e3);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  if (m < 24 * 60) return `${Math.round(m / 60)} h ago`;
+  if (m < 1) return loc("just now");
+  if (m < 60) return loc("{n} min ago", { n: m });
+  if (m < 24 * 60) return loc("{n} h ago", { n: Math.round(m / 60) });
   return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
