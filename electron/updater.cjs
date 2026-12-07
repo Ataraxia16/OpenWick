@@ -13,6 +13,10 @@
 //   • Installing a different installer (newer, or an older one to roll back) clears the downloads.
 //   • A release that needs a newer Electron isn't downloaded: the app offers the installer instead.
 //   • "Skip this version" is remembered until a newer one comes out.
+//
+// The portable Windows app (OpenWick-<version>-win-x64-portable.exe) is the exception: it keeps
+// everything in an OpenWick-data folder next to the .exe and never updates itself. When a new
+// version is out it says so and links to the new portable .exe (portableHome, portableDownload).
 // Plain Node, no Electron, so it can be tested on its own (test/updater.test.js).
 const fs = require("node:fs");
 const path = require("node:path");
@@ -119,6 +123,22 @@ const skipped = (userData, version) => readState(userData).skip === version;
 // Already downloaded and ready for the next start.
 const ready = (userData, version) => downloaded(userData).some((x) => x.version === version && complete(x.dir));
 
+// ---------- the portable Windows app ----------
+// electron-builder's portable .exe unpacks the app to a temporary folder each time it starts, and
+// tells it where the .exe itself is in PORTABLE_EXECUTABLE_DIR. Its data goes next to the .exe, so
+// the whole app moves with its folder (a USB stick, say) and nothing is left in AppData.
+const PORTABLE_DATA = "OpenWick-data";
+const DOWNLOAD_PAGE = "https://openwick.netlify.app/download";
+function portableHome(env = process.env) {
+  const dir = env.PORTABLE_EXECUTABLE_DIR;
+  return dir ? path.join(dir, PORTABLE_DATA) : null;
+}
+// The release's portable .exe to download, or the download page when the release has none.
+function portableDownload(release) {
+  const a = (release?.assets || []).find((x) => /-win-x64-portable\.exe$/i.test(x?.name || "") && /^https:\/\//.test(x.browser_download_url || ""));
+  return a ? a.browser_download_url : DOWNLOAD_PAGE;
+}
+
 // ---------- tar (what `git archive` writes) ----------
 function untar(buf, dest, strip = 1) {
   const root = path.resolve(dest);
@@ -212,4 +232,4 @@ async function download(userData, release, { electronMajor, fetch = globalThis.f
   return { version, dir };
 }
 
-module.exports = { newer, pickVersion, confirm, skip, skipped, ready, download, untar, downloaded, PACKAGE, SUMS };
+module.exports = { newer, pickVersion, confirm, skip, skipped, ready, download, untar, downloaded, portableHome, portableDownload, PACKAGE, SUMS, PORTABLE_DATA, DOWNLOAD_PAGE };

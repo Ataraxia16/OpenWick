@@ -38,11 +38,13 @@ OpenWick はトレーダーと投資家のためのチャートアプリです�
 
 | お使いのパソコン | ダウンロード |
 |---|---|
-| Windows 10 / 11 | [インストーラー (.exe)](https://openwick.netlify.app/download) |
+| Windows 10 / 11 | [インストーラー (.exe)](https://openwick.netlify.app/download) または [ポータブル版 (.exe)](https://openwick.netlify.app/download) |
 | Mac（Apple シリコンまたは Intel） | [ディスクイメージ (.dmg)](https://openwick.netlify.app/download) |
 | Linux | [AppImage または .deb](https://openwick.netlify.app/download) |
 
 ファイルを開くだけで使えます。管理者権限は不要で、**自動でアップデートされます**。新しいバージョンが出ると再起動を求められ、チャートや設定はすべてそのまま残ります。
+
+**Windows ポータブル版：**インストール不要です。任意のフォルダーや USB メモリから起動でき、データは隣の `OpenWick-data` フォルダーに保存されます。自動アップデートはされません。新しいバージョンが出るとお知らせし、新しいファイルへのリンクを表示します。
 
 **初回のみ：** インストーラーにはまだコード署名がないため、信頼するかどうかを確認される場合があります。
 

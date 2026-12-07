@@ -100,6 +100,30 @@ jobs:
       - name: Build the installers
         shell: bash
         run: npx --yes electron-builder@26.18.0 --config electron/builder.yml ${{ matrix.build }} --publish never
+      # Windows: the portable .exe starts from a folder of its own, keeps its data in OpenWick-data
+      # next to it, and writes nothing to AppData. (Before the next step, which uses AppData.)
+      - name: Start the portable app and check where it keeps its data
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP "portable")
+          Copy-Item dist/desktop/*-win-x64-portable.exe $dir
+          $exe = Get-ChildItem (Join-Path $dir "*-portable.exe") | Select-Object -First 1
+          if (-not $exe) { throw "No portable .exe was built" }
+          Start-Process $exe.FullName
+          $up = $null
+          for ($i = 0; $i -lt 60 -and -not $up; $i++) {
+            try { $up = Invoke-RestMethod http://127.0.0.1:3787/api/health -TimeoutSec 2 } catch { Start-Sleep -Seconds 2 }
+          }
+          if (-not $up) { throw "The portable app didn't start" }
+          "Server data folder: $($up.data)"
+          $data = Join-Path $dir "OpenWick-data"
+          if (-not (Test-Path (Join-Path $data "data"))) { throw "No OpenWick-data folder next to the .exe" }
+          if (-not $up.data.StartsWith($data, [StringComparison]::OrdinalIgnoreCase)) { throw "The server isn't using OpenWick-data" }
+          if (Test-Path (Join-Path $env:APPDATA "OpenWick")) { throw "The portable app wrote to AppData" }
+          Get-ChildItem $data | Format-Table Name
+          Get-Process | Where-Object { $_.Name -like "OpenWick*" } | Stop-Process -Force
+          Start-Sleep -Seconds 4
       - name: Start it and check it answers
         shell: bash
         run: |

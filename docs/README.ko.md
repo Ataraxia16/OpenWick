@@ -38,11 +38,13 @@ OpenWick은 트레이더와 투자자를 위한 차트 앱입니다. **미국, �
 
 | 내 컴퓨터 | 다운로드 |
 |---|---|
-| Windows 10 또는 11 | [설치 프로그램 (.exe)](https://openwick.netlify.app/download) |
+| Windows 10 또는 11 | [설치 프로그램 (.exe)](https://openwick.netlify.app/download) 또는 [포터블 앱 (.exe)](https://openwick.netlify.app/download) |
 | Mac (Apple 칩 또는 Intel) | [디스크 이미지 (.dmg)](https://openwick.netlify.app/download) |
 | Linux | [AppImage 또는 .deb](https://openwick.netlify.app/download) |
 
 파일을 열면 끝입니다. 관리자 권한이 필요 없고 **자동으로 업데이트됩니다**: 새 버전이 나오면 다시 시작하라고 알려 주며, 차트와 설정은 모두 그대로 유지됩니다.
+
+**Windows 포터블 앱:** 설치할 필요가 없습니다. 아무 폴더나 USB 드라이브에서 실행할 수 있고, 데이터는 바로 옆의 `OpenWick-data` 폴더에 저장됩니다. 자동으로 업데이트되지는 않습니다: 새 버전이 나오면 알려 주고 새 파일의 다운로드 링크를 보여 줍니다.
 
 **처음 한 번만:** 설치 프로그램에 아직 코드 서명이 없어서, 시스템이 신뢰할지 물어볼 수 있습니다.
 

@@ -38,11 +38,13 @@ OpenWick 是一款面向交易者和投资者的图表软件，支持**美国、
 
 | 你的电脑 | 下载 |
 |---|---|
-| Windows 10 或 11 | [安装程序 (.exe)](https://openwick.netlify.app/download) |
+| Windows 10 或 11 | [安装程序 (.exe)](https://openwick.netlify.app/download) 或 [便携版 (.exe)](https://openwick.netlify.app/download) |
 | Mac（Apple 芯片或 Intel） | [磁盘映像 (.dmg)](https://openwick.netlify.app/download) |
 | Linux | [AppImage 或 .deb](https://openwick.netlify.app/download) |
 
 打开文件即可使用。无需管理员权限，并且**会自动更新**：有新版本时，它会提示你重启，你的图表和设置都会保留。
+
+**Windows 便携版：**无需安装。可以从任意文件夹或 U 盘运行，数据保存在它旁边的 `OpenWick-data` 文件夹中。它不会自动更新：有新版本时会提示你，并给出新文件的下载链接。
 
 **仅限首次：** 安装程序暂未进行代码签名，因此系统可能会询问你是否信任它。
 

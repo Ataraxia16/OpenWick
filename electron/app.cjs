@@ -7,6 +7,9 @@
 //   Linux    ~/.config/OpenWick
 // If OpenWick is already running on that folder (started with the `openwick` command), the
 // window uses that server instead of starting a second one that would overwrite its saves.
+// The portable Windows app is different: everything goes in an OpenWick-data folder next to its
+// .exe (electron/main.cjs points Electron there too), it doesn't share data with an installed copy,
+// and it doesn't update itself (it says when there's a new version and links to it).
 // Run it from a source copy with `npm run desktop`.
 //
 // electron/main.cjs starts this file: from the install folder, or from a newer version the app
@@ -23,7 +26,8 @@ const updater = require("./updater.cjs");
 // Where downloaded versions are kept, and whether this copy may update itself (an installed app;
 // OW_TEST_UPDATES=1 lets a source copy try it).
 const UPDATES_HOME = (app.setName("OpenWick"), app.getPath("userData"));
-const SELF_UPDATE = app.isPackaged || process.env.OW_TEST_UPDATES === "1";
+const PORTABLE = updater.portableHome();
+const SELF_UPDATE = !PORTABLE && (app.isPackaged || process.env.OW_TEST_UPDATES === "1");
 const RUNNING_DOWNLOADED = !!process.env.OW_INSTALLED_ROOT && path.resolve(process.env.OW_INSTALLED_ROOT) !== path.resolve(ROOT);
 const { autoScale, SIZES } = require("./scale.cjs");
 const REPO = "openwickhq/OpenWick"; // set by scripts/set-repo.js when publishing
@@ -45,11 +49,12 @@ if (!app.requestSingleInstanceLock()) {
     try { fs.appendFileSync(logFile(), `${new Date().toISOString()} ${m}\n`); } catch { /* not fatal */ }
   };
 
-  // The shared folders, made on first run (the example indicators are copied in once).
+  // The shared folders, made on first run (the example indicators are copied in once). The
+  // portable app makes the same folders inside its OpenWick-data.
   async function firstRun() {
     const ud = await import(pathToFileURL(path.join(ROOT, "lib", "user-dirs.js")).href);
-    user = ud.sharedDir();
-    dirs = ud.prepareShared(ROOT).env;
+    user = PORTABLE || ud.sharedDir();
+    dirs = ud.prepareShared(ROOT, { base: user }).env;
   }
 
   const same = (a, b) => !!a && !!b && path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
@@ -268,6 +273,7 @@ if (!app.requestSingleInstanceLock()) {
         "Open source under the MIT licence. Built on Quant Terminal by Lewis Jackson.\n" +
         "Charts drawn with TradingView's Lightweight Charts™ (Apache 2.0).\n\n" +
         "Nothing in this app is investment advice.\n\n" +
+        (PORTABLE ? "Portable app: it doesn't install anything or update itself.\n" : "") +
         `Your data: ${user}`,
       buttons: ["OK", "Open data folder"],
     }).then(({ response }) => response === 1 && shell.openPath(user));
@@ -350,6 +356,7 @@ if (!app.requestSingleInstanceLock()) {
   // The full installer: when this copy can't update itself to that version.
   async function offerInstaller(version, rel, needsNewer = false, problem = "") {
     asked.add(version);
+    if (PORTABLE) return offerPortable(version, rel);
     const why = needsNewer ? "This version comes with a newer desktop app, so it needs the installer this once. "
       : problem ? `It couldn't be downloaded by itself (${problem}). ` : "";
     const { response } = await dialog.showMessageBox(win, {
@@ -363,6 +370,23 @@ if (!app.requestSingleInstanceLock()) {
     });
     if (response === 0) shell.openExternal("https://openwick.netlify.app/download"); // picks the right installer
     else if (response === 2) shell.openExternal(rel.html_url);
+  }
+
+  // The portable app: a link to the new portable .exe, which goes in the same folder, next to
+  // OpenWick-data, so it finds the same charts and settings.
+  async function offerPortable(version, rel) {
+    const { response } = await dialog.showMessageBox(win, {
+      type: "info",
+      title: "Update available",
+      message: `OpenWick ${version} is available`,
+      detail: `You have ${pkg.version}. The portable app doesn't update itself. Download the new portable .exe, put it in this folder next to ${updater.PORTABLE_DATA}, and open it instead of this one; your charts and settings are kept.\n\nThis folder: ${path.dirname(PORTABLE)}`,
+      buttons: ["Download", "Later", "Skip this version", "What's new"],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 0) shell.openExternal(updater.portableDownload(rel));
+    else if (response === 2) updater.skip(UPDATES_HOME, version);
+    else if (response === 3) shell.openExternal(rel.html_url);
   }
 
   // Windows and Linux: no menu bar (the desktop actions are in Settings → General). A Mac app keeps

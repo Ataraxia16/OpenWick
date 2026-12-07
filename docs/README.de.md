@@ -38,11 +38,13 @@ OpenWick ist eine Chart-App für Trader und Anleger. Sie deckt **die USA, Großb
 
 | Dein Computer | Download |
 |---|---|
-| Windows 10 oder 11 | [Installer (.exe)](https://openwick.netlify.app/download) |
+| Windows 10 oder 11 | [Installer (.exe)](https://openwick.netlify.app/download) oder [portable App (.exe)](https://openwick.netlify.app/download) |
 | Mac (Apple-Chip oder Intel) | [Disk-Image (.dmg)](https://openwick.netlify.app/download) |
 | Linux | [AppImage oder .deb](https://openwick.netlify.app/download) |
 
 Datei öffnen, fertig. Es braucht keine Administratorrechte, und es **aktualisiert sich selbst**: Wenn eine neue Version erscheint, fragt es nach einem Neustart und behält alle deine Charts und Einstellungen.
+
+**Portable App für Windows:** keine Installation. Starte sie aus einem beliebigen Ordner oder von einem USB-Stick; ihre Daten liegen in einem Ordner `OpenWick-data` daneben. Sie aktualisiert sich nicht selbst: Wenn eine neue Version erscheint, sagt sie Bescheid und verlinkt die neue Datei.
 
 **Nur beim ersten Mal:** Die Installer sind noch nicht code-signiert, daher fragt dein System eventuell, ob du ihnen vertraust.
 

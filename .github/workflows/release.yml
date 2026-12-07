@@ -1,7 +1,7 @@
 # Push a version tag (git tag v1.0.0 && git push origin v1.0.0) and this builds the downloads the
 # installers fetch (openwick.tar.gz, openwick.zip, SHA256SUMS) into a draft GitHub release, adds
-# the desktop installers to it (Windows .exe, macOS .dmg for Apple chip and Intel, Linux .AppImage
-# and .deb), and only then makes it public. If any build fails, the release stays a hidden draft.
+# the desktop installers to it (Windows installer and portable .exe, macOS .dmg for Apple chip and
+# Intel, Linux .AppImage and .deb), and only then makes it public. If any build fails, the release stays a hidden draft.
 # The tag must match "version" in package.json (v1.0.0 = 1.0.0).
 name: release
 on:
@@ -60,8 +60,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           shopt -s nullglob
-          files=(dist/desktop/*.exe dist/desktop/*.dmg dist/desktop/*.AppImage dist/desktop/*.deb)
+          files=(dist/desktop/*-setup.exe dist/desktop/*-portable.exe dist/desktop/*.dmg dist/desktop/*.AppImage dist/desktop/*.deb)
           [ ${#files[@]} -gt 0 ] || { echo "No installers were built"; exit 1; }
+          # Windows has two downloads; a release with only one of them would point people at a missing file.
+          if [ "$RUNNER_OS" = Windows ]; then
+            for kind in setup portable; do
+              ls dist/desktop/*-win-x64-$kind.exe >/dev/null 2>&1 || { echo "The Windows $kind .exe wasn't built"; exit 1; }
+            done
+          fi
           gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
 
   publish:

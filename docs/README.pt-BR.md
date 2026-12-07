@@ -38,11 +38,13 @@ OpenWick é um aplicativo de gráficos para traders e investidores. Funciona par
 
 | Seu computador | Baixar |
 |---|---|
-| Windows 10 ou 11 | [Instalador (.exe)](https://openwick.netlify.app/download) |
+| Windows 10 ou 11 | [Instalador (.exe)](https://openwick.netlify.app/download) ou [app portátil (.exe)](https://openwick.netlify.app/download) |
 | Mac (chip Apple ou Intel) | [Imagem de disco (.dmg)](https://openwick.netlify.app/download) |
 | Linux | [AppImage ou .deb](https://openwick.netlify.app/download) |
 
 Abra o arquivo e pronto. Não precisa de permissão de administrador e **se atualiza sozinho**: quando sai uma versão nova, ele pede para reiniciar e mantém todos os seus gráficos e configurações.
+
+**App portátil para Windows:** nada para instalar. Rode de qualquer pasta ou de um pendrive; ele guarda os dados numa pasta `OpenWick-data` ao lado dele. Ele não se atualiza sozinho: quando sai uma versão nova, ele avisa e mostra o link do arquivo novo.
 
 **Só na primeira vez:** os instaladores ainda não têm assinatura de código, então o seu computador pode perguntar se você confia neles.
 

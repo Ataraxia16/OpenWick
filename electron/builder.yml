@@ -1,4 +1,4 @@
-# Desktop installers, built by GitHub Actions on each release (.github/workflows/release.yml).
+# Desktop installers (and the portable Windows app), built by GitHub Actions on each release (.github/workflows/release.yml).
 # By hand, from a source copy:  npm run desktop:build   (output in dist/desktop)
 appId: app.openwick.desktop
 productName: OpenWick
@@ -30,10 +30,17 @@ linux:
   synopsis: Charts for stocks, indices and crypto in the US, UK, Germany, Japan, Hong Kong and India
   maintainer: Sourav Chakraborty
   icon: electron/icon.png
+# Two Windows downloads, named so they can't be mixed up:
+#   OpenWick-<version>-win-x64-setup.exe     the installer (Start menu, shortcuts, updates itself)
+#   OpenWick-<version>-win-x64-portable.exe  runs from any folder, keeps its data in OpenWick-data
+#                                            next to it, and doesn't update itself
 win:
-  target: [nsis]
+  target: [nsis, portable]
   icon: electron/icon.png
+portable:
+  artifactName: OpenWick-${version}-win-${arch}-portable.${ext}
 nsis:
+  artifactName: OpenWick-${version}-win-${arch}-setup.${ext}
   oneClick: false
   perMachine: false            # installs for the current user: no admin rights needed
   allowToChangeInstallationDirectory: true

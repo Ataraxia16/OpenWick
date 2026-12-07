@@ -160,3 +160,27 @@ test("the release archive holds the files the updater needs", async () => {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the portable Windows app keeps its data next to the .exe and links to the new portable .exe", () => {
+  assert.equal(up.portableHome({}), null, "an installed or source copy isn't portable");
+  assert.equal(up.portableHome({ PORTABLE_EXECUTABLE_DIR: path.join("/media", "usb", "OpenWick") }), path.join("/media", "usb", "OpenWick", "OpenWick-data"));
+  const rel = (names) => ({ tag_name: "v0.5.0", assets: names.map((name) => ({ name, browser_download_url: `https://github.com/o/r/releases/download/v0.5.0/${name}` })) });
+  assert.equal(
+    up.portableDownload(rel(["OpenWick-0.5.0-win-x64-setup.exe", "OpenWick-0.5.0-win-x64-portable.exe", "openwick.tar.gz"])),
+    "https://github.com/o/r/releases/download/v0.5.0/OpenWick-0.5.0-win-x64-portable.exe",
+  );
+  // A release without one (older ones), or an odd link, sends people to the download page.
+  assert.equal(up.portableDownload(rel(["OpenWick-0.4.3-win-x64.exe"])), up.DOWNLOAD_PAGE);
+  assert.equal(up.portableDownload({ assets: [{ name: "OpenWick-0.5.0-win-x64-portable.exe", browser_download_url: "javascript:x" }] }), up.DOWNLOAD_PAGE);
+  assert.equal(up.portableDownload(null), up.DOWNLOAD_PAGE);
+});
+
+test("the Windows installer and portable app have their own file names, and a release uploads both", () => {
+  const yml = fs.readFileSync(path.join(ROOT, "electron", "builder.yml"), "utf8");
+  assert.match(yml, /^\s*target: \[nsis, portable\]/m);
+  const name = (section) => new RegExp(`^${section}:\\n(?:[ \\t]+.*\\n)*?[ \\t]+artifactName: (\\S+)`, "m").exec(yml)?.[1];
+  assert.equal(name("nsis"), "OpenWick-${version}-win-${arch}-setup.${ext}");
+  assert.equal(name("portable"), "OpenWick-${version}-win-${arch}-portable.${ext}");
+  const release = fs.readFileSync(path.join(ROOT, ".github", "workflows", "release.yml"), "utf8");
+  for (const f of ["*-setup.exe", "*-portable.exe", "*.dmg", "*.AppImage", "*.deb"]) assert.ok(release.includes(`dist/desktop/${f}`), f);
+});
