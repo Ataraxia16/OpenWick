@@ -13,6 +13,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listPath } from "../lib/list-files.js";
+import { installProxy } from "../lib/proxy.js";
+
+installProxy(); // Settings → Network (passed on by the server when it starts this script)
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DATA = process.env.OW_DATA_DIR || path.join(root, "data");

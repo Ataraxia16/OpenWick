@@ -12,6 +12,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { installProxy } from "../lib/proxy.js";
+
+installProxy(); // Settings → Network (passed on by the server when it starts this script)
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "lib", "universe", "markets");

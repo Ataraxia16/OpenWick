@@ -44,6 +44,29 @@ test('candles come back sorted with OHLCV', async () => {
   assert.ok(['open', 'high', 'low', 'close', 'volume'].every((k) => k in r.candles[0]));
 });
 
+test('the proxy setting is checked, saved and applied without a restart', async () => {
+  const get = async () => (await fetch(`${base}/api/proxy`)).json();
+  const put = (b) => fetch(`${base}/api/proxy`, { method: 'PUT', headers: H, body: JSON.stringify(b) });
+  const first = await get();
+  assert.equal(first.mode, 'system');
+  assert.equal(first.desktop, false);
+  assert.equal((await put({ mode: 'manual', manual: 'proxy.example' })).status, 400);
+  assert.equal((await put({ mode: 'sideways' })).status, 400);
+  const r = await (await put({ mode: 'manual', manual: 'socks5://10.20.30.40:1080' })).json();
+  assert.equal(r.mode, 'manual');
+  assert.equal(r.inUse, 'socks5://10.20.30.40:1080');
+  assert.deepEqual(r.chromium.proxyRules, 'socks5://10.20.30.40:1080');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(process.env.OW_DATA_DIR, 'proxy.json'), 'utf8')).manual, 'socks5://10.20.30.40:1080');
+  // The app keeps answering on 127.0.0.1 with a proxy set.
+  assert.equal((await get()).mode, 'manual');
+  assert.equal((await (await put({ mode: 'off' })).json()).inUse, '');
+  // A test needs a usable setting; it's refused before any source is asked.
+  const t = await fetch(`${base}/api/proxy/test`, { method: 'POST', headers: H, body: JSON.stringify({ mode: 'manual', manual: 'nope' }) });
+  assert.equal(t.status, 400);
+  assert.equal((await fetch(`${base}/api/proxy`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"mode":"off"}' })).status, 403);
+  await put({ mode: 'system' });
+});
+
 test('state round-trips', async () => {
   await fetch(`${base}/api/state`, { method: 'PUT', headers: H, body: JSON.stringify({ watchlists: { Main: ['BINANCE:BTCUSDT'] } }) });
   const s = await (await fetch(`${base}/api/state`)).json();

@@ -32,7 +32,7 @@ import { registerIndicator, INDICATORS } from "./public/lib/indicators.js";
 import { conditionFn, backtest, magnifierTf } from "./public/lib/backtest.js";
 import { quantChecks } from "./public/lib/quant.js";
 import { parseTf } from "./public/lib/series.js";
-import { relaunchForProxy, proxyNote } from "./lib/proxy.js";
+import * as proxy from "./lib/proxy.js";
 import { indiaEvents } from "./lib/india-calendar.js";
 import { mergeCalendar, scheduledEvents } from "./lib/world-calendar.js";
 import * as logos from "./lib/logos.js";
@@ -40,6 +40,15 @@ import * as notes from "./lib/notes.js";
 import * as journal from "./lib/journal.js";
 import * as markets from "./lib/markets-data.js";
 import { stockId, COUNTRIES } from "./public/lib/markets.js";
+
+// Every request to the internet from here on goes through the proxy set in Settings → Network.
+proxy.installProxy();
+
+// What Settings → Network shows: the saved choice, the proxy in use now for a typical source, the
+// one from the environment, and whether the desktop app can supply the computer's own settings.
+async function proxyState() {
+  return { ...proxy.currentSetting(), inUse: await proxy.describe(), env: proxy.showProxy(proxy.envProxy()), desktop: Boolean(process.send), chromium: proxy.chromiumRules() };
+}
 
 // Screener data by market (also what screener alerts check).
 const SCREENS = {
@@ -307,6 +316,34 @@ async function handle(req, res) {
       });
     }
     if (p === "/api/probe") return send(res, 200, await data.probeAll());
+    // Settings → Network. A change applies to the next request; nothing restarts.
+    if (p === "/api/proxy") {
+      if (req.method === "GET") return send(res, 200, await proxyState());
+      if (req.method === "PUT") {
+        const b = await readBody(req);
+        try {
+          proxy.applySetting({ mode: b.mode, manual: b.manual ?? proxy.currentSetting().manual }, { save: true });
+        } catch (e) {
+          throw httpError(400, e.message);
+        }
+        data.resetHostHealth();
+        return send(res, 200, await proxyState());
+      }
+    }
+    // The doctor's checks, run under the setting typed in (not saved yet), so it can be tried first.
+    if (p === "/api/proxy/test" && req.method === "POST") {
+      const b = await readBody(req);
+      let s;
+      try {
+        s = proxy.validate({ mode: b.mode, manual: b.manual });
+      } catch (e) {
+        throw httpError(400, e.message);
+      }
+      data.resetHostHealth();
+      const results = await proxy.withSetting(s, () => data.probeAll());
+      data.resetHostHealth();
+      return send(res, 200, { results, inUse: await proxy.describe(s) });
+    }
     if (p === "/api/resolve") {
       return send(res, 200, await data.resolve(q.symbol));
     }
@@ -720,9 +757,28 @@ export function start(port = START_PORT, tries = 20) {
 const isMain =
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-const relaunched = isMain ? relaunchForProxy() : null;
-if (relaunched) process.exit(await relaunched);
 if (isMain) {
+  // Started by the desktop app (electron/app.cjs), with a message channel: the computer's proxy
+  // settings come from Electron, and Electron's own requests (the update check) follow the setting.
+  if (process.send) {
+    const waiting = new Map();
+    let seq = 0;
+    process.on("message", (m) => {
+      if (m?.type !== "proxy-resolved" || !waiting.has(m.id)) return;
+      waiting.get(m.id)(String(m.result || ""));
+      waiting.delete(m.id);
+    });
+    proxy.setSystemResolver((url) => new Promise((resolve) => {
+      const id = ++seq;
+      waiting.set(id, resolve);
+      setTimeout(() => waiting.delete(id) && resolve(""), 3000);
+      process.send({ type: "proxy-resolve", id, url });
+    }));
+    const tell = () => process.connected && process.send({ type: "proxy-config", ...proxy.chromiumRules() });
+    proxy.onChange(tell);
+    tell();
+    proxy.primeSystem().catch(() => {});
+  }
   for (const c of listCustom()) await loadCustom(c.file);
   const { port } = await start();
   const url = `http://localhost:${port}`;
@@ -739,7 +795,7 @@ if (isMain) {
   console.log(
     `\n  OpenWick ${VERSION} is running\n\n  Open:  ${url}\n  Stop:  Ctrl+C\n  Data:  ${store.DATA_DIR}\n`,
   );
-  if (proxyNote()) console.log(`  ${proxyNote()}\n`);
+  if (proxy.proxyNote()) console.log(`  ${proxy.proxyNote()}\n`);
   if (HOST !== "127.0.0.1" && HOST !== "localhost")
     console.log(
       `  Also on your network: ${lanAddresses()

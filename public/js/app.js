@@ -72,6 +72,11 @@ const NO_MTF = new Set(["vpvr", "svp", "volume"]);
 // The Volume every chart starts with; its moving average is there but hidden (Style tab turns it on).
 const volumeIndicator = () => ({ uid: newUid(), id: "volume", params: {}, style: { off: { ma: true } } });
 
+// What each data source is for, as Settings → Network → Test connection lists them (lib/providers.js PROBES).
+locx("Crypto prices"); locx("Crypto prices (fallback)"); locx("Crypto and forex prices (fallback)"); locx("Crypto futures (fallback)");
+locx("Stock, index and forex prices"); locx("US stock prices and earnings dates"); locx("Coin rankings"); locx("Economic calendar");
+locx("News headlines"); locx("Company logos"); locx("Update check"); locx("Your own API key");
+
 class App {
   constructor() {
     this.panes = [];
@@ -1222,12 +1227,52 @@ class App {
       ["scales", loc("Scales and lines"), '<path d="M19 4v16M19 8h-3M19 12h-5M19 16h-3M4 20h12"/>'],
       ["canvas", loc("Canvas"), '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 12h16M12 5v14"/>'],
       ["events", loc("Events"), '<rect x="4" y="5.5" width="16" height="14" rx="1.5"/><path d="M8 3.5v4M16 3.5v4M4 10h16"/>'],
+      ["network", loc("Network"), '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.5 3.6 5.3 3.6 8.5s-1.2 6-3.6 8.5c-2.4-2.5-3.6-5.3-3.6-8.5s1.2-6 3.6-8.5z"/>'],
       ["general", loc("General"), '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/>'],
     ];
     let page = this._settingsPage || "symbol";
     // The interface language is kept on this computer (i18n.js), not with the charts; Ok applies it.
     let pickedLang = savedLang();
     const langSelect = () => `<select class="st-select" data-lang>${[["auto", loc("Same as the system")], ...LANGS].map(([code, name]) => `<option value="${code}" ${code === pickedLang ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>`;
+    // The proxy is kept by the server (data/proxy.json), not with the charts: Ok sends it there and it
+    // applies to the next request. Test connection tries what's typed in, before it's saved.
+    const px = { mode: "system", manual: "", saved: null, inUse: "", env: "", desktop: false, results: null, testing: false, error: "" };
+    const pxBody = () => {
+      const opt = (mode, label, hint, extra = "") => `<label class="px-opt"><input type="radio" name="pxMode" value="${mode}" data-px-mode ${px.mode === mode ? "checked" : ""}><span class="px-dot"></span><span class="px-txt"><b>${esc(label)}</b><small>${esc(hint)}</small>${extra}</span></label>`;
+      const sys = px.desktop
+        ? loc("Your computer's proxy settings. The HTTPS_PROXY environment variable comes first when it's set.")
+        : loc("The HTTPS_PROXY and HTTP_PROXY environment variables, when they're set.");
+      const manualInput = `<input class="st-input px-addr" data-px-manual value="${esc(px.manual)}" placeholder="127.0.0.1:8080, socks5://127.0.0.1:1080" spellcheck="false" autocomplete="off" ${px.mode === "manual" ? "" : "disabled"}>`;
+      const results = px.results
+        ? `<div class="px-sum">${esc(loc("{n} of {total} sources answer.", { n: px.results.filter((r) => r.ok).length, total: px.results.length }))}</div><div class="px-list">${px.results.map((r) =>
+            `<div class="px-r ${r.ok ? "ok" : "bad"}"><span class="px-st"></span><span class="px-src">${esc(r.source)}</span><span class="px-what">${esc(loc(r.what))}</span><span class="px-ms" title="${esc(r.ok ? "" : r.error || "")}">${r.ok ? esc(loc("{ms} ms", { ms: r.ms })) : r.status ? esc(loc("Error {status}", { status: r.status })) : esc(loc("No answer"))}</span></div>`).join("")}</div>`
+        : "";
+      return head(loc("Proxy")) +
+        note(esc(loc("Every request OpenWick makes to the internet goes this way: prices, news, the calendar, logos and the update check. The app's own server on this computer is never proxied."))) +
+        `<div class="px-opts">${opt("system", loc("Use system proxy"), sys)}${opt("manual", loc("Manual"), loc("An HTTP proxy as host:port, or a SOCKS5 proxy as socks5://host:port."), manualInput)}${opt("off", loc("Off"), loc("Connect directly, even when the computer has a proxy set."))}</div>` +
+        (px.error ? `<div class="px-err">${esc(px.error)}</div>` : "") +
+        `<div class="px-now">${esc(px.inUse ? loc("In use now: {proxy}", { proxy: px.inUse }) : loc("In use now: no proxy (direct connection)"))}</div>` +
+        head(loc("Test connection")) +
+        `<div class="st-row"><div class="st-label">${esc(loc("Checks which data sources answer with the choice above, before you save it."))}</div><div class="st-ctrls"><button class="btn" data-px-test ${px.testing ? "disabled" : ""}>${esc(px.testing ? loc("Testing…") : loc("Test connection"))}</button></div></div>` +
+        `<div class="px-results">${results}</div>`;
+    };
+    const pxSetting = () => ({ mode: px.mode, manual: px.manual.trim() });
+    const pxChanged = () => px.saved && (px.saved.mode !== px.mode || (px.mode === "manual" && px.saved.manual !== px.manual.trim()));
+    const pxRedraw = () => {
+      if (page !== "network") return;
+      const at = document.activeElement?.matches?.("[data-px-manual]") ? document.activeElement.selectionStart : null;
+      card.querySelector("#stBody").innerHTML = body();
+      if (at != null) {
+        const inp = card.querySelector("[data-px-manual]");
+        inp?.focus();
+        inp?.setSelectionRange(at, at);
+      }
+    };
+    api.get("/api/proxy").then((st) => {
+      Object.assign(px, { mode: st.mode, manual: st.manual || "", saved: { mode: st.mode, manual: st.manual || "" }, inUse: st.inUse || "", env: st.env || "", desktop: !!st.desktop });
+      pxRedraw();
+    }).catch(() => {});
+    const badAddress = loc("Enter the proxy as host:port, or socks5://host:port");
     const check = (key, label) => `<label class="st-check"><input type="checkbox" data-k="${key}" ${v[key] !== false ? "checked" : ""}><span class="box"></span>${label ? `<span>${esc(label)}</span>` : ""}</label>`;
     const color = (key, fallbackVar, title) => `<label class="st-swatch" title="${esc(title)}"><input type="color" data-k="${key}" value="${hex(v[key], cssVar(fallbackVar))}"></label>`;
     const select = (key, opts) => `<select class="st-select" data-k="${key}">${opts.map(([val, txt]) => `<option value="${val}" ${String(v[key]) === String(val) ? "selected" : ""}>${esc(txt)}</option>`).join("")}</select>`;
@@ -1254,6 +1299,7 @@ class App {
         note(esc(loc("Marked under the bar as D (dividend) and S (split), for UK, Japanese, German, Hong Kong and Indian stocks (the US price feed doesn't list them)."))) +
         row(check("journalMarks", loc("My trades from the Journal")), "") +
         note(esc(loc("An arrow where each trade you imported on the Journal page opened, and a dot with its result where it closed."))),
+      network: pxBody(),
       general: head(loc("Language")) + row(span(loc("Interface language")), langSelect()) +
         head(loc("Data")) + row(span(loc("Bars to load per chart")), `<input class="st-input" type="number" data-k="bars" min="200" max="20000" step="100" value="${Number(v.bars) || 3000}">`) +
         head(loc("Drawing")) + row(span(loc("After placing a drawing")), select("stayInDrawMode", [["false", loc("Back to cursor")], ["true", loc("Keep the tool")]])) +
@@ -1318,7 +1364,37 @@ class App {
     });
     card.addEventListener("change", (e) => {
       if (e.target.matches("[data-lang]")) pickedLang = e.target.value;
+      if (e.target.matches("[data-px-mode]")) {
+        px.mode = e.target.value;
+        px.error = "";
+        px.results = null;
+        pxRedraw();
+        if (px.mode === "manual") card.querySelector("[data-px-manual]")?.focus();
+      }
     }, true);
+    card.addEventListener("input", (e) => {
+      if (!e.target.matches("[data-px-manual]")) return;
+      px.manual = e.target.value;
+      if (px.error) {
+        px.error = "";
+        card.querySelector(".px-err")?.remove();
+      }
+    }, true);
+    card.addEventListener("click", async (e) => {
+      if (!e.target.closest("[data-px-test]") || px.testing) return;
+      px.testing = true;
+      px.error = "";
+      px.results = null;
+      pxRedraw();
+      try {
+        const r = await api.post("/api/proxy/test", pxSetting());
+        px.results = r.results;
+      } catch {
+        px.error = px.mode === "manual" ? badAddress : loc("The test couldn't run. Is OpenWick still running?");
+      }
+      px.testing = false;
+      pxRedraw();
+    });
     card.addEventListener("input", () => { read(); preview(); });
     card.addEventListener("change", () => { read(); preview(); });
     // Closing any way other than Ok (Cancel, ×, Esc, clicking outside) puts the old settings back.
@@ -1333,7 +1409,17 @@ class App {
       draw();
       preview();
     };
-    card.querySelector("[data-ok]").onclick = () => {
+    card.querySelector("[data-ok]").onclick = async () => {
+      if (pxChanged()) {
+        try {
+          await api.put("/api/proxy", pxSetting());
+        } catch {
+          px.error = badAddress;
+          page = this._settingsPage = "network";
+          draw();
+          return;
+        }
+      }
       read();
       const reload = v.utc !== before.utc || v.bars !== before.bars || v.corpActions !== before.corpActions;
       this._onModalClose = null;

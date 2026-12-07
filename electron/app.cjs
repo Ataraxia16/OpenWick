@@ -11,7 +11,7 @@
 //
 // electron/main.cjs starts this file: from the install folder, or from a newer version the app
 // downloaded by itself (electron/updater.cjs), in which case ROOT below is that version's folder.
-const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain, screen } = require("electron");
+const { app, BrowserWindow, Menu, dialog, shell, nativeTheme, ipcMain, screen, session, net } = require("electron");
 const { spawn } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 const fs = require("node:fs");
@@ -84,15 +84,43 @@ if (!app.requestSingleInstanceLock()) {
     }, 4000);
   }
 
+  // The proxy (Settings → Network). The server says which one to use, and Electron's own requests
+  // (the update check, and anything the window loads) follow it; the app's own server stays direct.
+  // With "Use system proxy" the server asks here for the computer's settings, URL by URL.
+  async function applyProxy(cfg) {
+    try {
+      await session.defaultSession.setProxy(cfg);
+      await session.defaultSession.closeAllConnections();
+      log(`proxy: ${cfg.mode}${cfg.proxyRules ? ` ${cfg.proxyRules}` : ""}`);
+    } catch (e) {
+      log(`proxy: ${e.message}`);
+    }
+  }
+  async function onServerMessage(m) {
+    if (m?.type === "proxy-config") {
+      const { type, ...cfg } = m;
+      await applyProxy(cfg);
+    } else if (m?.type === "proxy-resolve") {
+      let result = "";
+      try {
+        result = await session.defaultSession.resolveProxy(String(m.url));
+      } catch {
+        /* the server goes direct */
+      }
+      if (server?.connected) server.send({ type: "proxy-resolved", id: m.id, result });
+    }
+  }
+
   // Start server.js with Electron acting as plain Node. Resolves with the address it's on.
   function startServer() {
     return new Promise((resolve, reject) => {
       server = spawn(process.execPath, [path.join(ROOT, "server.js")], {
         cwd: ROOT,
         env: { ...process.env, ...dirs, ELECTRON_RUN_AS_NODE: "1", PORT: String(PORT) },
-        stdio: ["ignore", "pipe", "pipe"],
+        stdio: ["ignore", "pipe", "pipe", "ipc"],
         windowsHide: true,
       });
+      server.on("message", (m) => onServerMessage(m).catch(() => {}));
       let out = "";
       const timer = setTimeout(() => reject(new Error(`The server didn't start in 60 seconds.\n\n${out.slice(-1500)}`)), 60000);
       const onData = (b) => {
@@ -264,7 +292,7 @@ if (!app.requestSingleInstanceLock()) {
     }
     let rel = null, latest = "";
     try {
-      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { "User-Agent": "OpenWick-desktop", Accept: "application/vnd.github+json" } });
+      const r = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { "User-Agent": "OpenWick-desktop", Accept: "application/vnd.github+json" } });
       if (r.status === 404) {
         if (!quiet) dialog.showMessageBox(win, { message: "No release has been published yet.", detail: `You have OpenWick ${pkg.version}.` });
         return;
@@ -282,7 +310,7 @@ if (!app.requestSingleInstanceLock()) {
         updating = true;
         log(`downloading OpenWick ${latest}`);
         try {
-          await updater.download(UPDATES_HOME, rel, { electronMajor, onProgress: (p) => win?.setProgressBar(p < 1 ? p : -1) });
+          await updater.download(UPDATES_HOME, rel, { electronMajor, fetch: (u, o) => net.fetch(u, o), onProgress: (p) => win?.setProgressBar(p < 1 ? p : -1) });
         } finally {
           updating = false;
           win?.setProgressBar(-1);
@@ -367,6 +395,13 @@ if (!app.requestSingleInstanceLock()) {
       if (url) {
         log(`using the OpenWick already running at ${url}`);
         watchBorrowed();
+        // That server has no channel to this window: take its proxy setting once, at start.
+        try {
+          const st = await (await fetch(`${url}/api/proxy`, { signal: AbortSignal.timeout(3000) })).json();
+          if (st?.chromium?.mode) await applyProxy(st.chromium);
+        } catch {
+          /* an older server: Electron keeps the system proxy */
+        }
       } else await startServer();
     } catch (e) {
       log(e.stack || e.message);

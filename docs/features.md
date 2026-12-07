@@ -74,6 +74,7 @@ Every country gets the same pages: movers and breadth, the screener with company
 | Chart views | The dropdown next to the symbol switches the workspace to a full-screen Financials, Seasonals, News or Technicals view of that symbol, and back to Chart (or press Esc) |
 | Technicals | Three meters like the usual technical ratings: Oscillators (11), Moving averages (15) and a Summary, from Strong sell to Strong buy, on any interval from 1 minute to 1 month, with each indicator's value and vote |
 | Seasonals | Each year's path from 1 January, the average year, and a monthly returns table |
+| Network proxy | Settings → Network: Use system proxy (the default), Manual or Off. Use system proxy takes the `HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` and `NO_PROXY` environment variables when they're set, and otherwise, in the desktop app, the computer's own proxy settings. Manual takes an HTTP proxy as `host:port` or a SOCKS5 proxy as `socks5://host:port` (the proxy looks up the host names). Off connects directly. The setting covers every request OpenWick makes to the internet: Yahoo, Nasdaq, Binance and its backup sources, news, the calendar, logos, alert webhooks and the desktop app's update check. A change applies to the next request, with no restart. The app's own server on 127.0.0.1 is never proxied. Test connection runs the same checks as `npm run doctor` with the choice on screen, before it's saved, and lists which sources answer. Kept in `data/proxy.json` |
 | Also | Compare symbols, log scale, chart image download, CSV export of bars and indicator values, light and dark themes |
 
 ## Where the data comes from
@@ -93,4 +94,4 @@ All free and public, with automatic fallbacks:
 | News | Each country's market feeds (listed under News above), Google News for single companies and to top up thin feeds, Cointelegraph and Decrypt for crypto | Wall Street stories in the Indian feeds are left out unless they mention India |
 | Economic calendar | Forex Factory's weekly calendar for the week's data, and dates worked out locally for central banks and expiries | The weekly feed only covers this week and rate-limits if asked too often. Update `lib/world-calendar.js` and `lib/india-calendar.js` when the central banks, NSE and RBI publish the next year's dates |
 
-`npm run doctor` tells you which sources work from your connection.
+`npm run doctor` tells you which sources work from your connection, through the proxy set in Settings → Network. Test connection on that page runs the same checks inside the app.

@@ -3,6 +3,12 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
+## Unreleased
+
+### Added
+
+- **A network proxy setting.** Settings → Network offers Use system proxy (the default), Manual (an HTTP proxy as `host:port`, or a SOCKS5 proxy as `socks5://host:port`) and Off. It covers every request OpenWick makes to the internet: prices, news, the calendar, logos and the desktop app's update check. A change applies straight away, with no restart, and Test connection shows which data sources answer before you save. The `HTTPS_PROXY` environment variable still works, now on every supported Node version.
+
 ## v0.4.3
 
 ### Fixed

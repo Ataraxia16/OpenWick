@@ -14,6 +14,9 @@ import * as store from "../lib/store.js";
 import { LISTS_OUT, listPath } from "../lib/list-files.js";
 
 import { FUND_TYPES, pickFundamentals } from "../lib/fund-fetch.js";
+import { installProxy } from "../lib/proxy.js";
+
+installProxy(); // Settings → Network (passed on by the server when it starts this script)
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = LISTS_OUT;
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36";
