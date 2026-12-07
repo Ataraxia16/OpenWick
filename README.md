@@ -20,6 +20,10 @@
   <a href="https://openwick.netlify.app">Website</a>
 </p>
 
+<p align="center">
+  <b>English</b> · <a href="docs/README.zh-CN.md">简体中文</a> · <a href="docs/README.ja.md">日本語</a> · <a href="docs/README.es.md">Español</a> · <a href="docs/README.pt-BR.md">Português</a>
+</p>
+
 ![OpenWick in use: four markets on synced charts, one chart with its indicators, a market heatmap, the screener and the trade journal](docs/screenshots/demo.gif)
 
 OpenWick is a charting app for traders and investors. It works for the **US, UK, Germany, Japan, Hong Kong and India**, plus crypto.
