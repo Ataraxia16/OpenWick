@@ -21,7 +21,7 @@ import { SessionLayer } from "./sessions.js";
 import { StdDevChannel } from "./std-channel.js";
 import { askText } from "./dialog.js";
 import { openChartMenu, closeChartMenu } from "./chart-menu.js";
-import { exchangeOf, sessionNow, barCloseIn as sessionBarCloseIn } from "../lib/markets.js";
+import { exchangeOf, sessionNow, barCloseIn as sessionBarCloseIn, extendedOk, dayShift, sessionPhase } from "../lib/markets.js";
 import { journalMarkers } from "./journal-marks.js";
 import { loc, locx } from "./i18n.js";
 
@@ -48,9 +48,9 @@ export const CHART_TYPES = [
 const PRICE_ONLY = ["renko", "linebreak", "kagi", "pnf"];
 // Whether the exchange a symbol trades on is open now (NSE 09:15-15:30 IST, New York 09:30-16:00…;
 // public/lib/markets.js has them all). False for 24-hour markets, which poll on their own pace.
-const exchangeOpen = (symbol) => {
+const exchangeOpen = (symbol, ext = false) => {
   const ex = exchangeOf(symbol);
-  return !!ex && sessionNow(ex).open;
+  return !!ex && sessionNow(ex, Date.now(), ext).open;
 };
 
 // Charts refreshing by polling; when the window comes back into view they refresh at once.
@@ -480,10 +480,11 @@ export class ChartPane {
       // Indian stocks and indices (Yahoo) on daily and longer: show a year at once, then fetch the
       // rest of the history in the background. On a slow line the full history can take 10-20 s.
       const quick = exchange(this.cfg.symbol) === "YAHOO" && limit > 400 && !isIntraday(this.cfg.tf);
-      const r = await api.candles(this.cfg.symbol, this.cfg.tf, quick ? 240 : limit);
+      const r = await api.candles(this.cfg.symbol, this.cfg.tf, quick ? 240 : limit, this.extOn());
       if (token !== this.loadToken) return;
       this.cfg.symbol = r.symbol;
       this.provider = r.provider;
+      this.extBars = !!r.ext; // the bars include pre-market and after hours (sessions.js shades them)
       this.notes = r.notes || [];
       this.events = r.events || [];
       this.bars = r.candles;
@@ -515,7 +516,7 @@ export class ChartPane {
   // The rest of the history, added on the left without moving the view.
   async loadMore(token, limit) {
     try {
-      const r = await api.candles(this.cfg.symbol, this.cfg.tf, limit);
+      const r = await api.candles(this.cfg.symbol, this.cfg.tf, limit, this.extOn());
       if (token !== this.loadToken || this.replay || r.candles.length <= this.bars.length) return;
       const ts = this.chart.timeScale();
       const prev = ts.getVisibleLogicalRange();
@@ -539,7 +540,7 @@ export class ChartPane {
       this.cfg.compare.map(async (sym) => {
         try {
           this.compareData[sym] = (
-            await api.candles(sym, this.cfg.tf, this.app.settings.bars || 3000)
+            await api.candles(sym, this.cfg.tf, this.app.settings.bars || 3000, this.extOn())
           ).candles;
         } catch {
           this.compareData[sym] = [];
@@ -676,12 +677,14 @@ export class ChartPane {
   // (source "ind:<uid>:<output>"), or on a higher timeframe mapped back without look-ahead.
   computeIndicator(ind, bars) {
     const src = String(ind.params?.source || "");
+    // Indicators that start again each day read a US intraday bar's day in New York.
+    const shift = (tf) => dayShift(this.cfg.symbol, isIntraday(tf));
     if (BY_ID[ind.id]?.fundamental) {
       // Company figures (Fundamentals): fetched once per symbol, then drawn.
       const f = this.app.companyFigures(this.cfg.symbol, () => this.render(false));
       if (!f) return { pending: true };
       if (f.error) return { error: f.error };
-      return compute(ind.id, bars, { ...ind.params, _fin: f });
+      return compute(ind.id, bars, { ...ind.params, _fin: f, _dayShift: shift(this.cfg.tf) });
     }
     if (ind.tf && ind.tf !== this.cfg.tf) {
       const h = this.mtf[ind.tf];
@@ -694,7 +697,7 @@ export class ChartPane {
         hb = hb.filter((x, j) => (j + 1 < hb.length ? hb[j + 1].time : x.time + hs) <= cEnd);
       }
       if (!hb.length) return {};
-      const res = compute(ind.id, hb, src.startsWith("ind:") ? { ...ind.params, source: "close" } : ind.params);
+      const res = compute(ind.id, hb, { ...ind.params, ...(src.startsWith("ind:") ? { source: "close" } : {}), _dayShift: shift(ind.tf) });
       return mapToChart(res, hb, ind.tf, bars, this.cfg.tf);
     }
     if (src.startsWith("ind:")) {
@@ -702,9 +705,9 @@ export class ChartPane {
       const vals = this.indResults[uid]?.[key];
       if (!Array.isArray(vals)) return { error: locx("Its source indicator is missing") };
       const synth = bars.map((x, i) => { const v = vals[i]; return { ...x, open: v, high: v, low: v, close: v }; });
-      return compute(ind.id, synth, { ...ind.params, source: "close" });
+      return compute(ind.id, synth, { ...ind.params, source: "close", _dayShift: shift(this.cfg.tf) });
     }
-    return compute(ind.id, bars, ind.params);
+    return compute(ind.id, bars, { ...ind.params, _dayShift: shift(this.cfg.tf) });
   }
 
   async loadMtf(tf) {
@@ -713,7 +716,7 @@ export class ChartPane {
     this.mtfLoading[tf] = true;
     try {
       if (parseTf(tf).seconds < parseTf(this.cfg.tf).seconds) throw new Error(`Pick a timeframe at or above the chart's (${this.cfg.tf})`);
-      const r = await api.candles(this.cfg.symbol, tf, 2000);
+      const r = await api.candles(this.cfg.symbol, tf, 2000, this.extOn() && isIntraday(tf));
       this.mtf[tf] = { bars: r.candles, at: Date.now() };
     } catch (e) {
       this.mtf[tf] = { error: e.message, at: Date.now() };
@@ -767,7 +770,8 @@ export class ChartPane {
       }
       if (res.sessionProfile) {
         const sp = new SessionVolumeProfile(this, res.sessionProfile);
-        sp.keyOf = periodKey;
+        const shift = dayShift(this.cfg.symbol, this.isIntradayChart());
+        sp.keyOf = (t, per) => periodKey(t, per, shift);
         sp.tfSeconds = parseTf(this.cfg.tf).seconds;
         this.main.attachPrimitive(sp);
         this.vpPrims.push(sp);
@@ -945,6 +949,11 @@ export class ChartPane {
     const market = this.app.panels?.marketOf?.(sym) || this.provider || exchange(sym);
     const name = `${label} · ${this.cfg.tf} · ${market}`;
     let html = `<div class="row"><span class="title" data-act="symbol">${esc(name)}</span>`;
+    // Extended hours (US stocks, intraday): pre-market and after-hours bars, on unless turned off.
+    if (this.canExt()) {
+      const on = this.extOn();
+      html += `<button class="lg-ext ${on ? "on" : ""}" data-act="ext" aria-pressed="${on}" title="${esc(on ? loc("Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.") : loc("Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too."))}">${loc("Ext")}</button>`;
+    }
     // Settings → Status line decides which parts show.
     const stl = this.app.settings;
     if (b && (stl.legendOhlc !== false || stl.legendChange !== false))
@@ -1004,6 +1013,7 @@ export class ChartPane {
         return this.app.persist();
       }
       if (act === "symbol") return this.app.openSymbolSearch();
+      if (act === "ext") return this.toggleExt();
       if (act === "rmcompare") {
         this.cfg.compare = this.cfg.compare.filter(
           (s) => s !== btn.closest("[data-compare]").dataset.compare,
@@ -1689,7 +1699,7 @@ export class ChartPane {
     // A chart with no new candle for 30 minutes isn't trading (a holiday): no need to hurry.
     const last = this.bars.at(-1);
     const moving = last && Date.now() / 1000 - (last.time + parseTf(this.cfg.tf).seconds) < 1800;
-    if (!crypto && moving && ["YAHOO", "US"].includes(exchange(this.cfg.symbol)) && exchangeOpen(this.cfg.symbol)) {
+    if (!crypto && moving && ["YAHOO", "US"].includes(exchange(this.cfg.symbol)) && exchangeOpen(this.cfg.symbol, this.extOn())) {
       const panes = this.app.panes?.length || 1;
       ms = panes <= 2 || this.app.active === this ? 2500 : 5000;
     }
@@ -1700,7 +1710,7 @@ export class ChartPane {
     const tick = async () => {
       const id = this.liveTimer;
       try {
-        const r = await api.candles(this.cfg.symbol, this.cfg.tf, 5);
+        const r = await api.candles(this.cfg.symbol, this.cfg.tf, 5, this.extOn());
         if (this.liveTimer !== id) return; // the chart changed symbol or stopped meanwhile
         this.pollFails = 0;
         this.merge(r.candles);
@@ -1741,7 +1751,9 @@ export class ChartPane {
     }
     if (!changed) return;
     const last = this.bars.at(-1);
-    this.app.onPrice(this.cfg.symbol, last.close);
+    // The watchlist and the details panel show the regular session's price and change, so a
+    // pre-market or after-hours trade stays on the chart.
+    if (!this.extBars || sessionPhase("US", last.time) === "regular") this.app.onPrice(this.cfg.symbol, last.close);
     const simple = [
       "candles",
       "hollow",
@@ -1886,6 +1898,20 @@ export class ChartPane {
     return canvas;
   }
 
+  // ---------- extended hours (US stocks) ----------
+  // The Ext toggle shows on US stocks' intraday charts; it's on unless this chart turned it off.
+  canExt() {
+    return extendedOk(this.cfg.symbol) && isIntraday(this.cfg.tf);
+  }
+  extOn() {
+    return this.canExt() && this.cfg.ext !== false;
+  }
+  toggleExt() {
+    this.cfg.ext = !this.extOn();
+    this.app.persist();
+    this.load({ keepView: true });
+  }
+
   // ---------- countdown to bar close (next to the last price on the price scale) ----------
   // Stocks and indices count down within their exchange's hours (NSE 09:15–15:30 IST, Tokyo with
   // its lunch break…) and show nothing while it's closed; crypto and forex count down around the clock.
@@ -1894,7 +1920,7 @@ export class ChartPane {
     if (!tf || this.replay || !this.shown.length) return null;
     const ex = exchange(this.cfg.symbol);
     const market = exchangeOf(this.cfg.symbol);
-    if (market) return sessionBarCloseIn(market, tf, nowSec);
+    if (market) return sessionBarCloseIn(market, tf, nowSec, this.extOn());
     if (ex === "CSV" || ex === "SPREAD") return null;
     if (tf === 604800) return Math.floor((nowSec - 345600) / 604800) * 604800 + 345600 + 604800 - nowSec; // weeks start Monday 00:00 UTC
     if (tf > 604800) {

@@ -1811,4 +1811,7 @@ export default {
   "Moss": "이끼",
   "Paper": "종이",
   "Chalk": "분필",
+  "Ext": "시간외",
+  "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "시간외 거래 표시 중: 프리마켓 04:00–09:30, 애프터마켓 16:00–20:00(뉴욕 시간). 클릭하면 정규장만 표시합니다.",
+  "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "정규장만 표시 중. 클릭하면 프리마켓(04:00–09:30)과 애프터마켓(16:00–20:00) 캔들도 표시합니다.",
 };

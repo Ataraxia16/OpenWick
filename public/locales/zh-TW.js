@@ -1811,4 +1811,7 @@ export default {
   "Moss": "苔綠",
   "Paper": "紙張",
   "Chalk": "粉筆",
+  "Ext": "盤前盤後",
+  "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "顯示盤前盤後：盤前 04:00–09:30，盤後 16:00–20:00（紐約時間）。點擊只顯示常規交易時段。",
+  "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "僅顯示常規交易時段。點擊同時顯示盤前（04:00–09:30）和盤後（16:00–20:00）的 K 線。",
 };

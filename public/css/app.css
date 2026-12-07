@@ -381,6 +381,23 @@ select.tb {
   pointer-events: auto;
   cursor: pointer;
 }
+/* Extended hours on a US stock's intraday chart: a small toggle after the symbol. */
+.legend .lg-ext {
+  pointer-events: auto;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--chart-border);
+  border-radius: 4px;
+  background: var(--chart-bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+}
+.legend .lg-ext:hover { color: var(--text); background: var(--hover); }
+.legend .lg-ext.on { color: var(--accent); border-color: var(--accent); }
 .legend .ohlc span {
   margin-right: 6px;
 }

@@ -1,8 +1,9 @@
-// Intraday chart background: a dashed line where each new trading day starts, and (on 24-hour
-// markets such as crypto and forex) a light band over the trading hours of the country picked in
-// the top bar (NSE 09:15–15:30 IST for India, New York 09:30–16:00 for the US…) on weekdays.
+// Intraday chart background: a dashed line where each new trading day starts, (on 24-hour markets
+// such as crypto and forex) a light band over the trading hours of the country picked in the top
+// bar (NSE 09:15–15:30 IST for India, New York 09:30–16:00 for the US…) on weekdays, and (US stocks
+// with extended hours) a light shade over the pre-market and after-hours bars.
 // Drawn behind the candles as a Lightweight Charts series primitive.
-import { exchangeOf, localTime, EXCHANGES } from "../lib/markets.js";
+import { exchangeOf, localTime, EXCHANGES, sessionPhase } from "../lib/markets.js";
 import { homeExchange } from "./country.js";
 
 export class SessionLayer {
@@ -32,7 +33,8 @@ export class SessionLayer {
     const market = exchangeOf(p.cfg.symbol);
     const band = EXCHANGES[homeExchange()];
     const showBand = s.nseHours === true && !market && !/^(CSV|SPREAD):/.test(p.cfg.symbol);
-    if (!showSep && !showBand) return;
+    const showExt = !!p.extBars && market === "US";
+    if (!showSep && !showBand && !showExt) return;
     const ts = p.chart.timeScale();
     const range = ts.getVisibleLogicalRange();
     if (!range) return;
@@ -48,6 +50,23 @@ export class SessionLayer {
       return lt.day >= 1 && lt.day <= 5 && band.sessions.some(([a, b]) => lt.mins >= a && lt.mins < b);
     };
     ctx.save();
+    // The text colour, faintly, so the shade reads in any theme without colouring the chart.
+    const shadeRuns = (inside, color, alpha) => {
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha;
+      let start = null;
+      for (let i = from; i <= to + 1; i++) {
+        const on = i <= to && inside(bars[i].time);
+        if (on && start == null) start = i;
+        if (!on && start != null) {
+          const x1 = (x(start) ?? 0) - half, x2 = (x(i - 1) ?? 0) + half;
+          ctx.fillRect(x1, 0, x2 - x1, size.height);
+          start = null;
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+    if (showExt) shadeRuns((t) => sessionPhase("US", t) !== "regular", css("--text") || "#888", 0.045);
     if (showBand) {
       ctx.fillStyle = css("--accent-soft") || "rgba(255,255,255,.06)";
       ctx.globalAlpha = 0.45;

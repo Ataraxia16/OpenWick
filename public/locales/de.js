@@ -1811,4 +1811,7 @@ export default {
   "Moss": "Moos",
   "Paper": "Papier",
   "Chalk": "Kreide",
+  "Ext": "Ext",
+  "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "Verlängerter Handel sichtbar: vorbörslich 04:00–09:30 und nachbörslich 16:00–20:00 New Yorker Zeit. Klicken, um nur die reguläre Sitzung zu zeigen.",
+  "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "Nur die reguläre Sitzung. Klicken, um auch vorbörsliche (04:00–09:30) und nachbörsliche (16:00–20:00) Kerzen zu zeigen.",
 };

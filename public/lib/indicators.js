@@ -418,8 +418,12 @@ function swma(src) {
   );
 }
 
-// Period key used by VWAP resets and pivot points. Times are UTC seconds.
-export function periodKey(t, period) {
+// Period key used by VWAP resets and pivot points. Times are UTC seconds, moved by `shift` first:
+// a US intraday chart's day is its New York date (markets.js dayShift), so an after-hours bar at
+// 19:00 New York in winter (00:00 UTC) stays in its own day. compute() sets the shift it's given.
+let currentShift = 0;
+export function periodKey(t, period, shift = currentShift) {
+  t += shift;
   const d = new Date(t * 1000);
   if (period === "day")
     return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}`;
@@ -3037,11 +3041,19 @@ export function defaults(id) {
 }
 
 // Compute an indicator. Unknown params fall back to defaults; returns { outputKey: number[] , markers?, barColors? }.
+// `params._dayShift` (or `bars.dayShift`) is where the trading day starts, for indicators that
+// start again each day (see periodKey).
 export function compute(id, bars, params = {}) {
   const def = BY_ID[id];
   if (!def) throw new Error(`Unknown indicator: ${id}`);
   const p = { ...defaults(id), ...params };
-  return def.calc(bars, p, ta);
+  const before = currentShift;
+  currentShift = Number(params._dayShift ?? bars?.dayShift ?? before) || 0;
+  try {
+    return def.calc(bars, p, ta);
+  } finally {
+    currentShift = before;
+  }
 }
 
 // The custom indicator format (docs/custom-indicators.md), checked before an indicator loads, so a

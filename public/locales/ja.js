@@ -1811,4 +1811,7 @@ export default {
   "Moss": "モス",
   "Paper": "ペーパー",
   "Chalk": "チョーク",
+  "Ext": "時間外",
+  "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "時間外取引を表示中：プレマーケット 04:00–09:30、アフターアワー 16:00–20:00（ニューヨーク時間）。クリックすると通常取引時間のみ表示します。",
+  "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "通常取引時間のみ。クリックするとプレマーケット（04:00–09:30）とアフターアワー（16:00–20:00）の足も表示します。",
 };

@@ -3,7 +3,7 @@
 import { countryCode, PICKS, placeName } from "./country.js";
 import { loc, locx } from "./i18n.js";
 import { currencyOf } from "./currency.js";
-import { exchangeOf } from "../lib/markets.js";
+import { exchangeOf, dayShift } from "../lib/markets.js";
 import {
   api,
   download,
@@ -32,7 +32,7 @@ import {
   EXAMPLE_STRATEGIES,
   magnifierTf,
 } from "../lib/backtest.js";
-import { parseTf } from "../lib/series.js";
+import { parseTf, isIntraday } from "../lib/series.js";
 import { PRICE, OP_LABEL, outputsOf, ruleHtml, bindRules, readRules, compileRules, toOperand, defaultRule } from "./rules.js";
 import { ask, askText } from "./dialog.js";
 
@@ -713,9 +713,15 @@ export function initPanels(app) {
       const c = compileRules({ rules: rs });
       try {
         const watchlist = card.querySelector("#aScope").value;
+        // Pre-market and after-hours bars count when the chart it's set on shows them (US stocks,
+        // intraday). Any other symbol follows the default, on; the server ignores it where it
+        // doesn't apply.
+        const aSym = card.querySelector("#aSym").value.trim();
+        const ext = !(app.active && aSym === app.active.cfg.symbol && !app.active.extOn());
         await api.post("/api/alerts", {
-          symbol: card.querySelector("#aSym").value.trim(),
+          symbol: aSym,
           watchlist: watchlist || undefined,
+          ext,
           tf: card.querySelector("#aTf").value.trim(),
           left: c.rules[0].left,
           op: c.rules[0].op,
@@ -1040,7 +1046,9 @@ export function initPanels(app) {
     if (!strat.entryLong.length && !strat.entryShort.length)
       return app.toast(loc("Add at least one entry condition."), "err");
     try {
-      const bars = p.replay ? p.bars.slice(0, p.replay.index + 1) : p.bars;
+      const bars = p.replay ? p.bars.slice(0, p.replay.index + 1) : p.bars.slice();
+      // Indicators that start again each day read a US intraday bar's day in New York.
+      bars.dayShift = dayShift(p.cfg.symbol, isIntraday(p.cfg.tf));
       let subBars = null;
       if (strat.intrabar === "magnifier") {
         const sec = parseTf(p.cfg.tf).seconds;
@@ -1049,7 +1057,7 @@ export function initPanels(app) {
         else {
           app.toast(loc("Loading {tf} bars for the bar magnifier…", { tf: m.tf }));
           const span = bars.at(-1).time - bars[0].time + sec;
-          const r = await api.candles(p.cfg.symbol, m.tf, Math.ceil(span / m.seconds) + 10);
+          const r = await api.candles(p.cfg.symbol, m.tf, Math.ceil(span / m.seconds) + 10, p.extOn());
           subBars = r.candles.filter((c) => c.time >= bars[0].time && c.time < bars.at(-1).time + sec);
         }
       }

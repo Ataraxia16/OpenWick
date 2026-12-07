@@ -40,10 +40,12 @@ export const api = {
   put: (u, b) => req("PUT", u, b ?? {}),
   patch: (u, b) => req("PATCH", u, b ?? {}),
   del: (u) => req("DELETE", u),
-  candles: (symbol, tf, limit = 3000) =>
+  // `ext`: a US stock's pre-market and after-hours bars too (intraday only; the server ignores it
+  // elsewhere).
+  candles: (symbol, tf, limit = 3000, ext = false) =>
     req(
       "GET",
-      `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(tf)}&limit=${limit}`,
+      `/api/candles?symbol=${encodeURIComponent(symbol)}&tf=${encodeURIComponent(tf)}&limit=${limit}${ext ? "&ext=1" : ""}`,
     ),
   quotes: (symbols) =>
     req("GET", `/api/quotes?symbols=${encodeURIComponent(symbols.join(","))}`),

@@ -1811,4 +1811,7 @@ export default {
   "Moss": "Musgo",
   "Paper": "Papel",
   "Chalk": "Giz",
+  "Ext": "Ext",
+  "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "Horário estendido visível: pré-mercado 04:00–09:30 e pós-mercado 16:00–20:00, horário de Nova York. Clique para ver só o pregão regular.",
+  "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "Só o pregão regular. Clique para ver também os candles do pré-mercado (04:00–09:30) e do pós-mercado (16:00–20:00).",
 };

@@ -1811,4 +1811,7 @@ export default {
   "Moss": "Mousse",
   "Paper": "Papier",
   "Chalk": "Craie",
+  "Ext": "Ext",
+  "Extended hours shown: pre-market 04:00–09:30 and after hours 16:00–20:00 New York time. Click to show the regular session only.": "Horaires étendus affichés : pré-ouverture 04:00–09:30 et après-clôture 16:00–20:00, heure de New York. Cliquez pour n'afficher que la séance régulière.",
+  "Regular session only. Click to show pre-market (04:00–09:30) and after-hours (16:00–20:00) bars too.": "Séance régulière uniquement. Cliquez pour afficher aussi les bougies de pré-ouverture (04:00–09:30) et d'après-clôture (16:00–20:00).",
 };

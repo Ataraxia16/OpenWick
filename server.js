@@ -353,7 +353,7 @@ async function handle(req, res) {
       return send(
         res,
         200,
-        await data.getCandles(q.symbol, q.tf || "1D", q.limit),
+        await data.getCandles(q.symbol, q.tf || "1D", q.limit, { ext: q.ext === "1" }),
       );
     // The indices whose member stocks we know (for breadth and movers within an index).
     // ?country=US (GB, JP, DE, HK) for another country's; India's otherwise.

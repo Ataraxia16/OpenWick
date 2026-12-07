@@ -36,11 +36,12 @@ export function bucketStart(t, tf) {
 }
 
 // Merge bars into a larger timeframe. Bars must be sorted ascending.
-export function resample(bars, tf) {
+// `bucket(t)` can line bars up another way (US stocks: with each session's start, markets.js).
+export function resample(bars, tf, bucket = null) {
   const out = [];
   let cur = null;
   for (const b of bars) {
-    const start = bucketStart(b.time, tf);
+    const start = bucket ? bucket(b.time) : bucketStart(b.time, tf);
     if (!cur || cur.time !== start) {
       cur = {
         time: start,
