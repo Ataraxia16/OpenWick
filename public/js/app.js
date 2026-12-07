@@ -5,6 +5,7 @@ import { firstRun, openSetup } from "./first-run.js";
 import { api, download, esc, fmtPrice, ticker, exchange, TAB_ID } from "./api.js";
 import { ChartPane, CHART_TYPES, newUid } from "./chart.js";
 import { TOOLS, TOOL_BY_ID, TOOL_GROUPS } from "./drawings.js";
+import { defaultFor } from "./draw-styles.js";
 import {
   INDICATORS,
   BY_ID,
@@ -535,12 +536,20 @@ class App {
     }, { once: true }));
   }
 
+  // Drawing styles (draw-styles.js): the saved ones per tool, and the look a new drawing starts with.
+  drawStyles() {
+    return (this.state.drawStyles ||= {});
+  }
+  newDrawingStyle(tool) {
+    return defaultFor(this.drawStyles(), tool);
+  }
+
   getDrawings(symbol) {
     return structuredClone(this.state.drawings[symbol] || []);
   }
   saveDrawings(symbol, items) {
     this.state.drawings[symbol] = items.map(
-      ({ id, type, points, text, color, rr, width, dash, hidden, locked }) => ({
+      ({ id, type, points, text, color, rr, width, dash, levels, hidden, locked }) => ({
         id,
         type,
         points,
@@ -549,6 +558,7 @@ class App {
         rr,
         ...(width ? { width } : {}),
         ...(dash && dash !== "solid" ? { dash } : {}),
+        ...(Array.isArray(levels) && levels.length ? { levels: [...levels] } : {}),
         ...(hidden ? { hidden: true } : {}),
         ...(locked ? { locked: true } : {}),
       }),

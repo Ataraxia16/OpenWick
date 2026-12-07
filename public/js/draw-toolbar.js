@@ -1,8 +1,11 @@
 // The small toolbar that floats above a selected drawing: colour, line thickness, line style,
-// edit text (notes), alert (lines), lock, clone and delete. One per chart; it follows the drawing
+// Fibonacci levels, style templates (draw-styles.js), edit text (notes), alert (lines), lock, clone
+// and delete. One per chart; it follows the drawing
 // as the chart scrolls and hides while a drawing is being made or dragged.
-import { colorOf, DASHES } from "./drawings.js";
+import { colorOf, DASHES, TOOL_BY_ID } from "./drawings.js";
+import { LEVEL_TOOLS, levelsOf, levelsText, parseLevels, styleOf, applyStyle, resetStyle, sameStyle, templatesFor, saveTemplate, deleteTemplate, defaultFor, setDefault } from "./draw-styles.js";
 import { askText } from "./dialog.js";
+import { esc } from "./api.js";
 import { loc, locx } from "./i18n.js";
 
 const PALETTE = [
@@ -26,6 +29,9 @@ const ICONS = {
   unlock: svg('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>'),
   clone: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'),
   del: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
+  levels: svg('<path d="M4 5h16M4 10h16M4 14h16M4 19h16" stroke-dasharray="2 2"/><path d="M8 3v18"/>'),
+  style: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.8 0-1 .8-1.6 1.8-1.6h2.2a3.7 3.7 0 0 0 3.7-3.7C20.5 6.6 16.7 3.5 12 3.5z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7.3" r="1.1"/><circle cx="14.5" cy="7.3" r="1.1"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
 };
 const lineIcon = (w, dash) =>
   `<svg viewBox="0 0 24 24" class="dtb-line"><path d="M3 12h18" style="stroke-width:${w}" stroke-dasharray="${(DASHES[dash] || []).map((v) => v * 1.3).join(" ")}" stroke-linecap="butt"/></svg>`;
@@ -61,7 +67,7 @@ export class DrawToolbar {
     if (!d || d.hidden || p.drawings.temp || p.dragging || p.app.tool !== "cursor" || !p.drawings.items.includes(d)) return this.hide();
     const box = p.drawings.boxOf(d);
     if (!box) return this.hide();
-    const key = `${d.id}|${colorOf(d)}|${d.width || ""}|${d.dash || ""}|${d.locked ? 1 : 0}`;
+    const key = `${d.id}|${colorOf(d)}|${d.width || ""}|${d.dash || ""}|${d.levels || ""}|${d.locked ? 1 : 0}`;
     if (key !== this.key || this.item !== d) {
       this.item = d;
       this.key = key;
@@ -85,6 +91,8 @@ export class DrawToolbar {
     this.bar.innerHTML =
       btn("color", `<span class="dtb-swatch" style="background:${colorOf(d)}"></span>`, loc("Colour")) +
       (stroke ? btn("width", lineIcon(d.width || 1.5, "solid"), loc("Line thickness")) + btn("dash", lineIcon(2, d.dash || "solid"), loc("Line style")) : "") +
+      (LEVEL_TOOLS.has(d.type) ? btn("levels", ICONS.levels, loc("Fibonacci levels")) : "") +
+      btn("style", ICONS.style, loc("Style templates")) +
       (d.type === "text" ? btn("text", ICONS.text, loc("Edit text")) : "") +
       (LINE_TYPES.has(d.type) ? btn("alert", ICONS.alert, loc("Add alert on this line")) : "") +
       '<span class="dtb-sep"></span>' +
@@ -100,10 +108,13 @@ export class DrawToolbar {
   }
 
   async onClick(e) {
-    const b = e.target.closest("[data-act],[data-set]");
     const d = this.item;
-    if (!b || !d) return;
+    if (!d) return;
     const p = this.pane;
+    if (e.target.closest(".dtb-pop[data-kind=style]")) return this.onStyleClick(e);
+    if (e.target.closest(".dtb-pop[data-kind=levels]")) return this.onLevelsClick(e);
+    const b = e.target.closest("[data-act],[data-set]");
+    if (!b) return;
     if (b.dataset.set) {
       const [k, v] = b.dataset.set.split(":");
       if (k === "color") d.color = v;
@@ -113,7 +124,7 @@ export class DrawToolbar {
       return this.save();
     }
     const act = b.dataset.act;
-    if (["color", "width", "dash"].includes(act)) return this.togglePop(act, b);
+    if (["color", "width", "dash", "levels", "style"].includes(act)) return this.togglePop(act, b);
     this.closePop();
     if (act === "text") {
       const t = await askText(loc("Note text:"), d.text || "", { ok: loc("Done") });
@@ -154,8 +165,24 @@ export class DrawToolbar {
       pop.innerHTML = WIDTHS.map((w) => `<button data-set="width:${w}" class="row ${Math.round(d.width || 1.5) === w ? "on" : ""}">${lineIcon(w, "solid")}<span>${w}px</span></button>`).join("");
     if (kind === "dash")
       pop.innerHTML = STYLES.map(([v, l]) => `<button data-set="dash:${v}" class="row ${(d.dash || "solid") === v ? "on" : ""}">${lineIcon(2, v)}<span>${loc(l)}</span></button>`).join("");
+    if (kind === "levels")
+      pop.innerHTML = `<div class="dtb-h">${esc(loc("Fibonacci levels"))}</div>` +
+        `<input class="dtb-lv" value="${esc(levelsText(levelsOf(d)))}" spellcheck="false" aria-label="${esc(loc("Fibonacci levels"))}">` +
+        `<div class="dtb-hint">${esc(loc("Numbers separated by commas, like 0, 0.5, 0.618, 1. Up to 24."))}</div><div class="dtb-err"></div>` +
+        `<div class="dtb-btns"><button data-lv="std">${esc(loc("Standard levels"))}</button><button data-lv="ok" class="primary">${esc(loc("Apply"))}</button></div>`;
+    if (kind === "style") pop.innerHTML = this.styleMenu(d);
     this.el.appendChild(pop);
     pop.style.left = `${anchor.offsetLeft}px`;
+    const lv = pop.querySelector(".dtb-lv");
+    if (lv) {
+      lv.focus();
+      lv.select();
+      lv.onkeydown = (ev) => {
+        if (ev.key === "Enter") pop.querySelector('[data-lv="ok"]').click();
+        if (ev.key === "Escape") this.closePop();
+        ev.stopPropagation();
+      };
+    }
     const input = pop.querySelector('input[type="color"]');
     if (input)
       input.oninput = (e) => {
@@ -167,6 +194,85 @@ export class DrawToolbar {
       if (!this.el.contains(ev.target)) this.closePop();
     };
     setTimeout(() => document.addEventListener("mousedown", this.offPop), 0);
+  }
+
+  // The style templates menu: this tool's saved styles, then save, default and reset.
+  styleMenu(d) {
+    const book = this.pane.app.drawStyles();
+    const list = templatesFor(book, d.type);
+    this.tplNames = list.map(([n]) => n);
+    const mine = styleOf(d), def = defaultFor(book, d.type);
+    const hasDefault = Object.keys(def).length > 0;
+    const row = (attr, label, on = false) => `<button ${attr} class="row ${on ? "on" : ""}"><span>${esc(label)}</span>${on ? ICONS.check : ""}</button>`;
+    return `<div class="dtb-h">${esc(loc("Styles for {tool}", { tool: loc(TOOL_BY_ID[d.type]?.label || d.type) }))}</div>` +
+      (list.length
+        ? list.map(([name, st], i) => `<div class="dtb-tpl">${row(`data-tpl="${i}"`, name, sameStyle(st, mine))}<button data-tpl-del="${i}" class="dtb-x" title="${esc(loc("Delete this style"))}">${svg('<path d="M7 7l10 10M17 7L7 17"/>')}</button></div>`).join("")
+        : `<div class="dtb-empty">${esc(loc("No saved styles for this tool yet."))}</div>`) +
+      '<div class="dtb-hr"></div>' +
+      row('data-sty="save"', loc("Save this style…")) +
+      row('data-sty="default"', loc("Use this style for new drawings"), hasDefault && sameStyle(def, mine)) +
+      row('data-sty="reset"', loc("Reset to the standard look")) +
+      (hasDefault ? row('data-sty="nodefault"', loc("New drawings: back to the standard look")) : "");
+  }
+
+  async onStyleClick(e) {
+    const d = this.item, app = this.pane.app, book = app.drawStyles();
+    const tpl = e.target.closest("[data-tpl]"), del = e.target.closest("[data-tpl-del]"), act = e.target.closest("[data-sty]")?.dataset.sty;
+    const nameAt = (el, k) => this.tplNames?.[Number(el.dataset[k])];
+    if (del) {
+      deleteTemplate(book, d.type, nameAt(del, "tplDel"));
+      app.persist();
+      this.pop.innerHTML = this.styleMenu(d);
+      return;
+    }
+    if (tpl) {
+      const st = book[d.type]?.templates?.[nameAt(tpl, "tpl")];
+      this.closePop();
+      if (st) applyStyle(d, st);
+      return this.save();
+    }
+    if (!act) return;
+    this.closePop();
+    if (act === "save") {
+      const name = await askText(loc("Name for this style:"), "", { ok: loc("Save"), field: { max: 60, placeholder: loc("For example: Support, thick red") } });
+      if (!name?.trim()) return;
+      saveTemplate(book, d.type, name, styleOf(d));
+      app.persist();
+      return app.toast(loc("Style saved. Pick it from this menu on any drawing made with this tool."));
+    }
+    if (act === "default") {
+      setDefault(book, d.type, styleOf(d));
+      app.persist();
+      return app.toast(loc("New drawings with this tool will start with this style."));
+    }
+    if (act === "nodefault") {
+      setDefault(book, d.type, null);
+      app.persist();
+      return app.toast(loc("New drawings with this tool will start with the standard look."));
+    }
+    if (act === "reset") {
+      resetStyle(d);
+      return this.save();
+    }
+  }
+
+  onLevelsClick(e) {
+    const d = this.item, pop = this.pop;
+    const b = e.target.closest("[data-lv]");
+    if (!b) return;
+    if (b.dataset.lv === "std") {
+      delete d.levels;
+      this.closePop();
+      return this.save();
+    }
+    const lv = parseLevels(pop.querySelector(".dtb-lv").value);
+    if (!lv) {
+      pop.querySelector(".dtb-err").textContent = loc("Use numbers separated by commas, like 0, 0.5, 1.");
+      return;
+    }
+    d.levels = lv;
+    this.closePop();
+    this.save();
   }
 
   closePop() {

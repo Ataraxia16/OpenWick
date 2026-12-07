@@ -204,6 +204,10 @@ export function fmtSpan(sec) {
   return `${m}m`;
 }
 export const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
+// Fibonacci drawings can have their own levels (d.levels, set from the drawing's toolbar or a style).
+export const LEVEL_TOOLS = new Set(["fib", "fibext"]);
+export const standardLevels = (type) => (type === "fibext" ? FIBEXT_LEVELS : FIB_LEVELS);
+export const levelsOf = (d) => (Array.isArray(d.levels) && d.levels.length ? d.levels : standardLevels(d.type));
 // Line styles a drawing can have (set from the toolbar that shows on a selected drawing).
 export const DASHES = { solid: [], dashed: [6, 4], dotted: [1.5, 3] };
 
@@ -410,7 +414,7 @@ export class DrawingLayer {
         const x1 = Math.min(a.x, b.x),
           x2 = Math.max(a.x, b.x);
         ctx.strokeStyle = d.color || COLORS.fib;
-        for (const lv of FIB_LEVELS) {
+        for (const lv of levelsOf(d)) {
           const p = b.price + (a.price - b.price) * lv;
           const y = this.y(p);
           if (y == null) continue;
@@ -518,7 +522,7 @@ export class DrawingLayer {
         if (!c) break;
         const x1 = c.x,
           x2 = c.x + Math.max(Math.abs(b.x - a.x), 80);
-        for (const lv of FIBEXT_LEVELS) {
+        for (const lv of levelsOf(d)) {
           const p = fibExtPrice(a.price, b.price, c.price, lv);
           const y = this.y(p);
           if (y == null) continue;
@@ -714,7 +718,7 @@ export class DrawingLayer {
         const f = pitchforkLines(a, b, c);
         dist = near([f.median, f.upper, f.lower, f.base]);
       } else if (d.type === "fibext" && c) {
-        const ys = FIBEXT_LEVELS.map((lv) => this.y(fibExtPrice(d.points[0].price, d.points[1].price, d.points[2].price, lv))).filter((v) => v != null);
+        const ys = levelsOf(d).map((lv) => this.y(fibExtPrice(d.points[0].price, d.points[1].price, d.points[2].price, lv))).filter((v) => v != null);
         const x2 = c.x + Math.max(Math.abs(b.x - a.x), 80);
         const inside = x >= c.x - 4 && x <= x2 + 4 && y >= Math.min(...ys) - 4 && y <= Math.max(...ys) + 4;
         dist = inside ? 3 : near([[a, b], [b, c]]);

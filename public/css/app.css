@@ -1406,6 +1406,26 @@ input:focus, select:focus, textarea:focus, .search-in:focus, .st-select:focus, .
 .dtb-pal button.on { outline: 2px solid var(--text); outline-offset: 1px; }
 .dtb-custom { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .dtb-custom input { width: 34px; height: 22px; padding: 0; border: 1px solid var(--border); border-radius: 4px; background: transparent; cursor: pointer; }
+/* Fibonacci levels and style templates (draw-toolbar.js) */
+.dtb-pop[data-kind="levels"], .dtb-pop[data-kind="style"] { width: 260px; }
+.dtb-h { padding: 4px 8px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.dtb-pop button.row span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.dtb-pop button.row svg { width: 16px; height: 16px; flex: none; }
+.dtb-tpl { display: flex; align-items: center; gap: 2px; }
+.dtb-tpl button.row { flex: 1; min-width: 0; }
+.dtb .dtb-x { width: 26px; height: 26px; flex: none; color: var(--muted); }
+.dtb .dtb-x:hover { color: var(--text); }
+.dtb .dtb-x svg { width: 14px; height: 14px; }
+.dtb-empty { padding: 4px 8px 8px; font-size: 12px; color: var(--muted); }
+.dtb-hr { height: 1px; margin: 5px 2px; background: var(--border); }
+.dtb-lv { width: 100%; box-sizing: border-box; height: 32px; padding: 0 8px; border: 1px solid var(--control); border-radius: 6px; background: transparent; color: var(--text); font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
+.dtb-lv:focus { outline: none; border-color: var(--accent); }
+.dtb-hint { margin: 6px 2px 0; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.dtb-err { margin: 4px 2px 0; font-size: 11.5px; color: var(--down); }
+.dtb-err:empty { display: none; }
+.dtb-btns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 8px; }
+.dtb .dtb-btns button { width: auto; height: 28px; padding: 0 12px; border: 1px solid var(--control); font-size: 12px; }
+.dtb .dtb-btns button.primary { background: var(--btn-primary-bg); border-color: var(--btn-primary-bg); color: var(--btn-primary-fg); }
 
 /* ===== Left toolbar groups and their menus ===== */
 .dgrp { position: relative; }

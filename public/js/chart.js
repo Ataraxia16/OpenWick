@@ -1091,7 +1091,8 @@ export class ChartPane {
       return;
     }
     if (!d.temp) {
-      d.temp = { id: newUid(), type: tool, points: [pt] };
+      // A new drawing starts with the tool's default style, if one was set (draw-styles.js).
+      d.temp = { id: newUid(), type: tool, ...this.app.newDrawingStyle(tool), points: [pt] };
       if (def.points > 1) d.temp.points.push({ ...pt });
     } else {
       d.temp.points[d.temp.points.length - 1] = pt;
@@ -1429,7 +1430,7 @@ export class ChartPane {
     const d = this.drawings;
     let last = first;
     const px = [[first.x, first.y]];
-    d.temp = { id: newUid(), type: "brush", width: 2, points: [{ time: first.time, price: first.price }] };
+    d.temp = { id: newUid(), type: "brush", width: 2, ...this.app.newDrawingStyle("brush"), points: [{ time: first.time, price: first.price }] };
     d.update();
     const add = (ev) => {
       const pt = at(ev);
