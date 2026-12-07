@@ -25,6 +25,16 @@
   --gold: #d4a514;
   --gold-soft: rgba(212, 165, 20, 0.16);
   --scroll: #3a3a3a;
+  /* Chart colours a theme can change (theme.js); these are Dark's and Light's own. */
+  --chart-crosshair: #758696;
+  --chart-crosshair-label: #4c525e;
+  --chart-line: #e8e8e8;
+  --chart-hilo: #1f3266;      /* the H and L labels on the price scale */
+  --chart-hilo-fg: #ffffff;
+  --candle-up: #18a57b;
+  --candle-down: #ef4f5e;
+  --wick-up: #18a57b;
+  --wick-down: #ef4f5e;
   color-scheme: dark;
 }
 [data-theme="light"] {
@@ -51,6 +61,15 @@
   --gold: #b8860b;
   --gold-soft: rgba(184, 134, 11, 0.14);
   --scroll: #c9cdd6;
+  --chart-crosshair: #758696;
+  --chart-crosshair-label: #4c525e;
+  --chart-line: #161616;
+  --chart-hilo: #1f3266;      /* the H and L labels on the price scale */
+  --chart-hilo-fg: #ffffff;
+  --candle-up: #0f9d6f;
+  --candle-down: #e5414f;
+  --wick-up: #0f9d6f;
+  --wick-down: #e5414f;
   color-scheme: light;
 }
 * {
@@ -1305,6 +1324,29 @@ input.in:focus, select.in:focus, .field input:focus, .field select:focus, .searc
 .st-swatch input { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
 .st-swatch input::-webkit-color-swatch-wrapper { padding: 0; }
 .st-swatch input::-webkit-color-swatch { border: 0; border-radius: 4px; }
+/* Settings → Appearance (app.js openSettings, theme.js): preset cards drawn in each theme's own colours */
+.th-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; }
+.th-card { display: flex; flex-direction: column; gap: 7px; padding: 6px; border: 1px solid var(--control); border-radius: 8px; background: transparent; color: var(--text); cursor: pointer; text-align: left; }
+.th-card:hover { border-color: var(--muted); }
+.th-card.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.th-prev { display: flex; height: 58px; border-radius: 5px; overflow: hidden; background: var(--p-bg); box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.25); }
+.th-side { width: 16%; background: var(--p-panel); }
+.th-plot { flex: 1; display: flex; align-items: flex-start; gap: 9%; position: relative; margin: 5px; padding: 7px 12% 0 10%; border-radius: 3px; background: var(--p-chart); }
+.th-plot i { width: 12%; border-radius: 1px; }
+.th-plot i.u { background: var(--p-up); }
+.th-plot i.d { background: var(--p-down); }
+.th-plot b { position: absolute; left: 8%; right: 8%; bottom: 7px; height: 2px; border-radius: 1px; background: var(--p-accent); }
+.th-name { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 0 2px; font-size: 13px; font-weight: 500; }
+.th-name small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.th-val { display: flex; align-items: center; gap: 10px; }
+.th-hex { font-family: var(--mono, ui-monospace, monospace); font-size: 12px; color: var(--muted); }
+.th-val.edited .th-hex { color: var(--text); }
+.th-val.edited .th-hex::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; }
+.th-warn { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--control); border-radius: 6px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.th-warn .btn { flex: none; }
+.th-foot { display: flex; align-items: center; gap: 14px; margin-top: 18px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.th-foot .btn { flex: none; }
+.th-foot .btn:disabled { opacity: 0.45; cursor: default; }
 .st-swatch input::-moz-color-swatch { border: 0; border-radius: 4px; }
 .st-select, .st-input { height: 34px; min-width: 180px; padding: 0 10px; border: 1px solid var(--control); border-radius: 6px; background: transparent; color: var(--text); }
 .st-select:focus, .st-input:focus { outline: none; border-color: var(--accent); }

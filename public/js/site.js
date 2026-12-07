@@ -10,6 +10,7 @@ import "./selects.js";
 import { country, setCountry, PICKS, placeName } from "./country.js";
 import { firstRun } from "./first-run.js";
 import { exchangeStatus } from "./market-status.js";
+import { adoptOld, onThemeChange as onTheme, toggleTheme } from "./theme.js";
 import { EXCHANGES, sessionNow, shortName, bigMoney } from "../lib/markets.js";
 
 // The captions the server sends (lib/market-info.js), translated here.
@@ -52,8 +53,8 @@ const LANG_ICON = '<svg viewBox="0 0 24 24"><path d="M4 5.5h9M8.5 3.5v2M11 5.5c-
 // The language button's label: short, so the top bar keeps its room.
 const LANG_SHORT = { en: "EN", "zh-CN": "简体", "zh-TW": "繁體", ja: "日本語", ko: "한국어", es: "ES", "pt-BR": "PT", de: "DE", fr: "FR", it: "IT" };
 const GLOBE_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.5 3.6 5.3 3.6 8.5s-1.2 6-3.6 8.5c-2.4-2.5-3.6-5.3-3.6-8.5s1.2-6 3.6-8.5z" /></svg>';
-const themeListeners = [];
-export const onThemeChange = (fn) => themeListeners.push(fn);
+// Pages redraw their charts and colours when the theme changes (theme.js), with the base: "dark" or "light".
+export const onThemeChange = (fn) => onTheme((base) => fn(base));
 
 // Live search box with filter tabs (All, Stocks, Indices, Crypto, Forex). Empty, it suggests your
 // recent symbols and popular ones; typing shows matches. Results open the stock or index page (others
@@ -325,23 +326,14 @@ export async function mountSite(active) {
       $("#navQ").focus();
     }
   });
-  $("#themeBtn").onclick = async () => {
-    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    themeListeners.forEach((fn) => fn(next));
-    try {
-      const fresh = (await api.get("/api/state")) || {};
-      fresh.settings = { ...(fresh.settings || {}), theme: next };
-      await api.put("/api/state", fresh);
-    } catch {
-      /* the choice still applies to this page */
-    }
-  };
+  // The theme is kept on this computer (theme.js). An older light or dark choice, kept with the charts
+  // before, is taken over once.
+  $("#themeBtn").onclick = () => toggleTheme();
   try {
     const state = (await api.get("/api/state")) || {};
-    document.documentElement.dataset.theme = state.settings?.theme || "dark";
+    adoptOld(state.settings?.theme);
   } catch {
-    /* keep dark */
+    /* the theme on this computer, or the system's, stays */
   }
 }
 

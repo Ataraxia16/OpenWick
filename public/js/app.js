@@ -9,6 +9,7 @@ import { defaultFor } from "./draw-styles.js";
 import { favList, toggleFav, placeBar } from "./fav-tools.js";
 import { pointFields, timeMode, timeToInput, priceToInput, applyInputs } from "./point-edit.js";
 import { isIntraday } from "../lib/series.js";
+import { adoptOld, onThemeChange, toggleTheme, loadChoice, saveChoice, applyChoice, currentPreset, pick, setEdit, resetEdits, paletteOf, solid, PRESETS, PRESET_BY_ID, TOKEN_GROUPS } from "./theme.js";
 import {
   INDICATORS,
   BY_ID,
@@ -131,7 +132,6 @@ class App {
       ...state,
     };
     this.settings = {
-      theme: "dark",
       bars: 3000,
       utc: false,
       stayInDrawMode: false,
@@ -144,7 +144,12 @@ class App {
     if (!this.settings.linesOff042) Object.assign(this.settings, { daySeparators: false, nseHours: false, linesOff042: true });
     this.state.settings = this.settings;
     this.moveVolumeToIndicator();
-    document.documentElement.dataset.theme = this.settings.theme;
+    // The theme lives on this computer now (theme.js); an older light or dark choice is taken over once.
+    adoptOld(this.settings.theme);
+    onThemeChange(() => {
+      this.panes?.forEach((p) => p.applyTheme());
+      this.panels?.onTheme?.();
+    });
     for (const d of FUND_INDICATORS) registerIndicator(d);
     await this.loadCustomIndicators();
     this.buildToolbar();
@@ -770,13 +775,7 @@ class App {
           ),
         );
     $("#csvBtn").onclick = () => this.exportCsv();
-    $("#themeBtn").onclick = () => {
-      this.settings.theme = this.settings.theme === "dark" ? "light" : "dark";
-      document.documentElement.dataset.theme = this.settings.theme;
-      this.panes.forEach((p) => p.applyTheme());
-      this.panels.onTheme?.();
-      this.persist();
-    };
+    $("#themeBtn").onclick = () => toggleTheme();
     $("#settingsBtn").onclick = () => this.openSettings();
     $("#layoutsBtn").onclick = (e) => { e.stopPropagation(); this.openLayouts(e.currentTarget); };
     this.syncLayoutName();
@@ -1432,6 +1431,7 @@ class App {
     const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
     const hex = (c, fallback) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : /^#[0-9a-f]{6}$/i.test(fallback) ? fallback : "#888888");
     const PAGES = [
+      ["appearance", loc("Appearance"), '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.8 0-1 .8-1.6 1.8-1.6h2.2a3.7 3.7 0 0 0 3.7-3.7C20.5 6.6 16.7 3.5 12 3.5z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7.3" r="1.1"/><circle cx="14.5" cy="7.3" r="1.1"/>'],
       ["symbol", loc("Symbol"), '<path d="M8 4v16M16 4v16"/><rect x="5.5" y="8" width="5" height="7" rx="1"/><rect x="13.5" y="6" width="5" height="9" rx="1"/>'],
       ["status", loc("Status line"), '<path d="M4 7h16M4 12h10M4 17h13"/>'],
       ["scales", loc("Scales and lines"), '<path d="M19 4v16M19 8h-3M19 12h-5M19 16h-3M4 20h12"/>'],
@@ -1491,12 +1491,39 @@ class App {
     const span = (t) => `<span>${esc(t)}</span>`;
     const note = (t) => `<p class="st-note">${t}</p>`;
     const up = loc("Up"), down = loc("Down");
+    // Appearance: the theme (theme.js), kept on this computer. Changes preview at once; Ok saves them
+    // and Cancel puts the old look back.
+    const thBefore = loadChoice();
+    let th = thBefore;
+    const thId = () => currentPreset(th);
+    const SYMBOL_COLOURS = ["bodyUp", "bodyDown", "borderUp", "borderDown", "wickUp", "wickDown"];
+    const thSwatch = (k, label) => {
+      const pal = paletteOf(thId(), th.edits[thId()]);
+      const edited = th.edits[thId()]?.[k] != null;
+      const val = solid(pal[k], pal.chartBg);
+      return `<span class="th-val ${edited ? "edited" : ""}"><span class="th-hex" data-hex="${k}">${val}</span><label class="st-swatch" title="${esc(label)}"><input type="color" data-th="${k}" value="${val}"></label></span>`;
+    };
+    const thCard = (p) => {
+      const c = paletteOf(p.id, th.edits[p.id]);
+      const vars = `--p-bg:${c.bg};--p-panel:${c.panel};--p-chart:${c.chartBg};--p-text:${c.text};--p-accent:${c.accent};--p-up:${c.upBody};--p-down:${c.downBody}`;
+      return `<button class="th-card ${p.id === thId() ? "on" : ""}" data-preset="${p.id}" style="${esc(vars)}"><span class="th-prev"><span class="th-side"></span><span class="th-plot"><i class="u" style="height:38%;margin-top:14%"></i><i class="d" style="height:30%;margin-top:20%"></i><i class="u" style="height:44%;margin-top:4%"></i><i class="u" style="height:26%;margin-top:0"></i><b></b></span></span><span class="th-name">${esc(loc(p.name))}${th.edits[p.id] ? `<small>${esc(loc("changed"))}</small>` : ""}</span></button>`;
+    };
+    const appearance = () =>
+      head(loc("Theme")) +
+      `<div class="th-presets">${PRESETS.map(thCard).join("")}</div>` +
+      (th.preset ? "" : note(esc(loc("Following your system's light or dark setting until you pick a theme.")))) +
+      TOKEN_GROUPS.map(([g, list]) => head(loc(g)) + list.map(([k, label]) => row(span(loc(label)), thSwatch(k, loc(label)))).join("")).join("") +
+      (SYMBOL_COLOURS.some((k) => v[k])
+        ? `<div class="th-warn"><span>${esc(loc("Settings → Symbol has its own candle colours, and they come first."))}</span><button class="btn" data-th-symbol>${esc(loc("Use the theme's candle colours"))}</button></div>`
+        : "") +
+      `<div class="th-foot"><button class="btn" data-th-reset ${th.edits[thId()] ? "" : "disabled"}>${esc(loc("Reset to preset"))}</button><span>${esc(loc("Saved on this computer. Every OpenWick page and pop-up uses it."))}</span></div>`;
     const body = () => ({
+      appearance: appearance(),
       symbol: head(loc("Candles")) +
-        row(check("body", loc("Body")), color("bodyUp", "--up", up) + color("bodyDown", "--down", down)) +
-        row(check("border", loc("Borders")), color("borderUp", "--up", up) + color("borderDown", "--down", down)) +
-        row(check("wick", loc("Wick")), color("wickUp", "--up", up) + color("wickDown", "--down", down)) +
-        note(loc("Colours apply to candles, hollow candles and bars. Line and area charts use the accent colour.")),
+        row(check("body", loc("Body")), color("bodyUp", "--candle-up", up) + color("bodyDown", "--candle-down", down)) +
+        row(check("border", loc("Borders")), color("borderUp", "--candle-up", up) + color("borderDown", "--candle-down", down)) +
+        row(check("wick", loc("Wick")), color("wickUp", "--wick-up", up) + color("wickDown", "--wick-down", down)) +
+        note(esc(loc("Colours apply to candles, hollow candles and bars. Colours you don't change here follow the theme (Appearance), which also sets the line chart colour."))),
       status: head(loc("Symbol")) + row(check("legendOhlc", loc("OHLC values")), "") + row(check("legendChange", loc("Bar change values")), "") +
         head(loc("Indicators")) + row(check("legendIndArgs", loc("Arguments")), "") + row(check("legendIndValues", loc("Values")), ""),
       scales: head(loc("Price scale")) + row(check("priceLine", loc("Last price line")), "") + row(check("priceLabel", loc("Last price label")), "") + row(check("countdown", loc("Countdown to bar close (under the last price label; also the clock below the price scale)")), "") + row(check("highLow", loc("High and low price labels (bars in view)")), "") + row(check("scalePriceOnly", loc("Scale price chart only (lines on the price chart don't stretch it)")), "") +
@@ -1529,7 +1556,7 @@ class App {
       for (const el of card.querySelectorAll("[data-k]")) {
         const k = el.dataset.k;
         if (el.type === "checkbox") v[k] = el.checked;
-        else if (el.type === "color") v[k] = el.value.toLowerCase() === hex(null, cssVar(/Down$/.test(k) ? "--down" : "--up")).toLowerCase() && v[k] == null ? null : el.value;
+        else if (el.type === "color") v[k] = el.value.toLowerCase() === hex(null, cssVar(`--${/^wick/.test(k) ? "wick" : "candle"}-${/Down$/.test(k) ? "down" : "up"}`)).toLowerCase() && v[k] == null ? null : el.value;
         else if (el.type === "number") v[k] = Math.max(200, Math.min(20000, Number(el.value) || 3000));
         else v[k] = el.value === "true" ? true : el.value === "false" ? false : el.value;
       }
@@ -1605,12 +1632,53 @@ class App {
       px.testing = false;
       pxRedraw();
     });
-    card.addEventListener("input", () => { read(); preview(); });
-    card.addEventListener("change", () => { read(); preview(); });
+    // Appearance: a colour changes as the picker moves (without redrawing the page, which would close
+    // the picker); a preset or reset redraws it.
+    const thOnColour = (el) => {
+      const id = thId(), k = el.dataset.th;
+      const base = PRESET_BY_ID[id].colors;
+      if (!th.preset) th = pick(th, id);
+      th = setEdit(th, id, k, el.value.toLowerCase() === solid(base[k], base.chartBg) ? null : el.value);
+      applyChoice(th);
+      const hexEl = card.querySelector(`[data-hex="${k}"]`);
+      if (hexEl) hexEl.textContent = el.value;
+      el.closest(".th-val")?.classList.toggle("edited", th.edits[id]?.[k] != null);
+      const reset = card.querySelector("[data-th-reset]");
+      if (reset) reset.disabled = !th.edits[id];
+    };
+    card.addEventListener("input", (e) => {
+      if (e.target.matches("[data-th]")) return thOnColour(e.target);
+    }, true);
+    card.addEventListener("change", (e) => {
+      if (!e.target.matches("[data-th]")) return;
+      thOnColour(e.target);
+      draw();
+    }, true);
+    card.addEventListener("click", (e) => {
+      const c = e.target.closest(".th-card[data-preset]");
+      if (c) {
+        th = pick(th, c.dataset.preset);
+        applyChoice(th);
+        return draw();
+      }
+      if (e.target.closest("[data-th-reset]")) {
+        th = resetEdits(th, thId());
+        applyChoice(th);
+        return draw();
+      }
+      if (e.target.closest("[data-th-symbol]")) {
+        for (const k of SYMBOL_COLOURS) v[k] = null;
+        preview();
+        draw();
+      }
+    });
+    card.addEventListener("input", (e) => { if (e.target.matches("[data-th]")) return; read(); preview(); });
+    card.addEventListener("change", (e) => { if (e.target.matches("[data-th]")) return; read(); preview(); });
     // Closing any way other than Ok (Cancel, ×, Esc, clicking outside) puts the old settings back.
     this._onModalClose = () => {
       for (const k of Object.keys(this.settings)) if (!(k in before)) delete this.settings[k];
       Object.assign(this.settings, before);
+      applyChoice(thBefore);
       this.panes.forEach((p) => p.applyTheme());
     };
     card.querySelector("[data-cancel]").onclick = () => this.closeModal();
@@ -1633,6 +1701,7 @@ class App {
       read();
       const reload = v.utc !== before.utc || v.bars !== before.bars || v.corpActions !== before.corpActions;
       this._onModalClose = null;
+      if (JSON.stringify(th) !== JSON.stringify(thBefore)) saveChoice(th);
       Object.assign(this.settings, v);
       this.closeModal();
       this.persist();

@@ -13,6 +13,7 @@ import {
 } from "../lib/series.js";
 import { DrawingLayer, TOOL_BY_ID, constrain45, magnetPrice, sweepPoints } from "./drawings.js";
 import { DrawToolbar } from "./draw-toolbar.js";
+import { alpha } from "./theme.js";
 import { currencyOf } from "./currency.js";
 import { CURRENCIES, fiatOf, canConvert, convertBars } from "./fx.js";
 import { VolumeProfile, SessionVolumeProfile } from "./volume-profile.js";
@@ -206,14 +207,20 @@ export class ChartPane {
       // Candles fill the height: a little room above and below (the volume sits under them).
       rightPriceScale: { borderColor: css("--chart-border"), scaleMargins: { top: 0.13, bottom: 0.14 } },
       timeScale: { borderColor: css("--chart-border") },
+      crosshair: this.crosshairColors(),
     };
+  }
+  // The crosshair's lines and its labels on the scales (Settings → Appearance).
+  crosshairColors() {
+    const line = { color: css("--chart-crosshair"), labelBackgroundColor: css("--chart-crosshair-label") };
+    return { vertLine: line, horzLine: line };
   }
 
   createChart() {
     this.chart = LW.createChart(this.chartEl, {
       autoSize: true,
       ...this.themeOptions(),
-      crosshair: { mode: LW.CrosshairMode.Normal },
+      crosshair: { ...this.crosshairColors(), mode: LW.CrosshairMode.Normal },
       timeScale: {
         borderColor: css("--chart-border"),
         rightOffset: 8,
@@ -323,19 +330,16 @@ export class ChartPane {
       this.main.detachPrimitive(this.drawings);
       this.chart.removeSeries(this.main);
     }
-    // Candle colours and parts from Settings → Symbol (unset colours follow the theme).
+    // Candle colours and parts from Settings → Symbol; colours not set there follow the theme
+    // (Settings → Appearance). A body colour set there still colours the wicks, as it always has.
     const st = this.app.settings;
-    const up = st.bodyUp || css("--up"),
-      down = st.bodyDown || css("--down"),
-      accent = css("--accent");
+    const up = st.bodyUp || css("--candle-up"),
+      down = st.bodyDown || css("--candle-down"),
+      line = css("--chart-line");
     const borderUp = st.borderUp || up, borderDown = st.borderDown || down;
-    const wickUp = st.wickUp || up, wickDown = st.wickDown || down;
+    const wickUp = st.wickUp || st.bodyUp || css("--wick-up"), wickDown = st.wickDown || st.bodyDown || css("--wick-down");
     const NONE = "rgba(0,0,0,0)";
-    const accentA = (a) => {
-      const h = accent.replace("#", "");
-      const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h.slice(0, 6), 16);
-      return Number.isFinite(n) ? `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})` : `rgba(128,128,128,${a})`;
-    };
+    const lineA = (a) => alpha(line, a);
     const t = this.cfg.type;
     const common = { priceLineVisible: st.priceLine !== false, lastValueVisible: st.priceLabel !== false };
     if (t === "bars")
@@ -347,7 +351,7 @@ export class ChartPane {
     else if (["line", "linemarkers", "step", "kagi"].includes(t))
       this.main = this.chart.addSeries(LW.LineSeries, {
         ...common,
-        color: accent,
+        color: line,
         lineWidth: 2,
         lineType: t === "step" || t === "kagi" ? 1 : 0,
         pointMarkersVisible: t === "linemarkers",
@@ -355,9 +359,9 @@ export class ChartPane {
     else if (t === "area")
       this.main = this.chart.addSeries(LW.AreaSeries, {
         ...common,
-        lineColor: accent,
-        topColor: accentA(0.28),
-        bottomColor: accentA(0.02),
+        lineColor: line,
+        topColor: lineA(0.28),
+        bottomColor: lineA(0.02),
         lineWidth: 2,
       });
     else if (t === "baseline")
@@ -365,10 +369,10 @@ export class ChartPane {
         ...common,
         topLineColor: up,
         bottomLineColor: down,
-        topFillColor1: "rgba(8,153,129,0.25)",
-        topFillColor2: "rgba(8,153,129,0.02)",
-        bottomFillColor1: "rgba(242,54,69,0.02)",
-        bottomFillColor2: "rgba(242,54,69,0.25)",
+        topFillColor1: alpha(up, 0.25),
+        topFillColor2: alpha(up, 0.02),
+        bottomFillColor1: alpha(down, 0.02),
+        bottomFillColor2: alpha(down, 0.25),
       });
     else if (t === "columns")
       this.main = this.chart.addSeries(LW.HistogramSeries, { ...common });
@@ -587,7 +591,7 @@ export class ChartPane {
         return {
           time,
           value: b.close,
-          color: b.close >= b.open ? css("--up") : css("--down"),
+          color: b.close >= b.open ? this.app.settings.bodyUp || css("--candle-up") : this.app.settings.bodyDown || css("--candle-down"),
         };
       default: {
         const c = this.barColorAt?.get(b.time);
@@ -1433,7 +1437,7 @@ export class ChartPane {
         if (x.low < lo) lo = x.low;
       }
       if (!Number.isFinite(hi) || !Number.isFinite(lo)) return;
-      const opts = { color: css("--muted"), lineVisible: false, axisLabelVisible: true, axisLabelColor: "#1f3266", axisLabelTextColor: "#ffffff" };
+      const opts = { color: css("--muted"), lineVisible: false, axisLabelVisible: true, axisLabelColor: css("--chart-hilo"), axisLabelTextColor: css("--chart-hilo-fg") };
       if (!this._hl)
         this._hl = { series: this.main, hi: this.main.createPriceLine({ ...opts, price: hi, title: "H" }), lo: this.main.createPriceLine({ ...opts, price: lo, title: "L" }) };
       else {
