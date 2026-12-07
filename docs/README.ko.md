@@ -16,7 +16,6 @@
 
 <p align="center">
   <a href="https://openwick.netlify.app/download"><b>다운로드</b></a> ·
-  <a href="https://openwick.netlify.app/demo/">브라우저에서 매매 일지 체험하기</a> ·
   <a href="https://openwick.netlify.app">웹사이트</a>
 </p>
 

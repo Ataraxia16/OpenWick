@@ -16,7 +16,6 @@
 
 <p align="center">
   <a href="https://openwick.netlify.app/download"><b>下載</b></a> ·
-  <a href="https://openwick.netlify.app/demo/">在瀏覽器中試用交易日誌</a> ·
   <a href="https://openwick.netlify.app">網站</a>
 </p>
 

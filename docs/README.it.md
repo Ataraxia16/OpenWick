@@ -16,7 +16,6 @@
 
 <p align="center">
   <a href="https://openwick.netlify.app/download"><b>Scarica</b></a> ·
-  <a href="https://openwick.netlify.app/demo/">Prova il diario di trading nel browser</a> ·
   <a href="https://openwick.netlify.app">Sito web</a>
 </p>
 

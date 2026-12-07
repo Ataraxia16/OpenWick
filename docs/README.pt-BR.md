@@ -16,7 +16,6 @@
 
 <p align="center">
   <a href="https://openwick.netlify.app/download"><b>Baixar</b></a> ·
-  <a href="https://openwick.netlify.app/demo/">Experimente o diário de operações no navegador</a> ·
   <a href="https://openwick.netlify.app">Site</a>
 </p>
 
