@@ -177,7 +177,7 @@ test("the portable Windows app keeps its data next to the .exe and links to the 
 });
 
 test("the Windows installer and portable app have their own file names, and a release uploads both", () => {
-  const yml = fs.readFileSync(path.join(ROOT, "electron", "builder.yml"), "utf8");
+  const yml = fs.readFileSync(path.join(ROOT, "electron", "builder.yml"), "utf8").replace(/\r\n/g, "\n"); // CRLF on a Windows checkout
   assert.match(yml, /^\s*target: \[nsis, portable\]/m);
   const name = (section) => new RegExp(`^${section}:\\n(?:[ \\t]+.*\\n)*?[ \\t]+artifactName: (\\S+)`, "m").exec(yml)?.[1];
   assert.equal(name("nsis"), "OpenWick-${version}-win-${arch}-setup.${ext}");
