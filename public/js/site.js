@@ -1,7 +1,7 @@
 // Shared top bar for the full pages (home, screener, heatmap, news): logo, search with Ctrl+K,
 // page links, light/dark switch and the "Charts" button.
 import { api, esc, fmtNum, ticker, logoUrl, logoImg } from "./api.js";
-import { loc } from "./i18n.js";
+import { loc, locx } from "./i18n.js";
 import { FILTERS, POPULAR, POPULAR_TITLE, categoryOf, recentSymbols, rememberSymbol, localSearch } from "./sym-search.js";
 import INDEX_NAMES from "./index-names.js";
 import SYMBOLS from "./symbol-index.js";
@@ -11,6 +11,15 @@ import { country, setCountry, PICKS, placeName } from "./country.js";
 import { firstRun } from "./first-run.js";
 import { exchangeStatus } from "./market-status.js";
 import { EXCHANGES, sessionNow, shortName, bigMoney } from "../lib/markets.js";
+
+// The captions the server sends (lib/market-info.js), translated here.
+locx("Latest Indian market headlines"); locx("Latest crypto headlines"); locx("Latest {place} market headlines");
+locx("Headlines about {name}"); locx("No recent headlines about {name}, so these are the latest {place} market headlines");
+locx("{place} market headlines (for {index})"); locx("No recent headlines about {name}, so these are the latest Indian market headlines");
+locx("Indian market headlines (for {index})"); locx("Headlines mentioning {name}");
+locx("Few headlines mention {name} right now, so these are the latest crypto headlines"); locx("Headlines for {name} from Nasdaq");
+locx("No headlines found for {name}"); locx("No headlines for this symbol.");
+export const newsNote = (r) => (r?.noteKey ? loc(r.noteKey, { ...r.noteVars, ...(r.noteVars?.place ? { place: loc(r.noteVars.place) } : {}) }) : r?.note || "");
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const chartUrl = (sym) => `/chart?symbol=${encodeURIComponent(sym)}`;

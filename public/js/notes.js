@@ -11,18 +11,22 @@
 import { api, esc, fmtPrice, fmtPct, ticker, download } from "./api.js";
 import { localSearch } from "./sym-search.js";
 import { ask } from "./dialog.js";
+import { loc } from "./i18n.js";
 
-const TYPES = [["trade", "Trade idea"], ["thesis", "Investment thesis"], ["journal", "Journal"], ["note", "Note"]];
-const PLURAL = { thesis: "Investment theses", journal: "Journal entries" };
+const TYPES = [["trade", loc("Trade idea")], ["thesis", loc("Investment thesis")], ["journal", loc("Journal")], ["note", loc("Note")]];
+const PLURAL = { trade: loc("Trade ideas"), thesis: loc("Investment theses"), journal: loc("Journal entries"), note: loc("Notes") };
 const TYPE_NAME = Object.fromEntries(TYPES);
+// The headings a new note starts with, in the interface language.
 const TEMPLATE = {
-  trade: "Setup\n- \n\nWhy now\n- \n\nWhen I'm wrong\n- \n\nPlan (entries, exits, size)\n- \n",
-  thesis: "The business\n- \n\nWhy it's worth more than the price\n- \n\nRisks\n- \n\nWhat would change my mind\n- \n",
-  journal: "What I did\n- \n\nWhat went well\n- \n\nWhat to do differently\n- \n",
+  trade: loc("Setup\n- \n\nWhy now\n- \n\nWhen I'm wrong\n- \n\nPlan (entries, exits, size)\n- \n"),
+  thesis: loc("The business\n- \n\nWhy it's worth more than the price\n- \n\nRisks\n- \n\nWhat would change my mind\n- \n"),
+  journal: loc("What I did\n- \n\nWhat went well\n- \n\nWhat to do differently\n- \n"),
   note: "",
 };
-const STATUS = [["planned", "Planned"], ["open", "Open"], ["closed", "Closed"], ["cancelled", "Cancelled"]];
-const HORIZON = [["months", "Months"], ["1-3y", "1–3 years"], ["3y+", "3+ years"]];
+const STATUS = [["planned", loc("Planned")], ["open", loc("Open")], ["closed", loc("Closed")], ["cancelled", loc("Cancelled")]];
+const HORIZON = [["months", loc("Months")], ["1-3y", loc("1–3 years")], ["3y+", loc("3+ years")]];
+const CONVICTION = { low: loc("Low"), medium: loc("Medium"), high: loc("High") };
+const CONVICTION_LINE = { low: loc("Low conviction"), medium: loc("Medium conviction"), high: loc("High conviction") };
 const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>',
   pin: '<svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 4 3H6l4-3zM12 13v7"/></svg>',
@@ -38,9 +42,9 @@ const num = (v) => {
 const ago = (iso) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60e3);
   if (!(m >= 0)) return "";
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  if (m < 1440) return `${Math.round(m / 60)} h ago`;
+  if (m < 1) return loc("just now");
+  if (m < 60) return loc("{n} min ago", { n: m });
+  if (m < 1440) return loc("{n} h ago", { n: Math.round(m / 60) });
   return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: m > 365 * 1440 ? "numeric" : undefined });
 };
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -80,11 +84,11 @@ export function notesView({ listEl, editEl, app, onPick }) {
 
   async function render() {
     if (!notes) {
-      listEl.innerHTML = '<div class="pad hint-text">Loading notes…</div>';
+      listEl.innerHTML = `<div class="pad hint-text">${loc("Loading notes…")}</div>`;
       try {
         notes = (await api.get("/api/notes")).notes || [];
       } catch (e) {
-        listEl.innerHTML = `<div class="pad hint-text">Notes aren't loading right now (${esc(e.message)}).</div>`;
+        listEl.innerHTML = `<div class="pad hint-text">${loc("Notes aren't loading right now ({error}).", { error: esc(e.message) })}</div>`;
         notes = null;
         return;
       }
@@ -96,7 +100,7 @@ export function notesView({ listEl, editEl, app, onPick }) {
     onPick?.(notes);
   }
   function drawPlaceholder() {
-    editEl.innerHTML = `<div class="nt-pick"><b>${notes.length ? "Pick a note on the left, or start a new one." : "Your first note"}</b><span>Write down a trade plan before you take it, why you bought a stock, or what you learned today. Notes stay on this computer.</span><button class="btn primary" id="ntNew2">+ New note</button></div>`;
+    editEl.innerHTML = `<div class="nt-pick"><b>${notes.length ? loc("Pick a note on the left, or start a new one.") : loc("Your first note")}</b><span>${loc("Write down a trade plan before you take it, why you bought a stock, or what you learned today. Notes stay on this computer.")}</span><button class="btn primary" id="ntNew2">${loc("+ New note")}</button></div>`;
     editEl.querySelector("#ntNew2").onclick = () => openEditor(null);
   }
 
@@ -113,21 +117,21 @@ export function notesView({ listEl, editEl, app, onPick }) {
   function meta(n) {
     if (n.type === "trade" && n.trade) {
       const t = n.trade, m = tradeMath(t);
-      const bits = [`<b class="${t.side === "short" ? "down" : "up"}">${t.side === "short" ? "Short" : "Long"}</b>`];
-      if (t.entry != null) bits.push(`Entry ${fmtPrice(t.entry)}`);
-      if (t.stop != null) bits.push(`SL ${fmtPrice(t.stop)}`);
-      if (t.target != null) bits.push(`Target ${fmtPrice(t.target)}`);
+      const bits = [`<b class="${t.side === "short" ? "down" : "up"}">${t.side === "short" ? loc("Short") : loc("Long")}</b>`];
+      if (t.entry != null) bits.push(loc("Entry {price}", { price: fmtPrice(t.entry) }));
+      if (t.stop != null) bits.push(loc("SL {price}", { price: fmtPrice(t.stop) }));
+      if (t.target != null) bits.push(loc("Target {price}", { price: fmtPrice(t.target) }));
       if (m.rr != null) bits.push(`R:R ${m.rr.toFixed(1)}`);
       if (t.status === "closed" && m.result != null) bits.push(`<b class="${m.result >= 0 ? "up" : "down"}">${fmtPct(m.result)}${m.r != null ? ` (${m.r >= 0 ? "+" : ""}${m.r.toFixed(1)}R)` : ""}</b>`);
-      else bits.push(STATUS.find(([k]) => k === t.status)?.[1] || "Planned");
+      else bits.push(STATUS.find(([k]) => k === t.status)?.[1] || loc("Planned"));
       return bits.join(" · ");
     }
     if (n.type === "thesis" && n.thesis) {
       const t = n.thesis, now = priceOf(n.symbol);
       const bits = [];
-      if (t.fairValue != null) bits.push(`Fair value ${fmtPrice(t.fairValue)}`);
-      if (t.fairValue != null && now) bits.push(`<b class="${t.fairValue >= now ? "up" : "down"}">${fmtPct(((t.fairValue - now) / now) * 100)} ${t.fairValue >= now ? "upside" : "downside"}</b>`);
-      bits.push(`${t.conviction[0].toUpperCase()}${t.conviction.slice(1)} conviction`);
+      if (t.fairValue != null) bits.push(loc("Fair value {price}", { price: fmtPrice(t.fairValue) }));
+      if (t.fairValue != null && now) bits.push(`<b class="${t.fairValue >= now ? "up" : "down"}">${t.fairValue >= now ? loc("{pct} upside", { pct: fmtPct(((t.fairValue - now) / now) * 100) }) : loc("{pct} downside", { pct: fmtPct(((t.fairValue - now) / now) * 100) })}</b>`);
+      bits.push(CONVICTION_LINE[t.conviction] || "");
       return bits.join(" · ");
     }
     const text = (n.body || "").replace(/\s+/g, " ").trim();
@@ -137,12 +141,12 @@ export function notesView({ listEl, editEl, app, onPick }) {
     const now = priceOf(n.symbol);
     if (!n.priceAt || !now) return "";
     const ch = ((now - n.priceAt) / n.priceAt) * 100;
-    return `<span class="nt-since" title="Price when written, and the move since">${fmtPrice(n.priceAt)} then · <b class="${ch >= 0 ? "up" : "down"}">${fmtPct(ch)}</b> since</span>`;
+    return `<span class="nt-since" title="${loc("Price when written, and the move since")}">${loc("{price} then", { price: fmtPrice(n.priceAt) })} · <b class="${ch >= 0 ? "up" : "down"}">${loc("{pct} since", { pct: fmtPct(ch) })}</b></span>`;
   }
   function card(n) {
     const title = n.title || (n.body || "").trim().split("\n")[0] || TYPE_NAME[n.type];
     return `<div class="nt-card ${editing?.id === n.id ? "sel" : ""}" data-id="${esc(n.id)}">
-      <div class="nt-c-top"><span class="nt-type t-${n.type}">${TYPE_NAME[n.type]}</span>${n.symbol ? `<button class="nt-sym" data-sym="${esc(n.symbol)}" title="Open ${esc(label(n.symbol))} on the chart">${esc(label(n.symbol))}</button>` : ""}${n.pinned ? `<span class="nt-pinned" title="Pinned">${ICON.pin}</span>` : ""}<span class="spacer"></span><span class="nt-when">${esc(ago(n.updated))}</span></div>
+      <div class="nt-c-top"><span class="nt-type t-${n.type}">${TYPE_NAME[n.type]}</span>${n.symbol ? `<button class="nt-sym" data-sym="${esc(n.symbol)}" title="${loc("Open {symbol} on the chart", { symbol: esc(label(n.symbol)) })}">${esc(label(n.symbol))}</button>` : ""}${n.pinned ? `<span class="nt-pinned" title="${loc("Pinned")}">${ICON.pin}</span>` : ""}<span class="spacer"></span><span class="nt-when">${esc(ago(n.updated))}</span></div>
       <div class="nt-c-title">${esc(title)}</div>
       <div class="nt-c-meta">${meta(n)}</div>
       ${n.tags?.length ? `<div class="nt-tags">${n.tags.map((t) => `<span>#${esc(t)}</span>`).join("")}</div>` : ""}
@@ -155,21 +159,21 @@ export function notesView({ listEl, editEl, app, onPick }) {
     if (!box) return;
     box.innerHTML = list.map(card).join("") || `<div class="nt-empty">${
       notes.length && !query && scope === "symbol" && s
-        ? `No notes on ${esc(label(s))} yet.`
-        : query || typeFilter !== "all" ? "No notes match." : "No notes yet."
-    }<br><span>Write down a trade plan before you take it, why you bought a stock, or what you learned today. Notes stay on this computer.</span></div>`;
+        ? loc("No notes on {symbol} yet.", { symbol: esc(label(s)) })
+        : query || typeFilter !== "all" ? loc("No notes match.") : loc("No notes yet.")
+    }<br><span>${loc("Write down a trade plan before you take it, why you bought a stock, or what you learned today. Notes stay on this computer.")}</span></div>`;
   }
   function drawList() {
     const s = chartSym();
     const syms = [...new Set(notes.map((n) => n.symbol).filter(Boolean))].sort((a, b) => label(a).localeCompare(label(b)));
     if (symFilter && !syms.includes(symFilter)) symFilter = "";
-    listEl.innerHTML = `${page ? "" : `<div class="wl-top nt-top"><span class="wl-label">Notes</span><span class="spacer"></span><button class="tb icon" id="ntExport" title="Download all notes (Markdown)">${ICON.save}</button><button class="btn small primary" id="ntNew">+ New note</button></div>`}
+    listEl.innerHTML = `${page ? "" : `<div class="wl-top nt-top"><span class="wl-label">${loc("Notes")}</span><span class="spacer"></span><button class="tb icon" id="ntExport" title="${loc("Download all notes (Markdown)")}">${ICON.save}</button><button class="btn small primary" id="ntNew">${loc("+ New note")}</button></div>`}
       <div class="nt-filters">
-        ${s ? `<div class="nt-seg"><button data-scope="symbol" class="${scope === "symbol" ? "active" : ""}">${esc(label(s))}</button><button data-scope="all" class="${scope === "all" ? "active" : ""}">All notes</button></div>`
-          : `<select class="in" id="ntSymF"><option value="">All symbols</option>${syms.map((x) => `<option value="${esc(x)}">${esc(label(x))}</option>`).join("")}</select>`}
-        <select class="in" id="ntType"><option value="all">All kinds</option>${TYPES.map(([k, l]) => `<option value="${k}">${PLURAL[k] || `${l}s`}</option>`).join("")}</select>
+        ${s ? `<div class="nt-seg"><button data-scope="symbol" class="${scope === "symbol" ? "active" : ""}">${esc(label(s))}</button><button data-scope="all" class="${scope === "all" ? "active" : ""}">${loc("All notes")}</button></div>`
+          : `<select class="in" id="ntSymF"><option value="">${loc("All symbols")}</option>${syms.map((x) => `<option value="${esc(x)}">${esc(label(x))}</option>`).join("")}</select>`}
+        <select class="in" id="ntType"><option value="all">${loc("All kinds")}</option>${TYPES.map(([k]) => `<option value="${k}">${PLURAL[k]}</option>`).join("")}</select>
       </div>
-      <div class="nt-search"><input class="in" id="ntQ" placeholder="Search notes and #tags" value="${esc(query)}" /></div>
+      <div class="nt-search"><input class="in" id="ntQ" placeholder="${loc("Search notes and #tags")}" value="${esc(query)}" /></div>
       <div class="nt-cards" id="ntCards"></div>`;
     listEl.querySelector("#ntType").value = typeFilter;
     drawCards();
@@ -232,7 +236,7 @@ export function notesView({ listEl, editEl, app, onPick }) {
   }
   function changed() {
     dirty = true;
-    $("#ntSaved").textContent = "Saving…";
+    $("#ntSaved").textContent = loc("Saving…");
     clearTimeout(saveTimer);
     saveTimer = setTimeout(save, 600);
   }
@@ -252,62 +256,65 @@ export function notesView({ listEl, editEl, app, onPick }) {
         dirty = false;
       }
       if (page) drawCards();
-      if ($("#ntSaved")) $("#ntSaved").textContent = "Saved";
+      if ($("#ntSaved")) $("#ntSaved").textContent = loc("Saved");
     } catch (e) {
-      if ($("#ntSaved")) $("#ntSaved").textContent = `Not saved: ${e.message}`;
+      if ($("#ntSaved")) $("#ntSaved").textContent = loc("Not saved: {error}", { error: e.message });
     }
   }
   function calcHtml() {
     const n = editing;
     if (n.type === "trade") {
       const t = n.trade, m = tradeMath(t), now = priceOf(n.symbol);
-      if (!(t.entry > 0)) return '<span class="muted">Add an entry, stop loss and target to see the risk, reward and R:R.</span>';
+      if (!(t.entry > 0)) return `<span class="muted">${loc("Add an entry, stop loss and target to see the risk, reward and R:R.")}</span>`;
       const bits = [];
-      if (m.badStop) bits.push(`<b class="down">The stop loss is on the wrong side of the entry for a ${t.side} trade.</b>`);
-      else if (m.risk != null) bits.push(`Risk <b class="down">${m.risk.toFixed(2)}%</b>`);
-      if (m.reward != null) bits.push(`Reward <b class="${m.reward >= 0 ? "up" : "down"}">${m.reward.toFixed(2)}%</b>`);
+      if (m.badStop) bits.push(`<b class="down">${t.side === "short" ? loc("The stop loss is on the wrong side of the entry for a short trade.") : loc("The stop loss is on the wrong side of the entry for a long trade.")}</b>`);
+      else if (m.risk != null) bits.push(`${loc("Risk")} <b class="down">${m.risk.toFixed(2)}%</b>`);
+      if (m.reward != null) bits.push(`${loc("Reward")} <b class="${m.reward >= 0 ? "up" : "down"}">${m.reward.toFixed(2)}%</b>`);
       if (m.rr != null) bits.push(`R:R <b>${m.rr.toFixed(2)}</b>`);
-      if (t.status === "closed" && m.result != null) bits.push(`Result <b class="${m.result >= 0 ? "up" : "down"}">${fmtPct(m.result)}${m.r != null ? ` · ${m.r >= 0 ? "+" : ""}${m.r.toFixed(2)}R` : ""}</b>`);
+      if (t.status === "closed" && m.result != null) bits.push(`${loc("Result")} <b class="${m.result >= 0 ? "up" : "down"}">${fmtPct(m.result)}${m.r != null ? ` · ${m.r >= 0 ? "+" : ""}${m.r.toFixed(2)}R` : ""}</b>`);
       else if (t.status === "open" && now) {
         const live = ((now - t.entry) / t.entry) * 100 * (t.side === "short" ? -1 : 1);
-        bits.push(`Now <b class="${live >= 0 ? "up" : "down"}">${fmtPct(live)}</b>`);
+        bits.push(`${loc("Now")} <b class="${live >= 0 ? "up" : "down"}">${fmtPct(live)}</b>`);
       }
       return bits.join(" · ");
     }
     if (n.type === "thesis") {
       const now = priceOf(n.symbol), fv = n.thesis.fairValue;
-      if (fv == null) return '<span class="muted">Add your fair value to see the upside from today\'s price.</span>';
-      if (!now) return '<span class="muted">Open the symbol on the chart to compare with today\'s price.</span>';
+      if (fv == null) return `<span class="muted">${loc("Add your fair value to see the upside from today's price.")}</span>`;
+      if (!now) return `<span class="muted">${loc("Open the symbol on the chart to compare with today's price.")}</span>`;
       const up = ((fv - now) / now) * 100;
-      return `Price now ${fmtPrice(now)} · <b class="${up >= 0 ? "up" : "down"}">${fmtPct(up)} ${up >= 0 ? "upside" : "downside"}</b> to fair value`;
+      const v = { price: fmtPrice(now), pct: fmtPct(up) };
+      return up >= 0 ? loc("Price now {price} · <b class=\"up\">{pct} upside</b> to fair value", v) : loc("Price now {price} · <b class=\"down\">{pct} downside</b> to fair value", v);
     }
     return "";
   }
   function drawEditor() {
     const n = editing, s = chartSym();
     const val = (v) => (v == null ? "" : esc(String(v)));
-    editEl.innerHTML = `<div class="wl-top nt-top">${page ? `<span class="nt-when">${n.updated ? `Edited ${esc(ago(n.updated))}` : "New note"}</span>` : `<button class="tb small" id="ntBack" title="Back to all notes">${ICON.back}Notes</button>`}<span class="spacer"></span><span class="nt-saved" id="ntSaved"></span><button class="tb icon ${n.pinned ? "on" : ""}" id="ntPin" title="${n.pinned ? "Unpin" : "Pin to the top"}">${ICON.pin}</button><button class="tb icon" id="ntDel" title="Delete this note">${ICON.trash}</button></div>
+    editEl.innerHTML = `<div class="wl-top nt-top">${page ? `<span class="nt-when">${n.updated ? loc("Edited {when}", { when: esc(ago(n.updated)) }) : loc("New note")}</span>` : `<button class="tb small" id="ntBack" title="${loc("Back to all notes")}">${ICON.back}${loc("Notes")}</button>`}<span class="spacer"></span><span class="nt-saved" id="ntSaved"></span><button class="tb icon ${n.pinned ? "on" : ""}" id="ntPin" title="${n.pinned ? loc("Unpin") : loc("Pin to the top")}">${ICON.pin}</button><button class="tb icon" id="ntDel" title="${loc("Delete this note")}">${ICON.trash}</button></div>
       <div class="nt-ed">
         <div class="nt-kinds">${TYPES.map(([k, l]) => `<button data-type="${k}" class="${n.type === k ? "active" : ""}">${l}</button>`).join("")}</div>
-        <input class="nt-title" id="ntTitle" maxlength="200" placeholder="${n.type === "trade" ? "e.g. Breakout above last month's high" : n.type === "thesis" ? "e.g. Why I'm holding this for three years" : n.type === "journal" ? `Journal, ${new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : "Title"}" value="${val(n.title)}" />
-        <div class="nt-symrow"><span class="muted">Symbol</span>${n.symbol ? `<button class="nt-sym" data-sym="${esc(n.symbol)}" title="Open on the chart">${esc(label(n.symbol))}</button>` : '<span class="muted">none</span>'}${!s || page ? `<span class="nt-symq"><input class="in" id="ntSymQ" placeholder="${n.symbol ? "Change…" : "Search: RELIANCE, NIFTY, BTC"}" autocomplete="off" /><span class="nt-symres" id="ntSymRes"></span></span>` : ""}<span class="spacer"></span>${s && s !== n.symbol ? `<button class="tb small" id="ntUseSym">Use ${esc(label(s))}</button>` : ""}${n.symbol ? '<button class="tb small" id="ntNoSym">Remove</button>' : ""}</div>
+        <input class="nt-title" id="ntTitle" maxlength="200" placeholder="${n.type === "trade" ? loc("e.g. Breakout above last month's high") : n.type === "thesis" ? loc("e.g. Why I'm holding this for three years") : n.type === "journal" ? loc("Journal, {date}", { date: new Date().toLocaleDateString(undefined, { day: "numeric", month: "short" }) }) : loc("Title")}" value="${val(n.title)}" />
+        <div class="nt-symrow"><span class="muted">${loc("Symbol")}</span>${n.symbol ? `<button class="nt-sym" data-sym="${esc(n.symbol)}" title="${loc("Open on the chart")}">${esc(label(n.symbol))}</button>` : `<span class="muted">${loc("none")}</span>`}${!s || page ? `<span class="nt-symq"><input class="in" id="ntSymQ" placeholder="${n.symbol ? loc("Change…") : loc("Search: {examples}", { examples: "RELIANCE, NIFTY, BTC" })}" autocomplete="off" /><span class="nt-symres" id="ntSymRes"></span></span>` : ""}<span class="spacer"></span>${s && s !== n.symbol ? `<button class="tb small" id="ntUseSym">${loc("Use {symbol}", { symbol: esc(label(s)) })}</button>` : ""}${n.symbol ? `<button class="tb small" id="ntNoSym">${loc("Remove")}</button>` : ""}</div>
         ${n.type === "trade" ? `<div class="nt-trade">
-          <div class="nt-seg nt-side"><button data-side="long" class="${n.trade.side !== "short" ? "active up" : ""}">Long</button><button data-side="short" class="${n.trade.side === "short" ? "active down" : ""}">Short</button></div>
+          <div class="nt-seg nt-side"><button data-side="long" class="${n.trade.side !== "short" ? "active up" : ""}">${loc("Long")}</button><button data-side="short" class="${n.trade.side === "short" ? "active down" : ""}">${loc("Short")}</button></div>
           <select class="in" id="ntStatus">${STATUS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
-          <label>Entry<span class="nt-in"><input class="in" data-f="entry" inputmode="decimal" value="${val(n.trade.entry)}" />${priceOf(n.symbol) ? '<button class="nt-now" data-now="entry" title="Use the current price">now</button>' : ""}</span></label>
-          <label>Stop loss<input class="in" data-f="stop" inputmode="decimal" value="${val(n.trade.stop)}" /></label>
-          <label>Target<input class="in" data-f="target" inputmode="decimal" value="${val(n.trade.target)}" /></label>
-          <label class="${n.trade.status === "closed" ? "" : "hidden"}" id="ntExitBox">Exit price<span class="nt-in"><input class="in" data-f="exit" inputmode="decimal" value="${val(n.trade.exit)}" />${priceOf(n.symbol) ? '<button class="nt-now" data-now="exit" title="Use the current price">now</button>' : ""}</span></label>
+          <label>${loc("Entry")}<span class="nt-in"><input class="in" data-f="entry" inputmode="decimal" value="${val(n.trade.entry)}" />${priceOf(n.symbol) ? `<button class="nt-now" data-now="entry" title="${loc("Use the current price")}">${loc("now")}</button>` : ""}</span></label>
+          <label>${loc("Stop loss")}<input class="in" data-f="stop" inputmode="decimal" value="${val(n.trade.stop)}" /></label>
+          <label>${loc("Target")}<input class="in" data-f="target" inputmode="decimal" value="${val(n.trade.target)}" /></label>
+          <label class="${n.trade.status === "closed" ? "" : "hidden"}" id="ntExitBox">${loc("Exit price")}<span class="nt-in"><input class="in" data-f="exit" inputmode="decimal" value="${val(n.trade.exit)}" />${priceOf(n.symbol) ? `<button class="nt-now" data-now="exit" title="${loc("Use the current price")}">${loc("now")}</button>` : ""}</span></label>
         </div>` : ""}
         ${n.type === "thesis" ? `<div class="nt-trade">
-          <label>Fair value<input class="in" data-tf="fairValue" inputmode="decimal" value="${val(n.thesis.fairValue)}" /></label>
-          <label>Horizon<select class="in" id="ntHorizon">${HORIZON.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
-          <div class="nt-conv"><span class="muted">Conviction</span><div class="nt-seg">${["low", "medium", "high"].map((c) => `<button data-conv="${c}" class="${n.thesis.conviction === c ? "active" : ""}">${c[0].toUpperCase()}${c.slice(1)}</button>`).join("")}</div></div>
+          <label>${loc("Fair value")}<input class="in" data-tf="fairValue" inputmode="decimal" value="${val(n.thesis.fairValue)}" /></label>
+          <label>${loc("Horizon")}<select class="in" id="ntHorizon">${HORIZON.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label>
+          <div class="nt-conv"><span class="muted">${loc("Conviction")}</span><div class="nt-seg">${["low", "medium", "high"].map((c) => `<button data-conv="${c}" class="${n.thesis.conviction === c ? "active" : ""}">${CONVICTION[c]}</button>`).join("")}</div></div>
         </div>` : ""}
         ${n.type === "trade" || n.type === "thesis" ? `<div class="nt-calc" id="ntCalc">${calcHtml()}</div>` : ""}
-        <textarea class="nt-body" id="ntBody" placeholder="Write your note…">${esc(n.body)}</textarea>
-        <input class="in nt-tagsin" id="ntTags" placeholder="Tags, separated by commas: breakout, results, swing" value="${esc((n.tags || []).join(", "))}" />
-        <div class="nt-foot">Written ${esc(new Date(n.created).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }))}${n.priceAt ? ` at ${fmtPrice(n.priceAt)}` : ""}. Saved on this computer as you type.</div>
+        <textarea class="nt-body" id="ntBody" placeholder="${loc("Write your note…")}">${esc(n.body)}</textarea>
+        <input class="in nt-tagsin" id="ntTags" placeholder="${loc("Tags, separated by commas: breakout, results, swing")}" value="${esc((n.tags || []).join(", "))}" />
+        <div class="nt-foot">${n.priceAt
+          ? loc("Written {date} at {price}. Saved on this computer as you type.", { date: esc(new Date(n.created).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })), price: fmtPrice(n.priceAt) })
+          : loc("Written {date}. Saved on this computer as you type.", { date: esc(new Date(n.created).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })) })}</div>
       </div>`;
     if ($("#ntStatus")) $("#ntStatus").value = n.trade.status;
     if ($("#ntHorizon")) $("#ntHorizon").value = n.thesis.horizon;
@@ -316,7 +323,7 @@ export function notesView({ listEl, editEl, app, onPick }) {
     if ($("#ntBack")) $("#ntBack").onclick = closeEditor;
     $("#ntPin").onclick = () => { n.pinned = !n.pinned; changed(); drawEditor(); };
     $("#ntDel").onclick = async () => {
-      if (!(await ask("Delete this note? This can't be undone.", { ok: "Delete", danger: true }))) return;
+      if (!(await ask(loc("Delete this note? This can't be undone."), { ok: loc("Delete"), danger: true }))) return;
       clearTimeout(saveTimer);
       try {
         await api.del(`/api/notes/${encodeURIComponent(n.id)}`);
@@ -401,21 +408,21 @@ export function notesView({ listEl, editEl, app, onPick }) {
       changed();
       drawEditor();
     });
-    $("#ntSaved").textContent = dirty ? "Saving…" : "";
+    $("#ntSaved").textContent = dirty ? loc("Saving…") : "";
   }
 
   // ---------- export ----------
   function exportAll() {
-    const lines = ["# OpenWick notes", "", `Exported ${new Date().toLocaleString()}`, ""];
+    const lines = [`# ${loc("OpenWick notes")}`, "", loc("Exported {date}", { date: new Date().toLocaleString() }), ""];
     for (const n of [...notes].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated))) {
-      lines.push(`## ${n.title || TYPE_NAME[n.type]}`, "", `*${TYPE_NAME[n.type]}${n.symbol ? ` · ${label(n.symbol)}` : ""} · written ${new Date(n.created).toLocaleString()}${n.priceAt ? ` at ${n.priceAt}` : ""}*`, "");
+      lines.push(`## ${n.title || TYPE_NAME[n.type]}`, "", `*${TYPE_NAME[n.type]}${n.symbol ? ` · ${label(n.symbol)}` : ""} · ${n.priceAt ? loc("written {date} at {price}", { date: new Date(n.created).toLocaleString(), price: n.priceAt }) : loc("written {date}", { date: new Date(n.created).toLocaleString() })}*`, "");
       if (n.type === "trade" && n.trade) {
         const t = n.trade, m = tradeMath(t);
-        lines.push(`- ${t.side === "short" ? "Short" : "Long"}, ${t.status}`, ...[["Entry", t.entry], ["Stop loss", t.stop], ["Target", t.target], ["Exit", t.exit]].filter(([, v]) => v != null).map(([k, v]) => `- ${k}: ${v}`));
+        lines.push(`- ${t.side === "short" ? loc("Short") : loc("Long")}, ${STATUS.find(([k]) => k === t.status)?.[1] || t.status}`, ...[[loc("Entry"), t.entry], [loc("Stop loss"), t.stop], [loc("Target"), t.target], [loc("Exit"), t.exit]].filter(([, v]) => v != null).map(([k, v]) => `- ${k}: ${v}`));
         if (m.rr != null) lines.push(`- R:R ${m.rr.toFixed(2)}`);
         lines.push("");
       }
-      if (n.type === "thesis" && n.thesis) lines.push(`- Fair value: ${n.thesis.fairValue ?? "—"}`, `- Horizon: ${HORIZON.find(([k]) => k === n.thesis.horizon)?.[1]}`, `- Conviction: ${n.thesis.conviction}`, "");
+      if (n.type === "thesis" && n.thesis) lines.push(`- ${loc("Fair value")}: ${n.thesis.fairValue ?? "—"}`, `- ${loc("Horizon")}: ${HORIZON.find(([k]) => k === n.thesis.horizon)?.[1]}`, `- ${loc("Conviction")}: ${CONVICTION[n.thesis.conviction] || n.thesis.conviction}`, "");
       if (n.body?.trim()) lines.push(n.body.trim(), "");
       if (n.tags?.length) lines.push(n.tags.map((t) => `#${t}`).join(" "), "");
     }

@@ -2,6 +2,8 @@
 import { api, esc, fmtPrice, fmtPct, fmtNum } from "./api.js";
 import { $, chartUrl, pageUrl, mountSite, onThemeChange, fmtCap, openWatchMenu } from "./site.js";
 import { country, home } from "./country.js";
+import { loc, locx } from "./i18n.js";
+import { sectorName } from "./sector-names.js";
 
 // The picked country's stock list and indices (nse / indices for India, us / us-indices…), and crypto.
 const C = country(), H = home(), INDIA = C.code === "IN";
@@ -16,17 +18,22 @@ const hm = {
   tiles: [],
 };
 const NOTES = {
-  [STOCKS]: `Every ${C.list} company, grouped by ${INDIA ? "industry" : "sector"} and sized by market cap (shares outstanding × live price).`,
-  ...(INDIA ? {} : { [INDEXES]: `${C.name}'s indices, sized by the market cap of their member companies where OpenWick knows them; the others sit in "Size not known" at one equal size.` }),
-  indices: "Indian indices sized by the market cap of their member companies (NSE's member lists). Broad indices overlap: NIFTY 500 includes NIFTY 50. Indices with no free member list (all BSE indices and NSE's newer thematic ones) sit in \"Size not known\" at one equal size.",
-  crypto500: "The 500 biggest coins, sized by market cap or 24-hour volume.",
-  crypto: "The 100 most traded Binance USDT pairs, sized by 24-hour volume.",
+  [STOCKS]: INDIA
+    ? loc("Every {list} company, grouped by industry and sized by market cap (shares outstanding × live price).", { list: C.list })
+    : loc("Every {list} company, grouped by sector and sized by market cap (shares outstanding × live price).", { list: C.list }),
+  ...(INDIA ? {} : { [INDEXES]: loc("{indices}, sized by the market cap of their member companies where OpenWick knows them; the others sit in “Size not known” at one equal size.", { indices: loc(H.indicesHead) }) }),
+  indices: loc("Indian indices sized by the market cap of their member companies (NSE's member lists). Broad indices overlap: NIFTY 500 includes NIFTY 50. Indices with no free member list (all BSE indices and NSE's newer thematic ones) sit in “Size not known” at one equal size."),
+  crypto500: loc("The 500 biggest coins, sized by market cap or 24-hour volume."),
+  crypto: loc("The 100 most traded Binance USDT pairs, sized by 24-hour volume."),
 };
 const isStocks = () => hm.universe === STOCKS;
 const isIdx = () => hm.universe === INDEXES;
 const grouped = () => isStocks() || isIdx();
 // Index groups: broad market, sectors, themes and strategies; unsized ones get their own group.
-const UNSIZED = "Size not known";
+const UNSIZED = locx("Size not known");
+locx("Broad market"); locx("Themes & strategies"); locx("Sectors");
+// A group's name as shown: a sector, or one of the index groups above.
+const groupName = (g) => (isStocks() ? sectorName(g) : loc(g));
 const BROAD = /^(NIFTY (50|NEXT 50|100|200|500|MIDCAP (50|100|150|SELECT)|SMALLCAP (50|100|250)|LARGEMIDCAP 250|MIDSMALLCAP 400|MICROCAP 250|TOTAL MARKET)|BSE (SENSEX( 50| NEXT 50)?|100|200|500|1000|150 MIDCAP|250 (LARGEMIDCAP|SMALLCAP)|400 MIDSMALLCAP|100 LARGECAP TMC|MIDCAP SELECT|SMALLCAP SELECT))$/;
 const SECTOR = /\b(BANK|BANKEX|IT|AUTO|FMCG|METAL|PHARMA|REALTY|ENERGY|MEDIA|FINANCIAL SERVICES|HEALTHCARE|HEALTH CARE|OIL AND GAS|OIL&GAS|CONSUMER DURABLES|CHEMICALS|CAPITAL MARKETS|CAPITAL GOODS|INFORMATION TECHNOLOGY|TECK|TELECOMMUNICATION|UTILITIES|POWER|INDUSTRIALS|COMMODITIES|CONSUMER DISCRETIONARY|DIVERSIFIED FINANCIALS|PRIVATE BANKS?|PSU BANK)$/;
 function groupOf(r) {
@@ -130,7 +137,7 @@ function draw() {
         ctx.font = "600 10.5px -apple-system, Segoe UI, sans-serif";
         ctx.textBaseline = "top";
         ctx.textAlign = "left";
-        ctx.fillText(g.name.toUpperCase().slice(0, Math.floor(g.w / 7)), g.x + 5, g.y + 3);
+        ctx.fillText(groupName(g.name).toUpperCase().slice(0, Math.floor(g.w / 7)), g.x + 5, g.y + 3);
       }
     }
   } else {
@@ -182,7 +189,7 @@ $("#hm").onmousemove = (e) => {
     tip.className = "tip";
     document.body.appendChild(tip);
   }
-  tip.innerHTML = `<b>${esc(t.ticker)}</b> ${esc(t.name || "")}<br>${fmtPrice(t.price)} <span class="${t.changePct >= 0 ? "up" : "down"}">${fmtPct(t.changePct)}</span>${t.sector ? `<br><span class="muted">${esc(isIdx() ? `${t.sector} · ${groupOf(t)}` : t.sector)}</span>` : ""}${t.marketCap ? `<br>Market cap ${fmtCap(t.marketCap, /^crypto/.test(hm.universe) ? "USD" : C.cur)}${t.members ? ` · ${t.members} companies` : ""}` : isIdx() ? "<br>Size not known (no free member list)" : ""}${t.volume && !grouped() ? `<br>Volume ${fmtNum(t.volume)}` : ""}<br><span class="muted">Click to open · right-click to add to a watchlist</span>`;
+  tip.innerHTML = `<b>${esc(t.ticker)}</b> ${esc(t.name || "")}<br>${fmtPrice(t.price)} <span class="${t.changePct >= 0 ? "up" : "down"}">${fmtPct(t.changePct)}</span>${t.sector ? `<br><span class="muted">${esc(isIdx() ? `${sectorName(t.sector)} · ${groupName(groupOf(t))}` : sectorName(t.sector))}</span>` : ""}${t.marketCap ? `<br>${loc("Market cap {value}", { value: fmtCap(t.marketCap, /^crypto/.test(hm.universe) ? "USD" : C.cur) })}${t.members ? ` · ${loc("{n} companies", { n: t.members })}` : ""}` : isIdx() ? `<br>${loc("Size not known (no free member list)")}` : ""}${t.volume && !grouped() ? `<br>${loc("Volume {value}", { value: fmtNum(t.volume) })}` : ""}<br><span class="muted">${loc("Click to open · right-click to add to a watchlist")}</span>`;
   const right = e.clientX + 260 > innerWidth;
   tip.style.left = `${right ? e.clientX - 250 : e.clientX + 14}px`;
   tip.style.top = `${e.clientY + 14}px`;
@@ -203,7 +210,7 @@ $("#hm").oncontextmenu = (e) => {
 };
 
 async function load() {
-  $("#msg").textContent = "Loading…";
+  $("#msg").textContent = loc("Loading…");
   hm.rows = null;
   try {
     const rows = await api.get(`/api/screener?universe=${hm.universe}`);
@@ -211,9 +218,9 @@ async function load() {
       hm.universe === "crypto"
         ? rows.sort((a, b) => b.volume - a.volume).slice(0, 100)
         : rows.filter((r) => r.price != null && r.changePct != null && r.ticker !== "INDIA VIX");
-    $("#msg").textContent = hm.rows.length ? "" : "No prices right now.";
+    $("#msg").textContent = hm.rows.length ? "" : loc("No prices right now.");
   } catch (e) {
-    $("#msg").textContent = `Couldn't load prices: ${e.message}`;
+    $("#msg").textContent = loc("Couldn't load prices: {error}", { error: e.message });
   }
   draw();
 }
@@ -243,9 +250,9 @@ await mountSite("heatmap");
 {
   const [st, ix] = $("#markets").children;
   st.dataset.u = STOCKS;
-  st.textContent = `${C.list} by ${INDIA ? "industry" : "sector"}`;
+  st.textContent = INDIA ? loc("{list} by industry", { list: C.list }) : loc("{list} by sector", { list: C.list });
   ix.dataset.u = INDEXES;
-  ix.textContent = `${H.adjective} indices`;
+  ix.textContent = loc(H.indicesHead);
 }
 pick(hm.universe);
 setInterval(async () => {

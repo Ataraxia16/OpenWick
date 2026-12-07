@@ -1,7 +1,8 @@
 // News page: the picked country's market headlines and crypto's, or headlines for one stock or coin.
 import { api, esc } from "./api.js";
-import { $, mountSite, ago } from "./site.js";
+import { $, mountSite, ago, newsNote } from "./site.js";
 import { home, countryCode } from "./country.js";
+import { loc } from "./i18n.js";
 const C_CODE = countryCode();
 
 const H = home();
@@ -15,7 +16,7 @@ async function show(symbol, label) {
   $("#newsNote").textContent = "";
   try {
     const r = await api.get(`/api/news?symbol=${encodeURIComponent(symbol)}`);
-    $("#newsNote").textContent = label ? `${r.note || ""}` : r.note || "";
+    $("#newsNote").textContent = newsNote(r);
     const items = r.items || [];
     $("#list").innerHTML = items.length
       ? items.map((n, i) => `<a class="story ${i === 0 ? "lead" : ""}" href="${esc(n.url)}" target="_blank" rel="noopener">
@@ -23,9 +24,9 @@ async function show(symbol, label) {
           <b>${esc(n.title)}</b>
           ${n.summary ? `<p>${esc(n.summary)}</p>` : ""}
         </a>`).join("")
-      : '<div class="empty">No headlines right now.</div>';
+      : `<div class="empty">${loc("No headlines right now.")}</div>`;
   } catch (e) {
-    $("#list").innerHTML = `<div class="empty">News isn't loading right now (${esc(e.message)}).</div>`;
+    $("#list").innerHTML = `<div class="empty">${loc("News isn't loading right now ({error}).", { error: esc(e.message) })}</div>`;
   }
 }
 
@@ -47,9 +48,9 @@ await mountSite("news");
 {
   const b = $("#topics").querySelector('[data-t="india"]');
   b.dataset.t = MARKET;
-  b.textContent = `${H.adjective} markets`;
+  b.textContent = loc(H.marketsHead);
   const eg = { US: "AAPL, NVDA", GB: "SHEL, AZN", JP: "Toyota, 7203", DE: "SAP, Siemens", HK: "Tencent, 0700" }[C_CODE];
-  if (eg) $("#forSym").placeholder = `News for a stock or coin: ${eg}, SOL…`;
+  if (eg) $("#forSym").placeholder = loc("News for a stock or coin: {examples}, SOL…", { examples: eg });
 }
 if (topic) show(topic);
 else {

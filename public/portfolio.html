@@ -25,17 +25,17 @@
         <div class="pf-drop" id="drop">
           <svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 15v4h14v-4" /></svg>
           <b>Drop your holdings file here</b>
-          <span>or <button class="linklike" id="pick">choose a file</button> · CSV or Excel (.xlsx)</span>
+          <span data-i18n>or <button class="linklike" id="pick">choose a file</button> · CSV or Excel (.xlsx)</span>
         </div>
         <div class="pf-how">
           <h3>Where to get the file</h3>
           <ol>
-            <li><b>Any broker, any country</b>: a CSV with <code>Symbol</code>, <code>Quantity</code> and <code>Average price</code> columns. Write other countries' shares with their exchange: <code>NASDAQ:AAPL</code>, <code>SHEL.L</code>, <code>7203.T</code>, <code>SAP.DE</code>, <code>0700.HK</code>. Plain symbols count as NSE.</li>
-            <li><b>Zerodha Kite</b> (web): Holdings → the download icon above the list → CSV.</li>
-            <li><b>Zerodha Console</b>: Portfolio → Holdings → Download (Excel works too).</li>
-            <li><b>Zerodha Console tradebook</b>: Reports → Tradebook → Equity → pick dates from your first trade → Download CSV. Holdings are then worked out from your trades, with realised profit.</li>
+            <li data-i18n><b>Any broker, any country</b>: a CSV with <code>Symbol</code>, <code>Quantity</code> and <code>Average price</code> columns. Write other countries' shares with their exchange: <code>NASDAQ:AAPL</code>, <code>SHEL.L</code>, <code>7203.T</code>, <code>SAP.DE</code>, <code>0700.HK</code>. Plain symbols count as NSE.</li>
+            <li data-i18n><b>Zerodha Kite</b> (web): Holdings → the download icon above the list → CSV.</li>
+            <li data-i18n><b>Zerodha Console</b>: Portfolio → Holdings → Download (Excel works too).</li>
+            <li data-i18n><b>Zerodha Console tradebook</b>: Reports → Tradebook → Equity → pick dates from your first trade → Download CSV. Holdings are then worked out from your trades, with realised profit.</li>
           </ol>
-          <p class="muted">The file is read in your browser. Only the stock symbols, quantities and average prices are kept, in <code>data/portfolio.json</code> on this computer. Nothing is sent to your broker or anywhere else.</p>
+          <p class="muted" data-i18n>The file is read in your browser. Only the stock symbols, quantities and average prices are kept, in <code>data/portfolio.json</code> on this computer. Nothing is sent to your broker or anywhere else.</p>
           <p><button class="linklike" id="manualBtn">Or type your holdings in by hand</button></p>
         </div>
       </section>

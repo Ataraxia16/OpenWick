@@ -7,6 +7,7 @@
 // No DOM use, so it also runs under Node for the tests.
 
 import { fromExchangeTicker } from "./watchlist-io.js";
+import { loc } from "./i18n.js";
 
 // ---------- CSV ----------
 export function parseCsv(text) {
@@ -39,7 +40,7 @@ async function unzip(buf) {
   const u8 = new Uint8Array(buf), dv = new DataView(buf);
   let eocd = -1;
   for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error("This isn't a valid Excel (.xlsx) file.");
+  if (eocd < 0) throw new Error(loc("This isn't a valid Excel (.xlsx) file."));
   const count = dv.getUint16(eocd + 10, true);
   let p = dv.getUint32(eocd + 16, true);
   const files = {};
@@ -67,7 +68,7 @@ export async function parseXlsx(buf) {
   const strings = [...(await text("xl/sharedStrings.xml")).matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) =>
     unxml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map((t) => t[1]).join("")));
   const sheet = Object.keys(files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)))[0];
-  if (!sheet) throw new Error("No worksheet in this Excel file.");
+  if (!sheet) throw new Error(loc("No worksheet in this Excel file."));
   const rows = [];
   for (const m of (await text(sheet)).matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
     const row = [];
@@ -116,7 +117,7 @@ function findHeader(rows) {
 
 export function rowsToHoldings(rows) {
   const found = findHeader(rows);
-  if (!found) throw new Error("Couldn't find a symbol and quantity column. Use Kite's holdings download, Console's holdings or tradebook, or a sheet with Symbol, Quantity and Average price columns.");
+  if (!found) throw new Error(loc("Couldn't find a symbol and quantity column. Use Kite's holdings download, Console's holdings or tradebook, or a sheet with Symbol, Quantity and Average price columns."));
   const { i, h } = found;
   const col = (...names) => h.findIndex((x) => names.includes(x));
   const body = rows.slice(i + 1);
@@ -147,8 +148,8 @@ export function rowsToHoldings(rows) {
       }
     }
     const holdings = Object.entries(pos).filter(([, x]) => x.qty > 0.0001).map(([symbol, x]) => ({ symbol, qty: +x.qty.toFixed(4), avg: x.cost / x.qty }));
-    const notes = [`Worked out from ${trades.length} trades (average cost). Only trades in this file count, so download the tradebook from your first trade for a full picture.`];
-    if (oversold) notes.push(`${oversold} sale${oversold === 1 ? "" : "s"} had no matching purchase in the file and ${oversold === 1 ? "was" : "were"} left out of realised profit.`);
+    const notes = [loc("Worked out from {n} trades (average cost). Only trades in this file count, so download the tradebook from your first trade for a full picture.", { n: trades.length })];
+    if (oversold) notes.push(oversold === 1 ? loc("1 sale had no matching purchase in the file and was left out of realised profit.") : loc("{n} sales had no matching purchase in the file and were left out of realised profit.", { n: oversold }));
     return { kind: "tradebook", holdings, realised, notes };
   }
   // Holdings: one row per stock.
@@ -164,7 +165,7 @@ export function rowsToHoldings(rows) {
     if (!(qty > 0)) continue;
     holdings.push({ symbol, qty, avg: cAvg >= 0 ? num(r[cAvg]) : 0, ...(cSector >= 0 && r[cSector] ? { sector: String(r[cSector]).trim() } : {}) });
   }
-  const notes = cAvg < 0 ? ["No average price column, so profit and loss can't be worked out."] : [];
+  const notes = cAvg < 0 ? [loc("No average price column, so profit and loss can't be worked out.")] : [];
   return { kind: "holdings", holdings, realised: 0, notes };
 }
 
@@ -173,7 +174,7 @@ export async function readRowsFile(file) {
   const buf = await file.arrayBuffer();
   const head = new Uint8Array(buf.slice(0, 4));
   const isZip = head[0] === 0x50 && head[1] === 0x4b;
-  if (/\.xls$/i.test(file.name) && !isZip) throw new Error("Old .xls files aren't supported. Download CSV or .xlsx instead.");
+  if (/\.xls$/i.test(file.name) && !isZip) throw new Error(loc("Old .xls files aren't supported. Download CSV or .xlsx instead."));
   return isZip ? await parseXlsx(buf) : parseCsv(new TextDecoder().decode(buf).replace(/^﻿/, ""));
 }
 

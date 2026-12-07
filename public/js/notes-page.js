@@ -4,6 +4,7 @@
 import { api } from "./api.js";
 import { $, mountSite, chartUrl } from "./site.js";
 import { notesView } from "./notes.js";
+import { loc } from "./i18n.js";
 
 await mountSite("notes");
 
@@ -26,7 +27,7 @@ const view = notesView({
   // Called with all notes when they load, and with a symbol just picked for a note.
   onPick(notes, sym, done) {
     all = notes;
-    $("#ntCount").textContent = notes.length ? `${notes.length} note${notes.length === 1 ? "" : "s"}` : "";
+    $("#ntCount").textContent = notes.length ? (notes.length === 1 ? loc("1 note") : loc("{n} notes", { n: notes.length })) : "";
     if (!sym) return loadPrices(notes.map((n) => n.symbol));
     loadPrices([sym]).then(() => done?.(prices[sym]));
   },

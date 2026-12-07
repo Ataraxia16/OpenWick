@@ -11,6 +11,7 @@ import { api, esc, fmtPrice, ticker } from "./api.js";
 import { previewIndicator, forgetPreview, BY_ID, ta as TA } from "../lib/indicators.js";
 import { backtest } from "../lib/backtest.js";
 import { ask } from "./dialog.js";
+import { loc, locx } from "./i18n.js";
 
 const LW = window.LightweightCharts;
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -19,7 +20,7 @@ const STRATEGY_KEYS = ["initialCapital", "positionPct", "feePct", "slippagePct",
 // ---------- templates ----------
 const TEMPLATES = [
   {
-    id: "band", kind: "indicator", title: "Moving average with bands", sub: "Lines on the price chart, with markers",
+    id: "band", kind: "indicator", title: locx("Moving average with bands"), sub: locx("Lines on the price chart, with markers"),
     code: `// An indicator: lines on the price chart. The format is in docs/custom-indicators.md.
 export default {
   name: "Average with bands",
@@ -54,7 +55,7 @@ export default {
 `,
   },
   {
-    id: "osc", kind: "indicator", title: "Oscillator in its own pane", sub: "RSI with levels and a histogram",
+    id: "osc", kind: "indicator", title: locx("Oscillator in its own pane"), sub: locx("RSI with levels and a histogram"),
     code: `// An oscillator: its own pane under the chart, with dashed levels.
 export default {
   name: "RSI momentum",
@@ -80,7 +81,7 @@ export default {
 `,
   },
   {
-    id: "alerts", kind: "indicator", title: "Alert signals", sub: "Buy and sell outputs to set alerts on",
+    id: "alerts", kind: "indicator", title: locx("Alert signals"), sub: locx("Buy and sell outputs to set alerts on"),
     code: `// Alert signals: each output is 1 on a bar where its condition is true, 0 otherwise.
 // Then: Create alert → this indicator → "Buy" greater than 0 → Once per bar close.
 export default {
@@ -109,7 +110,7 @@ export default {
 `,
   },
   {
-    id: "strat-ema", kind: "strategy", title: "Strategy: trend following", sub: "Long above a crossing of two averages",
+    id: "strat-ema", kind: "strategy", title: locx("Strategy: trend following"), sub: locx("Long above a crossing of two averages"),
     code: `// A strategy: calc() returns \`position\` for every bar. 1 = long, 0 = flat, -1 = short.
 // The position is decided at a bar's close and the trade fills at the next bar's open.
 // \`strategy\` holds the money and risk settings (all optional, percentages).
@@ -146,7 +147,7 @@ export default {
 `,
   },
   {
-    id: "strat-rsi", kind: "strategy", title: "Strategy: buy the dip", sub: "RSI oversold entries, exits on recovery",
+    id: "strat-rsi", kind: "strategy", title: locx("Strategy: buy the dip"), sub: locx("RSI oversold entries, exits on recovery"),
     code: `// Buy when RSI drops under a level while price is above its long average; sell when RSI recovers.
 export default {
   name: "RSI dip strategy",
@@ -176,7 +177,7 @@ export default {
 `,
   },
   {
-    id: "blank", kind: "indicator", title: "Blank indicator", sub: "Just the shape",
+    id: "blank", kind: "indicator", title: locx("Blank indicator"), sub: locx("Just the shape"),
     code: `export default {
   name: "My indicator",
   overlay: true,
@@ -241,31 +242,31 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
   root.className = "sx";
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
-  root.setAttribute("aria-label", "Script editor");
+  root.setAttribute("aria-label", loc("Script editor"));
   root.innerHTML = `
     <header class="sx-bar">
-      <button class="sx-btn ghost" data-a="close" title="Back to the chart (Esc)">${svg("back")}<span>Chart</span></button>
+      <button class="sx-btn ghost" data-a="close" title="${loc("Back to the chart (Esc)")}">${svg("back")}<span>${loc("Chart")}</span></button>
       <span class="sx-div" aria-hidden="true"></span>
-      <button class="sx-btn ghost" data-a="menu" id="sxMenuBtn" aria-haspopup="true" aria-expanded="false" title="Your scripts, and new ones from a template">${svg("list")}<span>Scripts</span>${svg("chev")}</button>
+      <button class="sx-btn ghost" data-a="menu" id="sxMenuBtn" aria-haspopup="true" aria-expanded="false" title="${loc("Your scripts, and new ones from a template")}">${svg("list")}<span>${loc("Scripts")}</span>${svg("chev")}</button>
       <div class="sx-title">
-        <input id="sxName" aria-label="Script name (its file name)" spellcheck="false" autocomplete="off">
+        <input id="sxName" aria-label="${loc("Script name (its file name)")}" spellcheck="false" autocomplete="off">
         <span class="sx-tag" id="sxKind"></span>
         <span class="sx-state" id="sxState"></span>
       </div>
       <span class="sx-fill"></span>
-      <button class="sx-btn icon" data-a="help" title="How scripts work" aria-label="How scripts work">${svg("help")}</button>
-      <button class="sx-btn icon" data-a="pane" id="sxPaneBtn" title="Show or hide the preview" aria-label="Show or hide the preview" aria-pressed="true">${svg("panel")}</button>
-      <button class="sx-btn" data-a="run" title="Run the preview (Ctrl+Enter)">${svg("run")}<span>Run</span></button>
-      <button class="sx-btn" data-a="save" title="Save to your custom folder (Ctrl+S)">${svg("save")}<span>Save</span></button>
+      <button class="sx-btn icon" data-a="help" title="${loc("How scripts work")}" aria-label="${loc("How scripts work")}">${svg("help")}</button>
+      <button class="sx-btn icon" data-a="pane" id="sxPaneBtn" title="${loc("Show or hide the preview")}" aria-label="${loc("Show or hide the preview")}" aria-pressed="true">${svg("panel")}</button>
+      <button class="sx-btn" data-a="run" title="${loc("Run the preview (Ctrl+Enter)")}">${svg("run")}<span>${loc("Run")}</span></button>
+      <button class="sx-btn" data-a="save" title="${loc("Save to your custom folder (Ctrl+S)")}">${svg("save")}<span>${loc("Save")}</span></button>
       <button class="sx-btn primary" data-a="use" id="sxUse"></button>
     </header>
     <main class="sx-main" id="sxMain">
-      <section class="sx-code" aria-label="Code">
+      <section class="sx-code" aria-label="${loc("Code")}">
         <div class="sx-ed">
           <div class="sx-gut" id="sxGut" aria-hidden="true"></div>
           <div class="sx-area">
             <pre class="sx-hl" id="sxHl" aria-hidden="true"></pre>
-            <textarea id="sxTa" aria-label="Script code" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
+            <textarea id="sxTa" aria-label="${loc("Script code")}" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
           </div>
         </div>
         <div class="sx-err" id="sxErr" hidden role="alert"></div>
@@ -274,15 +275,15 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
           <span class="sx-pos" id="sxPos"></span>
         </footer>
       </section>
-      <div class="sx-split" id="sxSplit" role="separator" aria-orientation="vertical" aria-label="Resize the preview" tabindex="0"></div>
-      <section class="sx-prev" id="sxPrev" aria-label="Preview">
-        <div class="sx-prev-h"><b>Preview</b><span id="sxOn"></span></div>
+      <div class="sx-split" id="sxSplit" role="separator" aria-orientation="vertical" aria-label="${loc("Resize the preview")}" tabindex="0"></div>
+      <section class="sx-prev" id="sxPrev" aria-label="${loc("Preview")}">
+        <div class="sx-prev-h"><b>${loc("Preview")}</b><span id="sxOn"></span></div>
         <form class="sx-inputs" id="sxInputs" hidden></form>
         <div class="sx-chart"><div class="sx-chart-in" id="sxChart"></div></div>
         <div class="sx-bt" id="sxBt" hidden></div>
       </section>
     </main>
-    <div class="sx-pop" id="sxMenu" hidden role="menu" aria-label="Scripts"></div>
+    <div class="sx-pop" id="sxMenu" hidden role="menu" aria-label="${loc("Scripts")}"></div>
     <div class="sx-pop sx-help" id="sxHelp" hidden></div>`;
   document.body.appendChild(root);
   document.body.classList.add("sx-open");
@@ -299,13 +300,13 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     const cx = (syncTitle.cx ||= document.createElement("canvas").getContext("2d"));
     const fs = getComputedStyle(nm);
     cx.font = `${fs.fontWeight} ${fs.fontSize} ${fs.fontFamily}`;
-    nm.style.width = `${Math.ceil(Math.max(cx.measureText(nm.value || "my script").width, 60)) + 24}px`;
+    nm.style.width = `${Math.ceil(Math.max(cx.measureText(nm.value || loc("my script")).width, 60)) + 24}px`;
     const strat = isStrategy();
-    $("#sxKind").textContent = strat ? "Strategy" : "Indicator";
+    $("#sxKind").textContent = strat ? loc("Strategy") : loc("Indicator");
     $("#sxKind").className = `sx-tag ${strat ? "strategy" : ""}`;
-    $("#sxUse").textContent = strat ? "Open in Strategy tester" : "Add to chart";
+    $("#sxUse").textContent = strat ? loc("Open in Strategy tester") : loc("Add to chart");
     const st = $("#sxState");
-    st.textContent = !curFile ? "Not saved yet" : changed() ? "Edited" : "Saved";
+    st.textContent = !curFile ? loc("Not saved yet") : changed() ? loc("Edited") : loc("Saved");
     st.className = `sx-state ${!curFile || changed() ? "warn" : ""}`;
   };
 
@@ -318,8 +319,8 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     errLine = line || null;
     const box = $("#sxErr");
     box.hidden = false;
-    box.innerHTML = `<div class="sx-err-h">${svg("err")}<b>${line ? `Problem on line ${line}` : "Problem"}</b><span class="sx-fill"></span>${line ? `<button class="sx-btn small" data-a="goto">Go to line ${line}</button>` : ""}<button class="sx-btn icon small" data-a="errx" aria-label="Hide this message">${svg("x")}</button></div><pre>${esc(msg)}</pre>`;
-    status(line ? `Error on line ${line}` : "Error: see above", "err");
+    box.innerHTML = `<div class="sx-err-h">${svg("err")}<b>${line ? loc("Problem on line {n}", { n: line }) : loc("Problem")}</b><span class="sx-fill"></span>${line ? `<button class="sx-btn small" data-a="goto">${loc("Go to line {n}", { n: line })}</button>` : ""}<button class="sx-btn icon small" data-a="errx" aria-label="${loc("Hide this message")}">${svg("x")}</button></div><pre>${esc(msg)}</pre>`;
+    status(line ? loc("Error on line {n}", { n: line }) : loc("Error: see above"), "err");
     paint();
   };
   const clearError = () => {
@@ -343,7 +344,7 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
   };
   const caret = () => {
     const lines = ta.value.slice(0, ta.selectionStart).split("\n");
-    $("#sxPos").textContent = `Line ${lines.length}, column ${lines.at(-1).length + 1}`;
+    $("#sxPos").textContent = loc("Line {n}, column {col}", { n: lines.length, col: lines.at(-1).length + 1 });
   };
   const gotoLine = (n) => {
     const lines = ta.value.split("\n");
@@ -479,7 +480,7 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     box.hidden = !ins.length;
     if (!ins.length) return (box.innerHTML = "");
     const opt = (list, v) => list.map((o) => `<option ${o === v ? "selected" : ""}>${esc(o)}</option>`).join("");
-    box.innerHTML = `<div class="sx-sub"><b>Inputs</b><span>Try values here; the defaults stay as written in the code.</span><button type="button" class="sx-link" data-a="defaults">Reset</button></div><div class="sx-fields">${ins.map((i, n) => {
+    box.innerHTML = `<div class="sx-sub"><b>${loc("Inputs")}</b><span>${loc("Try values here; the defaults stay as written in the code.")}</span><button type="button" class="sx-link" data-a="defaults">${loc("Reset")}</button></div><div class="sx-fields">${ins.map((i, n) => {
       const v = params[i.key] ?? i.default, id = `sxIn${n}`;
       const field = i.type === "select" ? `<select id="${id}" data-k="${esc(i.key)}">${opt(i.options, v)}</select>`
         : i.type === "source" ? `<select id="${id}" data-k="${esc(i.key)}">${opt(["close", "open", "high", "low", "hl2", "hlc3", "ohlc4", "volume"], v)}</select>`
@@ -497,13 +498,20 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     box.onsubmit = (e) => e.preventDefault();
   }
 
+  // lib/backtest.js writes the costs in English ("0.03% fee + 0.05% slippage per side"); the
+  // figures are read back out and shown in the interface language.
+  const costsLine = (txt = "") => {
+    const m = /^([\d.]+)% fee \+ ([\d.]+)% slippage per side(?: \+ ([\d.]+)% spread)?/.exec(txt);
+    if (!m) return txt;
+    return loc("{fee}% fee + {slippage}% slippage per side", { fee: m[1], slippage: m[2] }) + (m[3] ? ` + ${loc("{pct}% spread", { pct: m[3] })}` : "");
+  };
   function drawBacktest(r) {
     const box = $("#sxBt");
     box.hidden = !r;
     if (!r) return (box.innerHTML = "");
     const s = r.stats, pc = (v) => (v == null ? "—" : `${v >= 0 ? "+" : ""}${v}%`);
     const cell = (k, v, c = "") => `<div class="sx-stat"><span>${k}</span><b class="${c}">${v ?? "—"}</b></div>`;
-    box.innerHTML = `<div class="sx-sub"><b>Backtest</b><span>${esc(s.feesAndSlippage || "")}</span><button type="button" class="sx-link" data-a="use">Full report</button></div><div class="sx-stats">${cell("Net profit", pc(s.netProfitPct), s.netProfitPct >= 0 ? "up" : "down")}${cell("Buy and hold", pc(s.buyHoldPct))}${cell("Max drawdown", s.maxDrawdownPct == null ? "—" : `−${s.maxDrawdownPct}%`)}${cell("Trades", s.totalTrades)}${cell("Win rate", s.winRatePct == null ? "—" : `${s.winRatePct}%`)}${cell("Profit factor", s.profitFactor)}</div>`;
+    box.innerHTML = `<div class="sx-sub"><b>${loc("Backtest")}</b><span>${esc(costsLine(s.feesAndSlippage))}</span><button type="button" class="sx-link" data-a="use">${loc("Full report")}</button></div><div class="sx-stats">${cell(loc("Net profit"), pc(s.netProfitPct), s.netProfitPct >= 0 ? "up" : "down")}${cell(loc("Buy and hold"), pc(s.buyHoldPct))}${cell(loc("Max drawdown"), s.maxDrawdownPct == null ? "—" : `−${s.maxDrawdownPct}%`)}${cell(loc("Trades"), s.totalTrades)}${cell(loc("Win rate"), s.winRatePct == null ? "—" : `${s.winRatePct}%`)}${cell(loc("Profit factor"), s.profitFactor)}</div>`;
   }
 
   // ----- run -----
@@ -515,33 +523,33 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     if (!/export\s+default/.test(code) && /module\.exports\s*=/.test(code)) code = code.replace(/module\.exports\s*=/, "export default");
     if (!/export\s+default/.test(code)) {
       return showError(/\/\/\s*@version|^\s*(indicator|study|strategy)\s*\(/m.test(code)
-        ? "This looks like Pine Script. OpenWick scripts are JavaScript: ask an AI agent to \"turn this Pine Script into an OpenWick custom indicator\" and paste the result here."
-        : "The script needs `export default { name, calc(bars, p, ta) { … } }`. Start from a template in the Scripts menu.");
+        ? loc("This looks like Pine Script. OpenWick scripts are JavaScript: ask an AI agent to “turn this Pine Script into an OpenWick custom indicator” and paste the result here.")
+        : loc("The script needs `export default { name, calc(bars, p, ta) { … } }`. Start from a template in the Scripts menu."));
     }
     const bars = barsNow();
-    if (!bars.length) return status("The chart behind this has no bars yet, so there's nothing to run on.", "err");
-    status("Running…");
+    if (!bars.length) return status(loc("The chart behind this has no bars yet, so there's nothing to run on."), "err");
+    status(loc("Running…"));
     const url = URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
     const t0 = performance.now();
     try {
       const mod = await import(url);
       if (my !== runNo) return;
       const raw = mod.default;
-      if (!raw || typeof raw !== "object") throw new Error("export default must be an object: { name, calc(bars, p, ta) { … } }");
-      if (typeof raw.calc !== "function") throw new Error("The script needs a calc(bars, p, ta) function.");
+      if (!raw || typeof raw !== "object") throw new Error(loc("export default must be an object: { name, calc(bars, p, ta) { … } }"));
+      if (typeof raw.calc !== "function") throw new Error(loc("The script needs a calc(bars, p, ta) function."));
       // Run it ourselves first, so an error points at its line; then the format check.
       const ins = Array.isArray(raw.inputs) ? raw.inputs : [];
       const known = new Set(ins.map((i) => i?.key));
       params = Object.fromEntries(Object.entries(params).filter(([k]) => known.has(k)));
       const p = { ...Object.fromEntries(ins.map((i) => [i?.key, i?.default])), ...params };
       const res = raw.calc(bars, p, TA);
-      if (!res || typeof res !== "object") throw new Error("calc() must return an object with one array per output, like { value }.");
+      if (!res || typeof res !== "object") throw new Error(loc("calc() must return an object with one array per output, like { value }."));
       if (previewId) forgetPreview(previewId);
       previewId = `preview:${Math.random().toString(36).slice(2, 8)}`;
       def = previewIndicator({ ...raw, id: previewId });
       let result = null;
       if (def.strategy) {
-        if (!Array.isArray(res.position)) throw new Error("A strategy's calc() must return `position`: 1 long, 0 flat or -1 short for each bar.");
+        if (!Array.isArray(res.position)) throw new Error(loc("A strategy's calc() must return `position`: 1 long, 0 flat or -1 short for each bar."));
         const settings = Object.fromEntries(Object.entries(def.strategy).filter(([k]) => STRATEGY_KEYS.includes(k)));
         result = backtest(bars, { ...settings, ...signalRules(previewId, p) });
       }
@@ -552,7 +560,14 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
       drawBacktest(result);
       const ms = Math.round(performance.now() - t0);
       const nm = Array.isArray(res.markers) ? res.markers.length : 0;
-      status(`Ran on ${esc(ticker(pane.cfg.symbol))} ${esc(pane.cfg.tf)} · ${bars.length.toLocaleString()} bars · ${ms} ms · ${def.outputs.length} output${def.outputs.length === 1 ? "" : "s"}${nm ? ` · ${nm} markers` : ""}${result ? ` · ${result.stats.totalTrades} trades` : ""}`, "ok");
+      status([
+        loc("Ran on {symbol} {tf}", { symbol: esc(ticker(pane.cfg.symbol)), tf: esc(pane.cfg.tf) }),
+        loc("{n} bars", { n: bars.length.toLocaleString() }),
+        `${ms} ms`,
+        def.outputs.length === 1 ? loc("1 output") : loc("{n} outputs", { n: def.outputs.length }),
+        nm ? loc("{n} markers", { n: nm }) : "",
+        result ? loc("{n} trades", { n: result.stats.totalTrades }) : "",
+      ].filter(Boolean).join(" · "), "ok");
     } catch (e) {
       if (my !== runNo) return;
       showError(e.message, lineOf(e));
@@ -570,15 +585,15 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
   function drawMenu(q = "") {
     const f = q.trim().toLowerCase();
     const mine = files.filter((c) => !f || c.file.toLowerCase().includes(f)).sort((a, b) => b.mtime - a.mtime);
-    const tpls = TEMPLATES.filter((t) => !f || `${t.title} ${t.sub}`.toLowerCase().includes(f));
-    const kind = (strat) => `<span class="sx-tag ${strat ? "strategy" : ""}">${strat ? "Strategy" : "Indicator"}</span>`;
+    const tpls = TEMPLATES.filter((t) => !f || `${loc(t.title)} ${loc(t.sub)}`.toLowerCase().includes(f));
+    const kind = (strat) => `<span class="sx-tag ${strat ? "strategy" : ""}">${strat ? loc("Strategy") : loc("Indicator")}</span>`;
     menu.querySelector(".sx-menu-b").innerHTML =
-      `<div class="sx-menu-h">My scripts</div>${mine.map((c) => `<div class="sx-row ${c.file === curFile ? "cur" : ""}"><button role="menuitem" data-open="${esc(c.file)}"><span class="sx-row-t">${esc(c.file.replace(/\.js$/, ""))}${c.error ? ' <em class="sx-bad">has a problem</em>' : ""}</span>${kind(!!BY_ID[c.id]?.strategy)}</button><button class="sx-btn icon small" data-del="${esc(c.file)}" aria-label="Delete ${esc(c.file)}" title="Delete">${svg("x")}</button></div>`).join("") || `<p class="sx-none">${f ? "No match." : "None saved yet."}</p>`}` +
-      `<div class="sx-menu-h">Start new</div>${tpls.map((t) => `<div class="sx-row"><button role="menuitem" data-tpl="${t.id}"><span class="sx-row-t">${esc(t.title)}<small>${esc(t.sub)}</small></span>${kind(t.kind === "strategy")}</button></div>`).join("")}`;
+      `<div class="sx-menu-h">${loc("My scripts")}</div>${mine.map((c) => `<div class="sx-row ${c.file === curFile ? "cur" : ""}"><button role="menuitem" data-open="${esc(c.file)}"><span class="sx-row-t">${esc(c.file.replace(/\.js$/, ""))}${c.error ? ` <em class="sx-bad">${loc("has a problem")}</em>` : ""}</span>${kind(!!BY_ID[c.id]?.strategy)}</button><button class="sx-btn icon small" data-del="${esc(c.file)}" aria-label="${loc("Delete {name}", { name: esc(c.file) })}" title="${loc("Delete")}">${svg("x")}</button></div>`).join("") || `<p class="sx-none">${f ? loc("No match.") : loc("None saved yet.")}</p>`}` +
+      `<div class="sx-menu-h">${loc("Start new")}</div>${tpls.map((t) => `<div class="sx-row"><button role="menuitem" data-tpl="${t.id}"><span class="sx-row-t">${esc(loc(t.title))}<small>${esc(loc(t.sub))}</small></span>${kind(t.kind === "strategy")}</button></div>`).join("")}`;
   }
   async function openMenu() {
     hideHelp();
-    menu.innerHTML = `<input class="sx-find" placeholder="Find a script or template" aria-label="Find a script or template" spellcheck="false"><div class="sx-menu-b"></div>`;
+    menu.innerHTML = `<input class="sx-find" placeholder="${loc("Find a script or template")}" aria-label="${loc("Find a script or template")}" spellcheck="false"><div class="sx-menu-b"></div>`;
     await loadFiles();
     drawMenu();
     menu.style.left = `${Math.max(8, menuBtn.getBoundingClientRect().left)}px`;
@@ -603,15 +618,15 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
   // ----- help -----
   const help = $("#sxHelp");
   const hideHelp = () => (help.hidden = true);
-  help.innerHTML = `<div class="sx-sub"><b>How scripts work</b><span class="sx-fill"></span><button type="button" class="sx-btn icon small" data-a="helpx" aria-label="Close">${svg("x")}</button></div>
-    <p>A script is one JavaScript file: <code>export default { name, inputs, outputs, calc(bars, p, ta) }</code>. <code>calc</code> returns one array per output, as long as <code>bars</code>.</p>
-    <p><b>Strategy:</b> add a <code>strategy: { … }</code> block and return <code>position</code> per bar: 1 long, 0 flat, −1 short.</p>
-    <p><b>ta</b> has sma, ema, rma, wma, hma, rsi, atr, stdev, highest, lowest, crossover, crossunder, source and more, plus <code>compute(id, bars, params)</code> for any built-in indicator.</p>
-    <dl><dt>Ctrl+Enter</dt><dd>Run</dd><dt>Ctrl+S</dt><dd>Save</dd><dt>Tab / Shift+Tab</dt><dd>Indent</dd><dt>Ctrl+/</dt><dd>Comment lines</dd><dt>Esc</dt><dd>Back to the chart</dd></dl>
-    <p class="sx-dim">Full format: <code>docs/custom-indicators.md</code>. Files are saved in your <code>custom</code> folder.</p>`;
+  help.innerHTML = `<div class="sx-sub"><b>${loc("How scripts work")}</b><span class="sx-fill"></span><button type="button" class="sx-btn icon small" data-a="helpx" aria-label="${loc("Close")}">${svg("x")}</button></div>
+    <p>${loc("A script is one JavaScript file: <code>export default { name, inputs, outputs, calc(bars, p, ta) }</code>. <code>calc</code> returns one array per output, as long as <code>bars</code>.")}</p>
+    <p>${loc("<b>Strategy:</b> add a <code>strategy: { … }</code> block and return <code>position</code> per bar: 1 long, 0 flat, −1 short.")}</p>
+    <p>${loc("<b>ta</b> has sma, ema, rma, wma, hma, rsi, atr, stdev, highest, lowest, crossover, crossunder, source and more, plus <code>compute(id, bars, params)</code> for any built-in indicator.")}</p>
+    <dl><dt>Ctrl+Enter</dt><dd>${loc("Run")}</dd><dt>Ctrl+S</dt><dd>${loc("Save")}</dd><dt>Tab / Shift+Tab</dt><dd>${loc("Indent")}</dd><dt>Ctrl+/</dt><dd>${loc("Comment lines")}</dd><dt>Esc</dt><dd>${loc("Back to the chart")}</dd></dl>
+    <p class="sx-dim">${loc("Full format: <code>docs/custom-indicators.md</code>. Files are saved in your <code>custom</code> folder.")}</p>`;
 
   // ----- files -----
-  const leaveOk = async () => !changed() || (await ask("Your changes to this script aren't saved. Discard them?", { ok: "Discard", danger: true }));
+  const leaveOk = async () => !changed() || (await ask(loc("Your changes to this script aren't saved. Discard them?"), { ok: loc("Discard"), danger: true }));
   async function openFile(f) {
     if (!(await leaveOk())) return;
     const code = await (await fetch(`/custom/${encodeURIComponent(f)}?v=${Date.now()}`)).text();
@@ -636,18 +651,18 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     run();
   }
   async function save() {
-    const name = $("#sxName").value.trim() || /name:\s*["'`]([^"'`]+)/.exec(ta.value)?.[1] || "my script";
-    status("Saving…");
+    const name = $("#sxName").value.trim() || /name:\s*["'`]([^"'`]+)/.exec(ta.value)?.[1] || loc("my script");
+    status(loc("Saving…"));
     try {
       const r = await api.post("/api/custom", { name, code: ta.value });
       const loaded = await app.importCustom(r.file);
-      if (!loaded) throw new Error("Saved, but the chart couldn't load it.");
+      if (!loaded) throw new Error(loc("Saved, but the chart couldn't load it."));
       curFile = r.file;
       $("#sxName").value = r.file.replace(/\.js$/, "");
       savedCode = ta.value;
       syncTitle();
       app.panes.forEach((p) => p.render(false));
-      status(`Saved as custom/${esc(r.file)}`, "ok");
+      status(loc("Saved as {file}", { file: `custom/${esc(r.file)}` }), "ok");
       loadFiles();
       return loaded;
     } catch (e) {
@@ -661,10 +676,10 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     await close(true);
     if (loaded.strategy) {
       app.panels.loadStrategy(`cs:${loaded.id}`);
-      app.toast(`${esc(loaded.name)} is in the Strategy tester, run on ${esc(ticker(app.active.cfg.symbol))}.`);
+      app.toast(loc("{name} is in the Strategy tester, run on {symbol}.", { name: esc(loaded.name), symbol: esc(ticker(app.active.cfg.symbol)) }));
     } else {
       app.active.addIndicator(loaded.id);
-      app.toast(`Added ${esc(loaded.name)} to the chart.`);
+      app.toast(loc("Added {name} to the chart.", { name: esc(loaded.name) }));
     }
   }
   async function close(force = false) {
@@ -741,10 +756,10 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     if (tpl) { hideMenu(); return loadTemplate(tpl); }
     const del = t.closest("[data-del]")?.dataset.del;
     if (del) {
-      if (!(await ask(`Delete ${del}? It's removed from your custom folder and from any chart using it.`, { ok: "Delete", danger: true }))) return;
+      if (!(await ask(loc("Delete {name}? It's removed from your custom folder and from any chart using it.", { name: del }), { ok: loc("Delete"), danger: true }))) return;
       await api.del(`/api/custom/${encodeURIComponent(del)}`);
       if (del === curFile) { curFile = null; syncTitle(); }
-      status(`Deleted ${esc(del)}`);
+      status(loc("Deleted {name}", { name: esc(del) }));
       await loadFiles();
       drawMenu(menu.querySelector(".sx-find")?.value || "");
     }

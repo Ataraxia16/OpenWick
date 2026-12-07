@@ -692,7 +692,7 @@ export class ChartPane {
     if (src.startsWith("ind:")) {
       const [, uid, key] = src.split(":");
       const vals = this.indResults[uid]?.[key];
-      if (!Array.isArray(vals)) return { error: "Its source indicator is missing" };
+      if (!Array.isArray(vals)) return { error: locx("Its source indicator is missing") };
       const synth = bars.map((x, i) => { const v = vals[i]; return { ...x, open: v, high: v, low: v, close: v }; });
       return compute(ind.id, synth, { ...ind.params, source: "close" });
     }
@@ -963,7 +963,7 @@ export class ChartPane {
       const res = this.indResults[ind.uid] || {};
       const params = stl.legendIndArgs !== false ? this.indicatorParamsLabel(ind) : "";
       const vals = stl.legendIndValues === false || ind.style?.statusValues === false ? "" : res.error
-        ? `<span class="down">${esc(res.error)}</span>`
+        ? `<span class="down">${esc(loc(res.error))}</span>`
         : res.pending
           ? '<span class="muted">loading…</span>'
           : def.outputs

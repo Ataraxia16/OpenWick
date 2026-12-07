@@ -21,7 +21,7 @@ function save(key, v) {
 
 // axis "y": handle on the panel's top edge, dragging up makes it taller. axis "x": handle on the left
 // edge, or on the right edge with edge "right" (a panel docked on the left).
-export function makeResizable(panel, container, { axis, key, limits, onResize, edge }) {
+export function makeResizable(panel, container, { axis, key, limits, onResize, edge, title = "Drag to resize, double-click to reset" }) {
   const dir = edge === "right" ? -1 : 1;
   const prop = axis === "y" ? "height" : "width";
   const avail = () => (axis === "y" ? container.clientHeight : container.clientWidth);
@@ -30,7 +30,7 @@ export function makeResizable(panel, container, { axis, key, limits, onResize, e
 
   const handle = document.createElement("div");
   handle.className = `resize-handle resize-${axis}${edge === "right" ? " resize-right" : ""}`;
-  handle.title = "Drag to resize, double-click to reset";
+  handle.title = title;
   panel.prepend(handle);
 
   handle.addEventListener("pointerdown", (e) => {

@@ -1552,11 +1552,11 @@ class App {
   }
 
   openShortcuts() {
-    const sections = shortcutSections(DRAW_KEYS, (id) => TOOL_BY_ID[id]?.label || id);
-    const kbd = (k) => k.split(/\s+\/\s+/).map((alt) => alt.split(/\s*\+\s*/).map((x) => `<kbd>${esc(x)}</kbd>`).join("<i>+</i>")).join('<i class="or">or</i>');
+    const sections = shortcutSections(DRAW_KEYS, (id) => (TOOL_BY_ID[id]?.label ? loc(TOOL_BY_ID[id].label) : id));
+    const kbd = (k) => k.split(/\s+\/\s+/).map((alt) => alt.split(/\s*\+\s*/).map((x) => `<kbd>${esc(x === "Arrow keys" ? loc(x) : x)}</kbd>`).join("<i>+</i>")).join(`<i class="or">${loc("or")}</i>`);
     const card = this.modal(
-      "Keyboard shortcuts",
-      `<div class="sc-grid">${sections.map((sec) => `<section><h4>${esc(sec.title)}</h4>${sec.rows.map(([k, what]) => `<div class="sc-row"><span>${esc(what)}</span><span class="sc-keys">${/^(Type|Press|Right-click|Shift while|Ctrl while)/.test(k) ? `<em>${esc(k)}</em>` : kbd(k)}</span></div>`).join("")}</section>`).join("")}</div><p class="hint-text">Use Cmd instead of Ctrl on a Mac.</p>`,
+      loc("Keyboard shortcuts"),
+      `<div class="sc-grid">${sections.map((sec) => `<section><h4>${esc(loc(sec.title))}</h4>${sec.rows.map(([k, what]) => `<div class="sc-row"><span>${esc(loc(what))}</span><span class="sc-keys">${/^(Type|Press|Right-click|Shift while|Ctrl while)/.test(k) ? `<em>${esc(loc(k))}</em>` : kbd(k)}</span></div>`).join("")}</section>`).join("")}</div><p class="hint-text">${loc("Use Cmd instead of Ctrl on a Mac.")}</p>`,
       { wide: true },
     );
     card.classList.add("sc-card");

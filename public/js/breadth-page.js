@@ -4,10 +4,11 @@ import { api, esc, fmtPrice, fmtPct } from "./api.js";
 import { $, cls, mountSite, pageUrl } from "./site.js";
 import { indexMembers, rowsOf, slugOf, breadthStats, breadthHtml, groupOf, indexOptions, pct } from "./breadth.js";
 import { country, home } from "./country.js";
+import { loc } from "./i18n.js";
 
 await mountSite("markets");
 const C = country(), H = home(), INDIA = C.code === "IN";
-$("#breadthMeta").textContent = `Worked out from the ${C.list} stocks in each index, for the indices whose members OpenWick knows. Click a row to see that index above.`;
+$("#breadthMeta").textContent = loc("Worked out from the {list} stocks in each index, for the indices whose members OpenWick knows. Click a row to see that index above.", { list: C.list });
 // Other countries: every index is broad market, so the group buttons aren't needed.
 if (!INDIA) $("#groups").classList.add("hidden");
 const MAIN = slugOf(C.list);
@@ -25,11 +26,11 @@ function drawTop() {
   $("#index").value = st.index;
   const q = indices.find((r) => r.symbol === m.symbol);
   const rows = rowsOf(stocks, m);
-  $("#head").innerHTML = `${m.symbol ? `<a href="${esc(pageUrl(m.symbol))}">${esc(m.name)}</a>` : `<b>${esc(m.name)}</b>`}${q?.price != null ? ` · ${fmtPrice(q.price)} <b class="${cls(q.changePct)}">${fmtPct(q.changePct)}</b>` : ""} · <a href="/movers?tab=gainers&index=${st.index}">Gainers</a> · <a href="/movers?tab=losers&index=${st.index}">Losers</a>`;
+  $("#head").innerHTML = `${m.symbol ? `<a href="${esc(pageUrl(m.symbol))}">${esc(m.name)}</a>` : `<b>${esc(m.name)}</b>`}${q?.price != null ? ` · ${fmtPrice(q.price)} <b class="${cls(q.changePct)}">${fmtPct(q.changePct)}</b>` : ""} · <a href="/movers?tab=gainers&index=${st.index}">${loc("Gainers")}</a> · <a href="/movers?tab=losers&index=${st.index}">${loc("Losers")}</a>`;
   const missing = m.members.length - rows.length;
   $("#breadth").innerHTML = stocks.length
-    ? breadthHtml(rows) + (missing > 0 ? `<div class="sub muted bd-miss">${missing} of its ${m.members.length} stocks aren't in ${esc(C.list)}, so they aren't counted.</div>` : "")
-    : `<div class="empty">${esc(H.adjective)} prices aren't loading right now.</div>`;
+    ? breadthHtml(rows) + (missing > 0 ? `<div class="sub muted bd-miss">${loc("{n} of its {of} stocks aren't in {list}, so they aren't counted.", { n: missing, of: m.members.length, list: esc(C.list) })}</div>` : "")
+    : `<div class="empty">${loc("Prices aren't loading right now.")}</div>`;
   document.title = `${m.name} breadth · Markets · OpenWick`;
   history.replaceState(null, "", st.index === MAIN ? "/breadth" : `/breadth?index=${st.index}`);
 }
@@ -54,11 +55,11 @@ function drawTable() {
   });
   const th = (k, l, c = "") => `<th data-k="${k}" class="${c} ${st.sort === k ? "sorted" : ""}">${esc(l)}${st.sort === k ? (st.dir < 0 ? " ↓" : " ↑") : ""}</th>`;
   const meter = (x) => (x.of ? `<span class="bd-meter"><span style="width:${pct(x.n, x.of)}%"></span></span>${pct(x.n, x.of)}%` : "—");
-  $("#table").innerHTML = `<thead><tr>${th("name", "Index", "l")}${th("change", "Index today")}${th("up", "Advance / decline", "l")}${th("ratio", "A/D ratio", "opt2")}${th("a50", "Above 50-day", "opt1")}${th("a200", "Above 200-day")}${th("highs", "52W highs")}${th("lows", "52W lows")}${th("n", "Stocks", "opt1")}</tr></thead><tbody>${list.map((r) => `<tr data-i="${r.slug}" class="${r.slug === st.index ? "bd-sel" : ""}">
+  $("#table").innerHTML = `<thead><tr>${th("name", loc("Index"), "l")}${th("change", loc("Index today"))}${th("up", loc("Advance / decline"), "l")}${th("ratio", loc("A/D ratio"), "opt2")}${th("a50", loc("Above 50-day"), "opt1")}${th("a200", loc("Above 200-day"))}${th("highs", loc("52W highs"))}${th("lows", loc("52W lows"))}${th("n", loc("Stocks"), "opt1")}</tr></thead><tbody>${list.map((r) => `<tr data-i="${r.slug}" class="${r.slug === st.index ? "bd-sel" : ""}">
     <td class="l"><b>${esc(r.m.name)}</b></td>
     <td class="${cls(r.q.changePct)}">${fmtPct(r.q.changePct)}</td>
     <td class="l">${r.s.moved.length ? `<div class="bd-ad"><span class="up">${r.s.up}</span><span class="b-ad-bar"><span class="u" style="flex:${r.s.up}"></span><span class="f" style="flex:${r.s.flat}"></span><span class="d" style="flex:${r.s.down}"></span></span><span class="down">${r.s.down}</span></div>` : '<span class="muted">—</span>'}</td>
-    <td class="${r.ratio == null ? "" : r.ratio >= 1 ? "up" : "down"} opt2">${r.ratio == null ? "—" : r.ratio === Infinity ? "all up" : r.ratio.toFixed(2)}</td>
+    <td class="${r.ratio == null ? "" : r.ratio >= 1 ? "up" : "down"} opt2">${r.ratio == null ? "—" : r.ratio === Infinity ? loc("all up") : r.ratio.toFixed(2)}</td>
     <td class="opt1">${meter(r.s.a50)}</td>
     <td>${meter(r.s.a200)}</td>
     <td class="${r.s.highs ? "up" : "muted"}">${r.s.highs}</td>
@@ -75,7 +76,7 @@ async function load() {
   if (ix.status === "fulfilled") indices = ix.value;
   if (m.status === "fulfilled") members = m.value;
   if (!members.length) {
-    $("#breadth").innerHTML = `<div class="empty">The index lists aren't loading right now (${esc((m.reason || s.reason)?.message || "no answer")}).</div>`;
+    $("#breadth").innerHTML = `<div class="empty">${loc("The index lists aren't loading right now ({error}).", { error: esc((m.reason || s.reason)?.message || loc("no answer")) })}</div>`;
     return;
   }
   drawTop();

@@ -7,6 +7,12 @@ import { ruleHtml, bindRules, readRules, compileRules } from "./rules.js";
 import { ask, notice } from "./dialog.js";
 import { country, home } from "./country.js";
 import { bigMoney, bigUnit, countryByCode, STOCK_COUNTRIES } from "../lib/markets.js";
+import { loc, locx } from "./i18n.js";
+import { sectorName, capName } from "./sector-names.js";
+import { HOME } from "./country.js";
+
+// The column views' names (VIEWS_BY_KIND keys), translated where shown.
+locx("Overview"); locx("Performance"); locx("Valuation"); locx("Profitability"); locx("Growth"); locx("Dividends"); locx("Balance sheet"); locx("Technicals");
 
 // The picked country's stock list and indices (nse / indices for India, us / us-indices…), and crypto.
 const C = country(), H = home();
@@ -24,52 +30,52 @@ const scaleFor = (k, u) => (MONEY.includes(k) ? (countryOfU(u) ? bigUnit(curOf(u
 // fmt: chg = signed % in colour, pct = plain %, x = ratio, cap = market cap, cr = rupees in crore,
 // price, num, int, text. unit: what the filter boxes take.
 const M = {
-  price: { label: "Price", fmt: "price" },
-  changePct: { label: "Change %", fmt: "chg", unit: "%" },
-  change: { label: "Change", fmt: "chgAbs" },
-  marketCap: { label: "Market cap", fmt: "cap", unit: "₹ Cr", scale: 1e7 },
-  capClass: { label: "Size", fmt: "text" },
-  sector: { label: "Sector", fmt: "text" },
-  pe: { label: "P/E", fmt: "x", tip: "Price ÷ earnings: market cap over the last 12 months' net profit" },
-  pb: { label: "P/B", fmt: "x", tip: "Price ÷ book value: market cap over shareholders' equity" },
-  ps: { label: "P/S", fmt: "x", tip: "Market cap over the last 12 months' revenue" },
-  evEbitda: { label: "EV/EBITDA", fmt: "x", tip: "Enterprise value (market cap + debt - cash) over EBITDA" },
-  eps: { label: "EPS (TTM)", fmt: "price", tip: "Last 12 months' net profit per share, in the currency the shares trade in (pence for London)" },
-  bvps: { label: "Book value / share", fmt: "price" },
-  fcfYield: { label: "FCF yield", fmt: "pct", unit: "%", tip: "Free cash flow (last year) over market cap" },
-  roe: { label: "ROE", fmt: "pct", unit: "%", tip: "Return on equity: last 12 months' profit over shareholders' equity" },
-  roa: { label: "ROA", fmt: "pct", unit: "%", tip: "Return on assets: profit over total assets" },
-  netMargin: { label: "Net margin", fmt: "pct", unit: "%" },
-  opMargin: { label: "Operating margin", fmt: "pct", unit: "%" },
-  grossMargin: { label: "Gross margin", fmt: "pct", unit: "%" },
-  revenue: { label: "Revenue (TTM)", fmt: "cr", unit: "₹ Cr", scale: 1e7 },
-  netIncome: { label: "Net profit (TTM)", fmt: "cr", unit: "₹ Cr", scale: 1e7 },
-  revGrowth: { label: "Revenue growth (yr)", fmt: "chg", unit: "%", tip: "Latest financial year's revenue vs the year before" },
-  revGrowthQ: { label: "Revenue growth (qtr)", fmt: "chg", unit: "%", tip: "Latest quarter's revenue vs the same quarter a year ago" },
-  profitGrowth: { label: "Profit growth (yr)", fmt: "chg", unit: "%", tip: "Latest financial year's net profit vs the year before" },
-  profitGrowthQ: { label: "Profit growth (qtr)", fmt: "chg", unit: "%", tip: "Latest quarter's net profit vs the same quarter a year ago" },
-  revCagr3: { label: "Revenue 3-yr CAGR", fmt: "chg", unit: "%" },
-  divYield: { label: "Dividend yield", fmt: "pct", unit: "%", tip: "Dividends paid last year over market cap" },
-  payout: { label: "Payout ratio", fmt: "pct", unit: "%", tip: "Dividends paid over net profit" },
-  de: { label: "Debt / equity", fmt: "x" },
-  currentRatio: { label: "Current ratio", fmt: "x", tip: "Current assets over current liabilities (not reported by banks)" },
-  perfW: { label: "1 week", fmt: "chg", unit: "%" },
-  perfM: { label: "1 month", fmt: "chg", unit: "%" },
-  perf3M: { label: "3 months", fmt: "chg", unit: "%" },
-  perf6M: { label: "6 months", fmt: "chg", unit: "%" },
-  perfYTD: { label: "Year to date", fmt: "chg", unit: "%" },
-  perfY: { label: "1 year", fmt: "chg", unit: "%" },
-  volatility: { label: "Volatility", fmt: "pct", unit: "%", tip: "Annualised, from the last 3 months of daily moves" },
-  rsi: { label: "RSI (14)", fmt: "rsi", tip: "Daily RSI: below 30 oversold, above 70 overbought" },
-  vsSma50: { label: "vs 50-day avg", fmt: "chg", unit: "%", tip: "Price vs its 50-day simple moving average" },
-  vsSma200: { label: "vs 200-day avg", fmt: "chg", unit: "%", tip: "Price vs its 200-day simple moving average" },
-  high52: { label: "52-wk high", fmt: "price" },
-  low52: { label: "52-wk low", fmt: "price" },
-  fromHigh: { label: "From 52-wk high", fmt: "chg", unit: "%" },
-  fromLow: { label: "From 52-wk low", fmt: "chg", unit: "%" },
-  rank: { label: "Rank", fmt: "int" },
-  volume: { label: "Volume (24h)", fmt: "num" },
-  members: { label: "Companies", fmt: "int" },
+  price: { label: locx("Price"), fmt: "price" },
+  changePct: { label: locx("Change %"), fmt: "chg", unit: "%" },
+  change: { label: locx("Change"), fmt: "chgAbs" },
+  marketCap: { label: locx("Market cap"), fmt: "cap", unit: "₹ Cr", scale: 1e7 },
+  capClass: { label: locx("Size"), fmt: "text" },
+  sector: { label: locx("Sector"), fmt: "text" },
+  pe: { label: locx("P/E"), fmt: "x", tip: locx("Price ÷ earnings: market cap over the last 12 months' net profit") },
+  pb: { label: locx("P/B"), fmt: "x", tip: locx("Price ÷ book value: market cap over shareholders' equity") },
+  ps: { label: locx("P/S"), fmt: "x", tip: locx("Market cap over the last 12 months' revenue") },
+  evEbitda: { label: locx("EV/EBITDA"), fmt: "x", tip: locx("Enterprise value (market cap + debt - cash) over EBITDA") },
+  eps: { label: locx("EPS (TTM)"), fmt: "price", tip: locx("Last 12 months' net profit per share, in the currency the shares trade in (pence for London)") },
+  bvps: { label: locx("Book value / share"), fmt: "price" },
+  fcfYield: { label: locx("FCF yield"), fmt: "pct", unit: "%", tip: locx("Free cash flow (last year) over market cap") },
+  roe: { label: locx("ROE"), fmt: "pct", unit: "%", tip: locx("Return on equity: last 12 months' profit over shareholders' equity") },
+  roa: { label: locx("ROA"), fmt: "pct", unit: "%", tip: locx("Return on assets: profit over total assets") },
+  netMargin: { label: locx("Net margin"), fmt: "pct", unit: "%" },
+  opMargin: { label: locx("Operating margin"), fmt: "pct", unit: "%" },
+  grossMargin: { label: locx("Gross margin"), fmt: "pct", unit: "%" },
+  revenue: { label: locx("Revenue (TTM)"), fmt: "cr", unit: "₹ Cr", scale: 1e7 },
+  netIncome: { label: locx("Net profit (TTM)"), fmt: "cr", unit: "₹ Cr", scale: 1e7 },
+  revGrowth: { label: locx("Revenue growth (yr)"), fmt: "chg", unit: "%", tip: locx("Latest financial year's revenue vs the year before") },
+  revGrowthQ: { label: locx("Revenue growth (qtr)"), fmt: "chg", unit: "%", tip: locx("Latest quarter's revenue vs the same quarter a year ago") },
+  profitGrowth: { label: locx("Profit growth (yr)"), fmt: "chg", unit: "%", tip: locx("Latest financial year's net profit vs the year before") },
+  profitGrowthQ: { label: locx("Profit growth (qtr)"), fmt: "chg", unit: "%", tip: locx("Latest quarter's net profit vs the same quarter a year ago") },
+  revCagr3: { label: locx("Revenue 3-yr CAGR"), fmt: "chg", unit: "%" },
+  divYield: { label: locx("Dividend yield"), fmt: "pct", unit: "%", tip: locx("Dividends paid last year over market cap") },
+  payout: { label: locx("Payout ratio"), fmt: "pct", unit: "%", tip: locx("Dividends paid over net profit") },
+  de: { label: locx("Debt / equity"), fmt: "x" },
+  currentRatio: { label: locx("Current ratio"), fmt: "x", tip: locx("Current assets over current liabilities (not reported by banks)") },
+  perfW: { label: locx("1 week"), fmt: "chg", unit: "%" },
+  perfM: { label: locx("1 month"), fmt: "chg", unit: "%" },
+  perf3M: { label: locx("3 months"), fmt: "chg", unit: "%" },
+  perf6M: { label: locx("6 months"), fmt: "chg", unit: "%" },
+  perfYTD: { label: locx("Year to date"), fmt: "chg", unit: "%" },
+  perfY: { label: locx("1 year"), fmt: "chg", unit: "%" },
+  volatility: { label: locx("Volatility"), fmt: "pct", unit: "%", tip: locx("Annualised, from the last 3 months of daily moves") },
+  rsi: { label: locx("RSI (14)"), fmt: "rsi", tip: locx("Daily RSI: below 30 oversold, above 70 overbought") },
+  vsSma50: { label: locx("vs 50-day avg"), fmt: "chg", unit: "%", tip: locx("Price vs its 50-day simple moving average") },
+  vsSma200: { label: locx("vs 200-day avg"), fmt: "chg", unit: "%", tip: locx("Price vs its 200-day simple moving average") },
+  high52: { label: locx("52-wk high"), fmt: "price" },
+  low52: { label: locx("52-wk low"), fmt: "price" },
+  fromHigh: { label: locx("From 52-wk high"), fmt: "chg", unit: "%" },
+  fromLow: { label: locx("From 52-wk low"), fmt: "chg", unit: "%" },
+  rank: { label: locx("Rank"), fmt: "int" },
+  volume: { label: locx("Volume (24h)"), fmt: "num" },
+  members: { label: locx("Companies"), fmt: "int" },
 };
 const VIEWS_BY_KIND = {
   nse: {
@@ -93,27 +99,27 @@ const VIEWS_BY_KIND = {
 // Ready-made screens: each sets the metric filters (min/max in the units shown).
 const PRESETS_BY_KIND = {
   nse: [
-    ["Value", "Cheap on earnings and still profitable: P/E under 15, ROE 15%+", { pe: [0, 15], roe: [15, null] }],
-    ["Quality", "High return on equity, low debt, healthy margins", { roe: [20, null], de: [null, 0.5], netMargin: [10, null] }],
-    ["Fast growers", "Revenue and profit up 20%+ last year", { revGrowth: [20, null], profitGrowth: [20, null] }],
-    ["Dividend payers", "Dividend yield 3% or more", { divYield: [3, null] }],
-    ["Debt-free", "Debt under a tenth of equity", { de: [null, 0.1] }],
-    ["Near 52-week high", "Within 5% of the year's high", { fromHigh: [-5, null] }],
-    ["Oversold", "Daily RSI under 30", { rsi: [null, 30] }],
-    ["Above 200-day average", "Price above its 200-day average (uptrend)", { vsSma200: [0, null] }],
-    ["Beaten down", "Down 30% or more over a year", { perfY: [null, -30] }],
+    [locx("Value stocks"), locx("Cheap on earnings and still profitable: P/E under 15, ROE 15%+"), { pe: [0, 15], roe: [15, null] }],
+    [locx("Quality"), locx("High return on equity, low debt, healthy margins"), { roe: [20, null], de: [null, 0.5], netMargin: [10, null] }],
+    [locx("Fast growers"), locx("Revenue and profit up 20%+ last year"), { revGrowth: [20, null], profitGrowth: [20, null] }],
+    [locx("Dividend payers"), locx("Dividend yield 3% or more"), { divYield: [3, null] }],
+    [locx("Debt-free"), locx("Debt under a tenth of equity"), { de: [null, 0.1] }],
+    [locx("Near 52-week high"), locx("Within 5% of the year's high"), { fromHigh: [-5, null] }],
+    [locx("Oversold"), locx("Daily RSI under 30"), { rsi: [null, 30] }],
+    [locx("Above 200-day average"), locx("Price above its 200-day average (uptrend)"), { vsSma200: [0, null] }],
+    [locx("Beaten down"), locx("Down 30% or more over a year"), { perfY: [null, -30] }],
   ],
   indices: [
-    ["Up this year", "Year-to-date gain", { perfYTD: [0, null] }],
-    ["Near 52-week high", "Within 5% of the year's high", { fromHigh: [-5, null] }],
-    ["Oversold", "Daily RSI under 30", { rsi: [null, 30] }],
+    [locx("Up this year"), locx("Year-to-date gain"), { perfYTD: [0, null] }],
+    [locx("Near 52-week high"), locx("Within 5% of the year's high"), { fromHigh: [-5, null] }],
+    [locx("Oversold"), locx("Daily RSI under 30"), { rsi: [null, 30] }],
   ],
 };
 const NOTES_BY_KIND = {
-  nse: "Prices from Yahoo (can be delayed). Company figures from Yahoo's free fundamentals: consolidated results, last 12 months where available, otherwise the latest financial year. Market cap = shares × live price; sizes by SEBI rank (top 100 large, next 150 mid).",
-  indices: "Prices from Yahoo. Market cap = total of the member companies (NSE member lists; BSE and newer NSE indices have none). \"Today's value only\" means there is no free past data for that index.",
-  crypto500: "The 500 biggest coins with a free chart feed; market data from CoinGecko.",
-  crypto: "Every Binance USDT pair; volume in USDT over 24 hours.",
+  nse: locx("Prices from Yahoo (can be delayed). Company figures from Yahoo's free fundamentals: consolidated results, last 12 months where available, otherwise the latest financial year. Market cap = shares × live price; sizes by SEBI rank (top 100 large, next 150 mid)."),
+  indices: locx("Prices from Yahoo. Market cap = total of the member companies (NSE member lists; BSE and newer NSE indices have none). “Today's value only” means there is no free past data for that index."),
+  crypto500: locx("The 500 biggest coins with a free chart feed; market data from CoinGecko."),
+  crypto: locx("Every Binance USDT pair; volume in USDT over 24 hours."),
 };
 
 const VIEWS = new Proxy({}, { get: (_, u) => VIEWS_BY_KIND[kind(u)] });
@@ -121,9 +127,18 @@ const PRESETS = new Proxy({}, { get: (_, u) => PRESETS_BY_KIND[kind(u)] });
 const NOTES = new Proxy({}, {
   get: (_, u) => countryOfU(u) && countryOfU(u) !== "IN"
     ? kind(u) === "indices"
-      ? `Prices from Yahoo${u.startsWith("us") ? "" : " (can be delayed up to 15–20 minutes)"}. Size = the member companies' market caps added up, where OpenWick knows the members.${u.startsWith("us") ? " The S&P 500 sector funds (XLK…) stand in for sector indices." : ""}`
-      : `Prices from Yahoo${u === "us" ? "" : " (can be delayed up to 15–20 minutes)"}. Company figures from Yahoo's free fundamentals, downloaded the first time you open ${countryByCode[countryOfU(u)].name}: last 12 months where available, otherwise the latest financial year, converted to ${curOf(u)} where a company reports in another currency.${u === "gb" ? " London prices and per-share figures are in pence." : ""} Size by market cap in dollars: large from $10B, mid from $2B.`
-    : NOTES_BY_KIND[kind(u)],
+      ? [
+        u.startsWith("us") ? loc("Prices from Yahoo.") : loc("Prices from Yahoo (can be delayed up to 15–20 minutes)."),
+        loc("Size = the member companies' market caps added up, where OpenWick knows the members."),
+        u.startsWith("us") ? loc("The S&P 500 sector funds (XLK…) stand in for sector indices.") : "",
+      ].filter(Boolean).join(" ")
+      : [
+        u === "us" ? loc("Prices from Yahoo.") : loc("Prices from Yahoo (can be delayed up to 15–20 minutes)."),
+        loc("Company figures from Yahoo's free fundamentals, downloaded the first time you open {place}: last 12 months where available, otherwise the latest financial year, converted to {currency} where a company reports in another currency.", { place: loc(countryByCode[countryOfU(u)].name), currency: curOf(u) }),
+        u === "gb" ? loc("London prices and per-share figures are in pence.") : "",
+        loc("Size by market cap in dollars: large from $10B, mid from $2B."),
+      ].filter(Boolean).join(" ")
+    : loc(NOTES_BY_KIND[kind(u)]),
 });
 
 // ---------- state (kept between visits) ----------
@@ -169,7 +184,7 @@ function cell(k, r) {
     case "rsi": return `<td class="${v < 30 ? "up" : v > 70 ? "down" : ""}">${v.toFixed(1)}</td>`;
     case "int": return `<td>${Math.round(v)}</td>`;
     case "num": return `<td>${fmtNum(v, 0)}</td>`;
-    default: return `<td class="l muted">${esc(v)}</td>`;
+    default: return `<td class="l muted">${esc(k === "sector" ? sectorName(v) : k === "capClass" ? capName(v) : v)}</td>`;
   }
 }
 const withChange = (r) => ({
@@ -211,7 +226,7 @@ function filtered() {
 function drawPresets() {
   const list = PRESETS[sc.universe] || [];
   $("#presets").innerHTML = list.length
-    ? `<span class="muted">Screens:</span>${list.map(([name, tip]) => `<button class="chip ${sc.preset === name ? "active" : ""}" data-p="${esc(name)}" title="${esc(tip)}">${esc(name)}</button>`).join("")}`
+    ? `<span class="muted">${loc("Screens:")}</span>${list.map(([name, tip]) => `<button class="chip ${sc.preset === name ? "active" : ""}" data-p="${esc(name)}" title="${esc(loc(tip))}">${esc(loc(name))}</button>`).join("")}`
     : "";
 }
 function drawFilters() {
@@ -222,16 +237,16 @@ function drawFilters() {
     .map(([k, [min, max]]) => {
       const m = M[k];
       const unit = unitOf(k, sc.universe);
-      return `<span class="pill fp" data-k="${k}" title="${esc(m.tip || "")}"><b>${esc(m.label)}</b><input data-min type="number" step="any" placeholder="min" value="${min ?? ""}">–<input data-max type="number" step="any" placeholder="max" value="${max ?? ""}">${unit ? `<span class="muted">${esc(unit)}</span>` : ""}<button class="fx" title="Remove filter">×</button></span>`;
+      return `<span class="pill fp" data-k="${k}" title="${esc(m.tip ? loc(m.tip) : "")}"><b>${esc(loc(m.label))}</b><input data-min type="number" step="any" placeholder="${loc("min")}" value="${min ?? ""}">–<input data-max type="number" step="any" placeholder="${loc("max")}" value="${max ?? ""}">${unit ? `<span class="muted">${esc(unit)}</span>` : ""}<button class="fx" title="${loc("Remove filter")}">×</button></span>`;
     })
     .join("");
   $("#filters").innerHTML = `
-    <label class="pill search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="fq" placeholder="Filter by name" value="${esc(sc.q)}"></label>
-    ${kind(u) === "nse" ? `<label class="pill">Size<select id="fcap"><option value="">All</option>${["Large cap", "Mid cap", "Small cap"].map((c) => `<option ${c === sc.capClass ? "selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}
-    ${sectors.length > 1 ? `<label class="pill">${u === "indices" ? "Exchange" : kind(u) === "indices" ? "Kind" : "Sector"}<select id="fsec"><option value="">All</option>${sectors.map((s) => `<option ${s === sc.sector ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>` : ""}
+    <label class="pill search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="fq" placeholder="${loc("Filter by name")}" value="${esc(sc.q)}"></label>
+    ${kind(u) === "nse" ? `<label class="pill">${loc("Size")}<select id="fcap"><option value="">${loc("All")}</option>${["Large cap", "Mid cap", "Small cap"].map((c) => `<option value="${c}" ${c === sc.capClass ? "selected" : ""}>${esc(capName(c))}</option>`).join("")}</select></label>` : ""}
+    ${sectors.length > 1 ? `<label class="pill">${u === "indices" ? loc("Exchange") : kind(u) === "indices" ? loc("Kind") : loc("Sector")}<select id="fsec"><option value="">${loc("All")}</option>${sectors.map((s) => `<option value="${esc(s)}" ${s === sc.sector ? "selected" : ""}>${esc(sectorName(s))}</option>`).join("")}</select></label>` : ""}
     ${metricPills}
-    <button class="pill btnlike add" id="addFilter">+ Add filter</button>
-    ${Object.keys(sc.metrics).length || sc.q || sc.sector || sc.capClass || sc.preset ? '<button class="pill btnlike" id="reset">Clear all</button>' : ""}`;
+    <button class="pill btnlike add" id="addFilter">${loc("+ Add filter")}</button>
+    ${Object.keys(sc.metrics).length || sc.q || sc.sector || sc.capClass || sc.preset ? `<button class="pill btnlike" id="reset">${loc("Clear all")}</button>` : ""}`;
   $("#fq").oninput = (e) => { sc.q = e.target.value.trim(); drawTable(); };
   $("#fcap") && ($("#fcap").onchange = (e) => { sc.capClass = e.target.value; drawTable(); drawFiltersSoon(); });
   $("#fsec") && ($("#fsec").onchange = (e) => { sc.sector = e.target.value; drawTable(); drawFiltersSoon(); });
@@ -278,10 +293,10 @@ function openAddMenu(anchor) {
   const seen = new Set();
   const menu = document.createElement("div");
   menu.className = "add-menu";
-  menu.innerHTML = `<input placeholder="Find a metric…" id="addQ">` + groups
+  menu.innerHTML = `<input placeholder="${loc("Find a metric…")}" id="addQ">` + groups
     .map(([name, ks]) => {
       const fresh = ks.filter((k) => !seen.has(k) && seen.add(k));
-      return fresh.length ? `<div class="grp">${esc(name)}</div>${fresh.map((k) => `<button data-k="${k}" title="${esc(M[k].tip || "")}">${esc(M[k].label)}</button>`).join("")}` : "";
+      return fresh.length ? `<div class="grp">${esc(loc(name))}</div>${fresh.map((k) => `<button data-k="${k}" title="${esc(M[k].tip ? loc(M[k].tip) : "")}">${esc(loc(M[k].label))}</button>`).join("")}` : "";
     })
     .join("");
   document.body.appendChild(menu);
@@ -309,7 +324,7 @@ function openAddMenu(anchor) {
 function drawViews() {
   const names = Object.keys(views());
   if (!names.includes(sc.view)) sc.view = names[0];
-  $("#views").innerHTML = names.length > 1 ? names.map((n) => `<button class="${n === sc.view ? "active" : ""}" data-v="${esc(n)}">${esc(n)}</button>`).join("") : "";
+  $("#views").innerHTML = names.length > 1 ? names.map((n) => `<button class="${n === sc.view ? "active" : ""}" data-v="${esc(n)}">${esc(loc(n))}</button>`).join("") : "";
 }
 
 function drawTable() {
@@ -322,14 +337,14 @@ function drawTable() {
     sc.dir = fallback === "rank" ? 1 : -1;
   }
   const rows = filtered();
-  const th = (k, l, cls = "") => `<th data-k="${k}" class="${cls} ${sc.sort === k ? "sorted" : ""}" title="${esc(M[k]?.tip || "Sort")}">${esc(l)}${sc.sort === k ? (sc.dir < 0 ? " ↓" : " ↑") : ""}</th>`;
-  const head = th("ticker", "Symbol", "l") + cols.map((k) => th(k, M[k].label, M[k].fmt === "text" ? "l" : "")).join("");
-  const sym = (r) => `<td class="l"><div class="sym-cell">${starButton(r.symbol)}<a class="sym" href="${pageUrl(r.symbol)}">${badge(r.symbol, r.ticker.replace(/^(NIFTY|BSE) /, ""))}<span><b>${esc(r.ticker)}</b><small>${esc([r.name, r.capClass].filter(Boolean).join(" · "))}</small></span></a></div></td>`;
+  const th = (k, l, cls = "") => `<th data-k="${k}" class="${cls} ${sc.sort === k ? "sorted" : ""}" title="${esc(M[k]?.tip ? loc(M[k].tip) : loc("Sort"))}">${esc(l)}${sc.sort === k ? (sc.dir < 0 ? " ↓" : " ↑") : ""}</th>`;
+  const head = th("ticker", loc("Symbol"), "l") + cols.map((k) => th(k, loc(M[k].label), M[k].fmt === "text" ? "l" : "")).join("");
+  const sym = (r) => `<td class="l"><div class="sym-cell">${starButton(r.symbol)}<a class="sym" href="${pageUrl(r.symbol)}">${badge(r.symbol, r.ticker.replace(/^(NIFTY|BSE) /, ""))}<span><b>${esc(r.ticker)}</b><small>${esc([r.name, capName(r.capClass)].filter(Boolean).join(" · "))}</small></span></a></div></td>`;
   $("#table").innerHTML = `<thead><tr>${head}</tr></thead><tbody>${
     rows.map((r) => `<tr data-s="${esc(r.symbol)}">${sym(r)}${cols.map((k) => cell(k, r)).join("")}</tr>`).join("") ||
-    `<tr><td class="l muted" colspan="${cols.length + 1}">Nothing matches these filters.</td></tr>`
+    `<tr><td class="l muted" colspan="${cols.length + 1}">${loc("Nothing matches these filters.")}</td></tr>`
   }</tbody>`;
-  $("#count").textContent = `${rows.length} of ${sc.rows.length}`;
+  $("#count").textContent = loc("{n} of {of}", { n: rows.length, of: sc.rows.length });
   $("#note").textContent = NOTES[sc.universe] || "";
 }
 
@@ -383,8 +398,8 @@ $("#markets").onclick = (e) => {
 // The filters on screen (sector, size and metric ranges) saved as a server-side alert: the stocks
 // matching now are the starting point, and each stock that joins later fires an alert.
 const MARKET_NAME = {
-  nse: "NIFTY 500", indices: "Indian indices", crypto500: "Top 500 coins", crypto: "Binance pairs",
-  ...Object.fromEntries(STOCK_COUNTRIES.filter((c) => c.code !== "IN").flatMap((c) => [[c.code.toLowerCase(), c.list], [`${c.code.toLowerCase()}-indices`, `${c.short || c.name} indices`]])),
+  nse: "NIFTY 500", indices: loc(HOME.IN.indicesHead), crypto500: loc("Top 500 coins"), crypto: loc("Binance pairs"),
+  ...Object.fromEntries(STOCK_COUNTRIES.filter((c) => c.code !== "IN").flatMap((c) => [[c.code.toLowerCase(), c.list], [`${c.code.toLowerCase()}-indices`, HOME[c.code] ? loc(HOME[c.code].indicesHead) : `${c.short || c.name} indices`]])),
 };
 function screenRules() {
   return Object.entries(sc.metrics)
@@ -392,9 +407,9 @@ function screenRules() {
     .map(([k, [min, max]]) => ({ key: k, min: min == null ? null : min * scaleOf(k), max: max == null ? null : max * scaleOf(k) }));
 }
 function describeScreen(a) {
-  const parts = [a.capClass, a.sector].filter(Boolean);
+  const parts = [capName(a.capClass), sectorName(a.sector)].filter(Boolean);
   for (const r of a.rules) {
-    const m = M[r.key] || { label: r.key };
+    const m = M[r.key] ? { label: loc(M[r.key].label) } : { label: r.key };
     const s = scaleFor(r.key, a.universe), unit = unitOf(r.key, a.universe);
     const v = (x) => `${+(x / s).toFixed(2)}${unit === "%" ? "%" : unit ? ` ${unit}` : ""}`;
     parts.push(r.min != null && r.max != null ? `${m.label} ${v(r.min)}–${v(r.max)}` : r.min != null ? `${m.label} ≥ ${v(r.min)}` : `${m.label} ≤ ${v(r.max)}`);
@@ -410,13 +425,13 @@ async function drawScreenAlerts() {
   }
   const box = $("#screenAlerts");
   box.hidden = !list.length;
-  box.innerHTML = `<span class="muted">Screener alerts</span>${list.map((a) => `<span class="sa-item ${a.active ? "" : "off"}" title="${esc(`${MARKET_NAME[a.universe]}: ${describeScreen(a)}`)}"><b>${esc(a.name)}</b><small>${esc(MARKET_NAME[a.universe])}${a.matching != null ? ` · ${a.matching} matching` : ""}${a.fired ? ` · fired ${a.fired}×` : ""}${a.active ? "" : " · paused"}</small><button data-tog="${a.id}" data-on="${a.active ? 1 : 0}" title="${a.active ? "Pause" : "Resume"}">${a.active ? "Pause" : "Resume"}</button><button data-del="${a.id}" title="Delete">×</button></span>`).join("")}`;
+  box.innerHTML = `<span class="muted">${loc("Screener alerts")}</span>${list.map((a) => `<span class="sa-item ${a.active ? "" : "off"}" title="${esc(`${MARKET_NAME[a.universe]}: ${describeScreen(a)}`)}"><b>${esc(a.name)}</b><small>${esc(MARKET_NAME[a.universe])}${a.matching != null ? ` · ${loc("{n} matching", { n: a.matching })}` : ""}${a.fired ? ` · ${loc("fired {n}x", { n: a.fired })}` : ""}${a.active ? "" : ` · ${loc("paused")}`}</small><button data-tog="${a.id}" data-on="${a.active ? 1 : 0}" title="${a.active ? loc("Pause") : loc("Resume")}">${a.active ? loc("Pause") : loc("Resume")}</button><button data-del="${a.id}" title="${loc("Delete")}">×</button></span>`).join("")}`;
   box.onclick = async (e) => {
     const b = e.target.closest("button");
     if (!b) return;
     try {
       if (b.dataset.del) {
-        if (!(await ask("Delete this screener alert?", { ok: "Delete", danger: true }))) return;
+        if (!(await ask(loc("Delete this screener alert?"), { ok: loc("Delete"), danger: true }))) return;
         await api.del(`/api/screen-alerts/${b.dataset.del}`);
       } else await api.patch(`/api/screen-alerts/${b.dataset.tog}`, { active: b.dataset.on !== "1" });
     } catch (err) {
@@ -428,21 +443,23 @@ async function drawScreenAlerts() {
 $("#screenAlert").onclick = () => {
   const rules = screenRules();
   if (!rules.length && !sc.sector && !sc.capClass)
-    return notice("Set some filters first (a ready-made screen, a sector or a metric range). The alert fires when a new stock starts matching them.");
+    return notice(loc("Set some filters first (a ready-made screen, a sector or a metric range). The alert fires when a new stock starts matching them."));
   const draft = { universe: sc.universe, rules, sector: sc.sector || undefined, capClass: sc.capClass || undefined };
   // What matches now on the saved filters alone (the same test the server runs).
   const rows = sc.rows.filter((r) => (!draft.sector || r.sector === draft.sector) && (!draft.capClass || r.capClass === draft.capClass) &&
     rules.every(({ key, min, max }) => r[key] != null && (min == null || r[key] >= min) && (max == null || r[key] <= max)));
-  const extra = [sc.q ? "the name search" : "", sc.scan ? "the custom technical rule" : ""].filter(Boolean);
+  const extra = [sc.q ? loc("the name search") : "", sc.scan ? loc("the custom technical rule") : ""].filter(Boolean);
   document.querySelector(".pf-modal")?.remove();
   const m = document.createElement("div");
   m.className = "pf-modal";
-  m.innerHTML = `<div class="pf-dialog"><h3>Alert on new matches</h3><form class="pf-form" id="saForm">
-    <label>Name<input id="saName" maxlength="60" value="${esc(sc.preset || "My screen")}" /></label>
-    <p class="muted sa-desc"><b>${esc(MARKET_NAME[sc.universe])}</b>: ${esc(describeScreen(draft)) || "no filters"}.<br>${rows.length} match now. You'll get an alert when another one starts matching${countryOfU(sc.universe) ? ", checked every 5 minutes while the market is open" : ", checked every 5 minutes"}.${extra.length ? `<br>Not included: ${esc(extra.join(" and "))}.` : ""}</p>
-    <label>Webhook (optional: Telegram, Discord or Slack)<input id="saHook" placeholder="https://…" autocomplete="off" /></label>
-    <p class="muted sa-desc">Alerts show up in the chart page's Alerts panel, as a pop-up on any open chart tab, and on the webhook if you add one.</p>
-    <div class="pf-dlg-btns"><span class="spacer"></span><button type="button" class="pill btnlike" id="saNo">Cancel</button><button class="h-btn" type="submit">Create alert</button></div>
+  m.innerHTML = `<div class="pf-dialog"><h3>${loc("Alert on new matches")}</h3><form class="pf-form" id="saForm">
+    <label>${loc("Name")}<input id="saName" maxlength="60" value="${esc(sc.preset ? loc(sc.preset) : loc("My screen"))}" /></label>
+    <p class="muted sa-desc"><b>${esc(MARKET_NAME[sc.universe])}</b>: ${esc(describeScreen(draft)) || loc("no filters")}.<br>${countryOfU(sc.universe)
+      ? loc("{n} match now. You'll get an alert when another one starts matching, checked every 5 minutes while the market is open.", { n: rows.length })
+      : loc("{n} match now. You'll get an alert when another one starts matching, checked every 5 minutes.", { n: rows.length })}${extra.length ? `<br>${loc("Not included: {list}.", { list: esc(extra.join(` ${loc("and")} `)) })}` : ""}</p>
+    <label>${loc("Webhook (optional: Telegram, Discord or Slack)")}<input id="saHook" placeholder="https://…" autocomplete="off" /></label>
+    <p class="muted sa-desc">${loc("Alerts show up in the chart page's Alerts panel, as a pop-up on any open chart tab, and on the webhook if you add one.")}</p>
+    <div class="pf-dlg-btns"><span class="spacer"></span><button type="button" class="pill btnlike" id="saNo">${loc("Cancel")}</button><button class="h-btn" type="submit">${loc("Create alert")}</button></div>
   </form></div>`;
   document.body.appendChild(m);
   const close = () => m.remove();
@@ -476,7 +493,7 @@ async function load() {
     sc.rows = (await api.get(`/api/screener?universe=${sc.universe}`)).map(withChange);
   } catch (e) {
     sc.rows = [];
-    $("#note").textContent = `Couldn't load prices: ${e.message}`;
+    $("#note").textContent = loc("Couldn't load prices: {error}", { error: e.message });
   }
   drawFilters();
   drawTable();
@@ -516,17 +533,17 @@ $("#scScan").onclick = async () => {
     .map((r) => r.symbol);
   sc.scan = before;
   $("#scScan").disabled = true;
-  $("#scScan").textContent = `Scanning ${targets.length}…`;
+  $("#scScan").textContent = loc("Scanning {n}…", { n: targets.length });
   try {
     const res = await api.post("/api/scan", { symbols: targets, tf: $("#scTf").value, indicators: c.indicators, rules: c.rules });
     sc.scan = Object.fromEntries(res.map((x) => [x.symbol, x]));
-    $("#scanState").textContent = `· ${res.filter((x) => x.pass).length} of ${targets.length} match`;
+    $("#scanState").textContent = `· ${loc("{n} of {of} match", { n: res.filter((x) => x.pass).length, of: targets.length })}`;
     $("#scClear").classList.remove("hidden");
   } catch (e) {
-    $("#scanState").textContent = `· scan failed: ${e.message}`;
+    $("#scanState").textContent = `· ${loc("scan failed: {error}", { error: e.message })}`;
   }
   $("#scScan").disabled = false;
-  $("#scScan").textContent = "Scan the top 100";
+  $("#scScan").textContent = loc("Scan the top 100");
   drawTable();
 };
 $("#scClear").onclick = () => {
@@ -540,9 +557,9 @@ await mountSite("screener");
 {
   const [st, ix] = $("#markets").children;
   st.dataset.u = STOCKS;
-  st.textContent = `${C.list} stocks`;
+  st.textContent = loc("{list} stocks", { list: C.list });
   ix.dataset.u = INDEXES;
-  ix.textContent = `${H.adjective} indices`;
+  ix.textContent = loc(H.indicesHead);
 }
 const startMetrics = sc.metrics, startPreset = sc.preset, startView = sc.view, startSort = sc.sort, startDir = sc.dir;
 pickMarket(sc.universe);
@@ -563,10 +580,10 @@ async function drawFreshness() {
   if (!el) return;
   try {
     const d = await api.get("/api/data-status");
-    const when = d.fundamentals ? new Date(d.fundamentals).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "never";
+    const when = d.fundamentals ? new Date(d.fundamentals).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : loc("never");
     el.innerHTML = d.running
-      ? "Refreshing company results in the background…"
-      : `Company results from ${esc(when)} · refreshed weekly${d.lastResult === "failed" ? ` · last refresh failed` : ""} · <a href="#" id="refreshNow">Refresh now</a>`;
+      ? loc("Refreshing company results in the background…")
+      : `${loc("Company results from {date} · refreshed weekly", { date: esc(when) })}${d.lastResult === "failed" ? ` · ${loc("last refresh failed")}` : ""} · <a href="#" id="refreshNow">${loc("Refresh now")}</a>`;
     $("#refreshNow") && ($("#refreshNow").onclick = async (e) => {
       e.preventDefault();
       await api.post("/api/data-refresh");

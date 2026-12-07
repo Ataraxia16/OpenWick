@@ -53,8 +53,8 @@ export function initPanels(app) {
   let sideTab = "watchlist",
     bottomTab = "tester";
   const P = {};
-  makeResizable(bottomEl, bottomEl.parentElement, { axis: "y", key: "ow-bottom-height", limits: LIMITS.bottom });
-  makeResizable($(".side"), $(".main"), { axis: "x", key: "ow-side-width", limits: LIMITS.side });
+  makeResizable(bottomEl, bottomEl.parentElement, { axis: "y", key: "ow-bottom-height", limits: LIMITS.bottom, title: loc("Drag to resize, double-click to reset") });
+  makeResizable($(".side"), $(".main"), { axis: "x", key: "ow-side-width", limits: LIMITS.side, title: loc("Drag to resize, double-click to reset") });
 
   // ---------- tabs ----------
   // Icon rail: a panel icon opens that panel (or hides it if it's already open); the others open
@@ -95,7 +95,7 @@ export function initPanels(app) {
     if (open) renderPaper();
   }
   $("#paperClose").onclick = () => togglePaper(false);
-  makeResizable(paperDock, $(".main"), { axis: "x", key: "ow-paper-width", limits: LIMITS.paper, edge: "right" });
+  makeResizable(paperDock, $(".main"), { axis: "x", key: "ow-paper-width", limits: LIMITS.paper, edge: "right", title: loc("Drag to resize, double-click to reset") });
 
   function showSide(t, toggle = false) {
     const sideEl = $(".side");
@@ -235,7 +235,7 @@ export function initPanels(app) {
       if (!f) return;
       const { list, skipped } = importList(await f.text());
       if (!symbolsOf(list).length) return app.toast(loc("No symbols OpenWick knows were found in {file}.", { file: esc(f.name) }), "err");
-      let name = f.name.replace(/\.[^.]+$/, "").slice(0, 50) || "Imported";
+      let name = f.name.replace(/\.[^.]+$/, "").slice(0, 50) || loc("Imported");
       for (let i = 2; app.state.watchlists[name]; i++) name = `${name.replace(/ \d+$/, "")} ${i}`;
       app.state.watchlists[name] = list;
       app.state.activeWatchlist = name;
@@ -655,7 +655,7 @@ export function initPanels(app) {
     if (a.message) return a.message;
     const name = (x) => {
       if (typeof x === "number") return fmtPrice(x);
-      if (PRICE.includes(x)) return x === "close" ? "Price" : x;
+      if (PRICE.includes(x)) return x === "close" ? loc("Price") : x;
       const [k, out] = String(x).split(".");
       const s = a.indicators?.[k];
       const def = BY_ID[s?.id];
@@ -664,8 +664,8 @@ export function initPanels(app) {
         : x;
     };
     const conds = a.conditions?.length ? a.conditions : [{ left: a.left, op: a.op, right: a.right }];
-    const nm = (x) => (x && typeof x === "object" && x.line ? "your drawn line" : name(x));
-    return conds.map((c) => `${nm(c.left)} ${OP_LABEL[c.op] || c.op} ${nm(c.right)}`).join(a.match === "any" ? " or " : " and ");
+    const nm = (x) => (x && typeof x === "object" && x.line ? loc("your drawn line") : name(x));
+    return conds.map((c) => loc("{left} {op} {right}", { left: nm(c.left), op: OP_LABEL[c.op] ? loc(OP_LABEL[c.op]) : c.op, right: nm(c.right) })).join(a.match === "any" ? ` ${loc("or")} ` : ` ${loc("and")} `);
   }
   function openAlertDialog(preset = {}) {
     const p = app.active;
@@ -875,35 +875,35 @@ export function initPanels(app) {
 
   function renderTester() {
     const group = (k, title) =>
-      `<h4>${title}</h4><div class="rules" data-g="${k}">${(tState.groups[k] || []).map(ruleHtml).join("")}</div><button class="btn small" data-add="${k}">+ Condition</button>`;
+      `<h4>${title}</h4><div class="rules" data-g="${k}">${(tState.groups[k] || []).map(ruleHtml).join("")}</div><button class="btn small" data-add="${k}">${loc("+ Condition")}</button>`;
     const num = (k, label, step = "any") =>
       `<label class="field">${label}<input data-s="${k}" type="number" step="${step}" value="${tState.settings[k]}"></label>`;
     const saved = Object.keys(app.state.strategies || {});
     const coded = INDICATORS.filter((d) => d.strategy && d.id.startsWith("custom:"));
     bottom.innerHTML = `<div class="tester"><div class="left">
-      <div class="row-flex"><select class="in" id="tPreset"><option value="">Load a strategy…</option><optgroup label="Examples">${Object.keys(
+      <div class="row-flex"><select class="in" id="tPreset"><option value="">${loc("Load a strategy…")}</option><optgroup label="${loc("Examples")}">${Object.keys(
         EXAMPLE_STRATEGIES,
       )
         .map((n) => `<option value="ex:${esc(n)}">${esc(n)}</option>`)
         .join(
           "",
-        )}</optgroup>${saved.length ? `<optgroup label="Saved">${saved.map((n) => `<option value="sv:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>` : ""}${coded.length ? `<optgroup label="Written in code">${coded.map((d) => `<option value="cs:${esc(d.id)}">${esc(d.name)}</option>`).join("")}</optgroup>` : ""}</select><button class="btn primary" id="tRun">Run on chart</button><button class="btn" id="tCode" title="Write a strategy in JavaScript, in the full-screen script editor">Write in code</button></div>
-      <p class="hint-text">Entry conditions must all be true. Exits can need all of theirs or just one. Leave a section empty to skip it. Signals use the bar's close and fill at the next bar's open.</p>
-      ${group("entryLong", "Buy (enter long) when")}${group("exitLong", "Sell (exit long) when")}${group("entryShort", "Enter short when")}${group("exitShort", "Exit short when")}
-      <h4>Exits</h4><div class="row-flex"><label class="field">Exit when<select class="in" data-s="exitMatch"><option value="all"${tState.settings.exitMatch === "any" ? "" : " selected"}>all exit conditions are true</option><option value="any"${tState.settings.exitMatch === "any" ? " selected" : ""}>any one exit condition is true</option></select></label>${num("maxBarsInTrade", "Exit after this many bars (0 = off)", 1)}</div>
-      <h4>Risk</h4><div class="row-flex">${num("stopLossPct", "Stop loss %")}${num("takeProfitPct", "Take profit %")}${num("trailingStopPct", "Trailing stop %")}</div>
-      <h4>Money</h4><div class="row-flex">${num("initialCapital", "Starting capital")}${num("positionPct", "Position size %")}${num("feePct", "Fee % per side")}${num("slippagePct", "Slippage % per side")}${num("spreadPct", "Spread % (bid to ask)")}<button class="btn small" id="tSpread" title="Read the live bid and ask (crypto)">Live spread</button></div>
-      <h4>Fills inside a bar</h4><div class="row-flex"><label class="field">Stops and targets<select class="in" data-s="intrabar">${[
-        ["worst", "Stop first when a bar touches both (cautious)"],
-        ["ohlc", "Standard path: open, nearer extreme, far extreme, close"],
-        ["magnifier", "Bar magnifier: real lower-timeframe bars inside each bar"],
+        )}</optgroup>${saved.length ? `<optgroup label="${loc("Saved")}">${saved.map((n) => `<option value="sv:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>` : ""}${coded.length ? `<optgroup label="${loc("Written in code")}">${coded.map((d) => `<option value="cs:${esc(d.id)}">${esc(d.name)}</option>`).join("")}</optgroup>` : ""}</select><button class="btn primary" id="tRun">${loc("Run on chart")}</button><button class="btn" id="tCode" title="${loc("Write a strategy in JavaScript, in the full-screen script editor")}">${loc("Write in code")}</button></div>
+      <p class="hint-text">${loc("Entry conditions must all be true. Exits can need all of theirs or just one. Leave a section empty to skip it. Signals use the bar's close and fill at the next bar's open.")}</p>
+      ${group("entryLong", loc("Buy (enter long) when"))}${group("exitLong", loc("Sell (exit long) when"))}${group("entryShort", loc("Enter short when"))}${group("exitShort", loc("Exit short when"))}
+      <h4>${loc("Exits")}</h4><div class="row-flex"><label class="field">${loc("Exit when")}<select class="in" data-s="exitMatch"><option value="all"${tState.settings.exitMatch === "any" ? "" : " selected"}>${loc("all exit conditions are true")}</option><option value="any"${tState.settings.exitMatch === "any" ? " selected" : ""}>${loc("any one exit condition is true")}</option></select></label>${num("maxBarsInTrade", loc("Exit after this many bars (0 = off)"), 1)}</div>
+      <h4>${loc("Risk")}</h4><div class="row-flex">${num("stopLossPct", loc("Stop loss %"))}${num("takeProfitPct", loc("Take profit %"))}${num("trailingStopPct", loc("Trailing stop %"))}</div>
+      <h4>${loc("Money")}</h4><div class="row-flex">${num("initialCapital", loc("Starting capital"))}${num("positionPct", loc("Position size %"))}${num("feePct", loc("Fee % per side"))}${num("slippagePct", loc("Slippage % per side"))}${num("spreadPct", loc("Spread % (bid to ask)"))}<button class="btn small" id="tSpread" title="${loc("Read the live bid and ask (crypto)")}">${loc("Live spread")}</button></div>
+      <h4>${loc("Fills inside a bar")}</h4><div class="row-flex"><label class="field">${loc("Stops and targets")}<select class="in" data-s="intrabar">${[
+        ["worst", loc("Stop first when a bar touches both (cautious)")],
+        ["ohlc", loc("Standard path: open, nearer extreme, far extreme, close")],
+        ["magnifier", loc("Bar magnifier: real lower-timeframe bars inside each bar")],
       ]
         .map(([v, t]) => `<option value="${v}"${tState.settings.intrabar === v ? " selected" : ""}>${t}</option>`)
         .join("")}</select></label></div>
-      <h4>Your own data</h4><div class="row-flex"><button class="btn small" id="tImpBars">Import bars (CSV)</button><button class="btn small" id="tImpSig">Import signal (CSV)</button><input type="file" id="tImpFile" accept=".csv,.txt,text/csv" hidden></div>
-      <p class="hint-text">Bars: time, open, high, low, close and volume, one symbol per file. They chart as CSV:NAME on their own timeframe and longer. Signal: time and position, 1 long, 0 flat, -1 short, from that bar's close. It loads here as rules, so Run on chart and the quant checks test your strategy as written.</p>
-      <div class="row-flex" style="margin-top:12px"><button class="btn" id="tSave">Save strategy</button><button class="btn" id="tJson">Edit as JSON</button></div>
-    </div><div class="right" id="tOut"><div class="hint-text">Pick or build a strategy, then press <b>Run on chart</b>. It runs on the active chart's symbol and timeframe.</div></div></div>`;
+      <h4>${loc("Your own data")}</h4><div class="row-flex"><button class="btn small" id="tImpBars">${loc("Import bars (CSV)")}</button><button class="btn small" id="tImpSig">${loc("Import signal (CSV)")}</button><input type="file" id="tImpFile" accept=".csv,.txt,text/csv" hidden></div>
+      <p class="hint-text">${loc("Bars: time, open, high, low, close and volume, one symbol per file. They chart as CSV:NAME on their own timeframe and longer. Signal: time and position, 1 long, 0 flat, -1 short, from that bar's close. It loads here as rules, so Run on chart and the quant checks test your strategy as written.")}</p>
+      <div class="row-flex" style="margin-top:12px"><button class="btn" id="tSave">${loc("Save strategy")}</button><button class="btn" id="tJson">${loc("Edit as JSON")}</button></div>
+    </div><div class="right" id="tOut"><div class="hint-text">${loc("Pick or build a strategy, then press <b>Run on chart</b>. It runs on the active chart's symbol and timeframe.")}</div></div></div>`;
     for (const k of ["entryLong", "exitLong", "entryShort", "exitShort"])
       bindRules(bottom.querySelector(`[data-g="${k}"]`));
     bottom.querySelectorAll("[data-add]").forEach((b) => {
@@ -949,7 +949,7 @@ export function initPanels(app) {
       const f = e.target.files[0];
       if (!f) return;
       try {
-        app.toast(`Reading ${f.name}…`);
+        app.toast(loc("Reading {file}…", { file: f.name }));
         const res = await fetch(`/api/import/${impKind}?name=${encodeURIComponent(f.name)}`, {
           method: "POST",
           headers: { "x-ow": "1", "Content-Type": "text/csv" },
@@ -961,13 +961,15 @@ export function initPanels(app) {
           const pane = app.active;
           if (pane && parseTf(pane.cfg.tf).seconds < parseTf(r.tf).seconds) pane.cfg.tf = r.tf;
           app.setSymbol(r.symbol);
-          app.toast(`Imported ${r.bars.toLocaleString()} ${r.tf} bars as ${r.symbol}${r.skipped ? ` (skipped ${r.skipped} rows with no price)` : ""}. Pick any timeframe from ${r.tf} up.`);
+          app.toast(r.skipped
+            ? loc("Imported {n} {tf} bars as {symbol} (skipped {skipped} rows with no price). Pick any timeframe from {tf} up.", { n: r.bars.toLocaleString(), tf: r.tf, symbol: r.symbol, skipped: r.skipped })
+            : loc("Imported {n} {tf} bars as {symbol}. Pick any timeframe from {tf} up.", { n: r.bars.toLocaleString(), tf: r.tf, symbol: r.symbol }));
         } else {
           if (!(await app.importCustom(r.file))) return;
           strategyToUi(r.strategy);
-          tState.name = `Signal ${r.name}`;
+          tState.name = loc("Signal {name}", { name: r.name });
           renderTester();
-          app.toast(`Loaded your signal ${r.name}: ${r.changes.toLocaleString()} position changes. Open the bars it was made on, then press Run on chart.`);
+          app.toast(loc("Loaded your signal {name}: {n} position changes. Open the bars it was made on, then press Run on chart.", { name: r.name, n: r.changes.toLocaleString() }));
         }
       } catch (err) {
         app.toast(err.message, "err");
@@ -978,25 +980,25 @@ export function initPanels(app) {
       try {
         const r = await api.get(`/api/spread?symbol=${encodeURIComponent(sym)}`);
         bottom.querySelector('[data-s="spreadPct"]').value = Number(r.spreadPct.toPrecision(2));
-        app.toast(`${ticker(r.symbol)} on ${r.source}: bid ${fmtPrice(r.bid)}, ask ${fmtPrice(r.ask)}. Spread set to ${Number(r.spreadPct.toPrecision(2))}%.`);
+        app.toast(loc("{symbol} on {source}: bid {bid}, ask {ask}. Spread set to {pct}%.", { symbol: ticker(r.symbol), source: r.source, bid: fmtPrice(r.bid), ask: fmtPrice(r.ask), pct: Number(r.spreadPct.toPrecision(2)) }));
       } catch (e) {
         app.toast(e.message, "err");
       }
     };
     $("#tSave").onclick = async () => {
-      const name = (await askText("Name this strategy:", "", { ok: "Save", field: { max: 60 } }))?.trim();
+      const name = (await askText(loc("Name this strategy:"), "", { ok: loc("Save"), field: { max: 60 } }))?.trim();
       if (!name) return;
       app.state.strategies = {
         ...(app.state.strategies || {}),
         [name]: readTester(),
       };
       app.persist();
-      app.toast(`Saved "${name}".`);
+      app.toast(loc("Saved “{name}”.", { name }));
     };
     $("#tJson").onclick = () => {
       const card = app.modal(
-        "Strategy JSON",
-        `<p class="hint-text">The same format your AI agent can write. Operands: numbers, price fields, indicator keys, or key.output.</p><textarea class="in" id="tJ" rows="22">${esc(JSON.stringify(readTester(), null, 2))}</textarea>`,
+        loc("Strategy JSON"),
+        `<p class="hint-text">${loc("The same format your AI agent can write. Operands: numbers, price fields, indicator keys, or key.output.")}</p><textarea class="in" id="tJ" rows="22">${esc(JSON.stringify(readTester(), null, 2))}</textarea>`,
         {
           foot: '<button class="btn primary" id="tJOk">Apply</button>',
           wide: true,
@@ -1018,7 +1020,7 @@ export function initPanels(app) {
           app.closeModal();
           renderTester();
         } catch (e) {
-          app.toast(`Invalid JSON: ${e.message}`, "err");
+          app.toast(loc("Invalid JSON: {error}", { error: e.message }), "err");
         }
       };
     };
@@ -1028,7 +1030,7 @@ export function initPanels(app) {
   async function runTester() {
     const p = app.active;
     if (!p?.bars.length)
-      return app.toast("The active chart has no data yet.", "err");
+      return app.toast(loc("The active chart has no data yet."), "err");
     let strat;
     try {
       strat = readTester();
@@ -1036,16 +1038,16 @@ export function initPanels(app) {
       return app.toast(e.message, "err");
     }
     if (!strat.entryLong.length && !strat.entryShort.length)
-      return app.toast("Add at least one entry condition.", "err");
+      return app.toast(loc("Add at least one entry condition."), "err");
     try {
       const bars = p.replay ? p.bars.slice(0, p.replay.index + 1) : p.bars;
       let subBars = null;
       if (strat.intrabar === "magnifier") {
         const sec = parseTf(p.cfg.tf).seconds;
         const m = magnifierTf(sec, bars.at(-1).time - bars[0].time + sec);
-        if (!m) app.toast("This chart is already as fine as the bar magnifier goes, so it uses the OHLC path.");
+        if (!m) app.toast(loc("This chart is already as fine as the bar magnifier goes, so it uses the OHLC path."));
         else {
-          app.toast(`Loading ${m.tf} bars for the bar magnifier…`);
+          app.toast(loc("Loading {tf} bars for the bar magnifier…", { tf: m.tf }));
           const span = bars.at(-1).time - bars[0].time + sec;
           const r = await api.candles(p.cfg.symbol, m.tf, Math.ceil(span / m.seconds) + 10);
           subBars = r.candles.filter((c) => c.time >= bars[0].time && c.time < bars.at(-1).time + sec);
@@ -1059,7 +1061,7 @@ export function initPanels(app) {
           position: t.side === "long" ? "belowBar" : "aboveBar",
           shape: t.side === "long" ? "arrowUp" : "arrowDown",
           color: t.side === "long" ? css("--accent") : "#ff6d00",
-          text: t.side === "long" ? "Buy" : "Short",
+          text: t.side === "long" ? loc("Buy") : loc("Short"),
         },
         {
           time: t.exitTime,
@@ -1083,17 +1085,24 @@ export function initPanels(app) {
     const stat = (k, v, cls = "") =>
       `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v ?? "—"}</div></div>`;
     const pc = (v) => (v == null ? "—" : `${v >= 0 ? "+" : ""}${v}%`);
-    out.innerHTML = `<div class="row-flex"><b>${esc(ticker(r.symbol))} ${esc(r.tf)}</b><span class="hint-text">${r.bars.length} bars · ${new Date(r.bars[0].time * 1000).toLocaleDateString()} to ${new Date(r.bars.at(-1).time * 1000).toLocaleDateString()} · ${esc(s.feesAndSlippage)} · ${esc(s.fills)}</span><span class="spacer"></span><button class="btn small" id="tCsv">Export trades (CSV)</button><button class="btn small" id="tClear">Clear chart marks</button></div>
-      <div class="stats">${stat("Net profit", pc(s.netProfitPct), s.netProfitPct >= 0 ? "up" : "down")}${stat("Buy and hold", pc(s.buyHoldPct), s.buyHoldPct >= 0 ? "up" : "down")}${stat("Max drawdown", s.maxDrawdownPct == null ? "—" : `-${s.maxDrawdownPct}%`, "down")}${stat("Trades", s.totalTrades)}${stat("Win rate", s.winRatePct == null ? "—" : `${s.winRatePct}%`)}${stat("Profit factor", s.profitFactor)}${stat("Sharpe", s.sharpe)}${stat("Sortino", s.sortino)}${stat("Avg trade", pc(s.avgTradePct))}${stat("Time in market", s.exposurePct == null ? "—" : `${s.exposurePct}%`)}</div>
+    const st = r.strat || {};
+    const costs = loc("{fee}% fee + {slippage}% slippage per side", { fee: st.feePct ?? 0, slippage: st.slippagePct ?? 0 }) + (st.spreadPct ? ` + ${loc("{pct}% spread", { pct: st.spreadPct })}` : "");
+    const fills = st.intrabar === "magnifier"
+      ? (s.intrabarCovered < r.bars.length
+        ? loc("Bar magnifier: lower-timeframe bars inside {n} of {of} bars, the rest on the OHLC path", { n: s.intrabarCovered, of: r.bars.length })
+        : loc("Bar magnifier: lower-timeframe bars inside {n} of {of} bars", { n: s.intrabarCovered, of: r.bars.length }))
+      : st.intrabar === "ohlc" ? loc("OHLC path: open, nearer extreme, far extreme, close") : loc("Stop first when a bar touches both");
+    out.innerHTML = `<div class="row-flex"><b>${esc(ticker(r.symbol))} ${esc(r.tf)}</b><span class="hint-text">${loc("{n} bars · {from} to {to}", { n: r.bars.length, from: new Date(r.bars[0].time * 1000).toLocaleDateString(), to: new Date(r.bars.at(-1).time * 1000).toLocaleDateString() })} · ${esc(costs)} · ${esc(fills)}</span><span class="spacer"></span><button class="btn small" id="tCsv">${loc("Export trades (CSV)")}</button><button class="btn small" id="tClear">${loc("Clear chart marks")}</button></div>
+      <div class="stats">${stat(loc("Net profit"), pc(s.netProfitPct), s.netProfitPct >= 0 ? "up" : "down")}${stat(loc("Buy and hold"), pc(s.buyHoldPct), s.buyHoldPct >= 0 ? "up" : "down")}${stat(loc("Max drawdown"), s.maxDrawdownPct == null ? "—" : `-${s.maxDrawdownPct}%`, "down")}${stat(loc("Trades"), s.totalTrades)}${stat(loc("Win rate"), s.winRatePct == null ? "—" : `${s.winRatePct}%`)}${stat(loc("Profit factor"), s.profitFactor)}${stat("Sharpe", s.sharpe)}${stat("Sortino", s.sortino)}${stat(loc("Avg trade"), pc(s.avgTradePct))}${stat(loc("Time in market"), s.exposurePct == null ? "—" : `${s.exposurePct}%`)}</div>
       <div class="equity" id="tEq"></div>
       <div id="tQuant"></div>
-      <table class="t"><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Entry price</th><th>Exit price</th><th>P&amp;L %</th><th>Bars</th><th class="l">Exit reason</th></tr></thead><tbody>${r.trades
+      <table class="t"><thead><tr><th>${loc("Side")}</th><th>${loc("Entry")}</th><th>${loc("Exit")}</th><th>${loc("Entry price")}</th><th>${loc("Exit price")}</th><th>${loc("P&amp;L %")}</th><th>${loc("Bars")}</th><th class="l">${loc("Exit reason")}</th></tr></thead><tbody>${r.trades
         .slice()
         .reverse()
         .slice(0, 300)
         .map(
           (t) =>
-            `<tr data-t="${t.entryTime}"><td>${t.side}</td><td>${new Date(t.entryTime * 1000).toLocaleString()}</td><td>${new Date(t.exitTime * 1000).toLocaleString()}</td><td>${fmtPrice(t.entryPrice)}</td><td>${fmtPrice(t.exitPrice)}</td><td class="${t.pnl >= 0 ? "up" : "down"}">${t.pnlPct.toFixed(2)}%</td><td>${t.bars}</td><td class="l">${esc(t.exitReason)}</td></tr>`,
+            `<tr data-t="${t.entryTime}"><td>${t.side === "long" ? loc("Long") : t.side === "short" ? loc("Short") : esc(t.side)}</td><td>${new Date(t.entryTime * 1000).toLocaleString()}</td><td>${new Date(t.exitTime * 1000).toLocaleString()}</td><td>${fmtPrice(t.entryPrice)}</td><td>${fmtPrice(t.exitPrice)}</td><td class="${t.pnl >= 0 ? "up" : "down"}">${t.pnlPct.toFixed(2)}%</td><td>${t.bars}</td><td class="l">${esc(loc(t.exitReason))}</td></tr>`,
         )
         .join("")}</tbody></table>`;
     $("#tCsv").onclick = () =>
@@ -1124,13 +1133,13 @@ export function initPanels(app) {
       topColor: "rgba(158,158,158,.25)",
       bottomColor: "rgba(158,158,158,0)",
       lineWidth: 2,
-      title: "Strategy",
+      title: loc("Strategy"),
     });
     eq.setData(r.equity.map((e) => ({ time: e.time, value: e.value })));
     const bh = equityChart.addSeries(LW.LineSeries, {
       color: "#787b86",
       lineWidth: 1,
-      title: "Buy & hold",
+      title: loc("Buy & hold"),
       priceLineVisible: false,
     });
     const c0 = r.bars[0].close;
@@ -1143,6 +1152,9 @@ export function initPanels(app) {
     equityChart.timeScale().fitContent();
     mountQuantChecks($("#tQuant"), r);
   }
+
+  // The backtest's exit reasons (lib/backtest.js), translated where the trade list shows them.
+  locx("Stop"); locx("Target"); locx("Exit long"); locx("Exit short"); locx("Reverse"); locx("Time exit"); locx("End of data");
 
   // ======================= PAPER TRADING =======================
   // While the active chart is in bar replay, paper trading uses a separate practice account that
@@ -1206,7 +1218,7 @@ export function initPanels(app) {
     p.history = p.history.slice(0, 500);
     app.persist();
     app.toast(
-      `Paper ${side} ${fmtNum(qty, 4)} ${ticker(sym)} at ${fmtPrice(px)}`,
+      loc(side === "buy" ? "Paper buy {qty} {symbol} at {price}" : "Paper sell {qty} {symbol} at {price}", { qty: fmtNum(qty, 4), symbol: ticker(sym), price: fmtPrice(px) }),
     );
   }
   function checkOrders(sym, px) {
@@ -1260,7 +1272,7 @@ export function initPanels(app) {
     const eq = equity();
     const el = $("#ppEq");
     if (el) {
-      el.innerHTML = `<div class="stat"><div class="k">Equity</div><div class="v">${fmtPrice(eq)}</div></div><div class="stat"><div class="k">Cash</div><div class="v">${fmtPrice(p.cash)}</div></div><div class="stat"><div class="k">Total P&amp;L</div><div class="v ${eq >= p.initial ? "up" : "down"}">${fmtPrice(eq - p.initial)} (${fmtPct(((eq - p.initial) / p.initial) * 100)})</div></div>`;
+      el.innerHTML = `<div class="stat"><div class="k">${loc("Equity")}</div><div class="v">${fmtPrice(eq)}</div></div><div class="stat"><div class="k">${loc("Cash")}</div><div class="v">${fmtPrice(p.cash)}</div></div><div class="stat"><div class="k">${loc("Total P&amp;L")}</div><div class="v ${eq >= p.initial ? "up" : "down"}">${fmtPrice(eq - p.initial)} (${fmtPct(((eq - p.initial) / p.initial) * 100)})</div></div>`;
     }
     const pos = $("#ppPos");
     if (pos) {
@@ -1269,31 +1281,33 @@ export function initPanels(app) {
           .map(([s, x]) => {
             const px = price(s) ?? x.avg,
               pnl = x.qty * (px - x.avg);
-            return `<tr data-s="${esc(s)}"><td><b>${esc(ticker(s))}</b></td><td>${x.qty > 0 ? "Long" : "Short"}</td><td>${fmtNum(Math.abs(x.qty), 4)}</td><td>${fmtPrice(x.avg)}</td><td>${fmtPrice(px)}</td><td class="${pnl >= 0 ? "up" : "down"}">${fmtPrice(pnl)} (${fmtPct(((px - x.avg) / x.avg) * 100 * Math.sign(x.qty))})</td><td><button class="btn small" data-close="${esc(s)}">Close</button></td></tr>`;
+            return `<tr data-s="${esc(s)}"><td><b>${esc(ticker(s))}</b></td><td>${x.qty > 0 ? loc("Long") : loc("Short")}</td><td>${fmtNum(Math.abs(x.qty), 4)}</td><td>${fmtPrice(x.avg)}</td><td>${fmtPrice(px)}</td><td class="${pnl >= 0 ? "up" : "down"}">${fmtPrice(pnl)} (${fmtPct(((px - x.avg) / x.avg) * 100 * Math.sign(x.qty))})</td><td><button class="btn small" data-close="${esc(s)}">${loc("Close")}</button></td></tr>`;
           })
           .join("") ||
-        '<tr><td colspan="7" class="l muted">No open positions.</td></tr>';
+        `<tr><td colspan="7" class="l muted">${loc("No open positions.")}</td></tr>`;
     }
   }
+  const sideText = (s) => (s === "buy" ? loc("buy") : s === "sell" ? loc("sell") : esc(s));
+  const typeText = (t) => ({ market: loc("Market"), limit: loc("Limit"), stop: loc("Stop") })[t] || esc(t);
   function renderPaper() {
     const p = paper();
     const sym = app.active?.cfg.symbol || "";
     const px = price(sym) ?? app.active?.bars.at(-1)?.close;
     paperEl.innerHTML = `<div class="tester paper"><div class="left">
-      <h4 style="margin-top:0">Order ticket · ${esc(ticker(sym))} ${px ? `<span class="muted">${fmtPrice(px)}</span>` : ""}</h4>
-      <div class="row-flex"><label class="field">Type<select id="ppType"><option value="market">Market</option><option value="limit">Limit</option><option value="stop">Stop</option></select></label><label class="field">Price<input id="ppPrice" type="number" step="any" value="${px ? Number(px.toPrecision(6)) : ""}" style="width:110px"></label><label class="field">Amount<input id="ppAmt" type="number" step="any" value="1000" style="width:100px"></label></div>
-      <div class="row-flex" style="margin-top:6px"><label class="field">Stop loss % (optional)<input id="ppSl" type="number" step="any" style="width:90px"></label><label class="field">Take profit % (optional)<input id="ppTp" type="number" step="any" style="width:90px"></label></div>
-      <div class="row-flex" style="margin-top:10px"><button class="btn primary" id="ppBuy" style="background:var(--up);border-color:var(--up)">Buy</button><button class="btn primary" id="ppSell" style="background:var(--down);border-color:var(--down)">Sell / short</button></div>
-      <h4>Account</h4><div class="row-flex"><label class="field">Starting balance<input id="ppInit" type="number" value="${p.initial}" style="width:110px"></label><label class="field">Fee % per trade<input id="ppFee" type="number" step="any" value="${p.feePct}" style="width:80px"></label><button class="btn danger" id="ppReset" style="align-self:end">Reset account</button></div>
-      <p class="hint-text">${replayPane() ? `<b>Replay trading.</b> Orders fill at the replayed bars' prices in a separate practice account. Step or play the replay to fill limit and stop orders. Exit replay to go back to your live paper account.` : "Simulated fills at the live price. No real money, no exchange connection."}</p>
+      <h4 style="margin-top:0">${loc("Order ticket")} · ${esc(ticker(sym))} ${px ? `<span class="muted">${fmtPrice(px)}</span>` : ""}</h4>
+      <div class="row-flex"><label class="field">${loc("Type")}<select id="ppType"><option value="market">${loc("Market")}</option><option value="limit">${loc("Limit")}</option><option value="stop">${loc("Stop")}</option></select></label><label class="field">${loc("Price")}<input id="ppPrice" type="number" step="any" value="${px ? Number(px.toPrecision(6)) : ""}" style="width:110px"></label><label class="field">${loc("Amount")}<input id="ppAmt" type="number" step="any" value="1000" style="width:100px"></label></div>
+      <div class="row-flex" style="margin-top:6px"><label class="field">${loc("Stop loss % (optional)")}<input id="ppSl" type="number" step="any" style="width:90px"></label><label class="field">${loc("Take profit % (optional)")}<input id="ppTp" type="number" step="any" style="width:90px"></label></div>
+      <div class="row-flex" style="margin-top:10px"><button class="btn primary" id="ppBuy" style="background:var(--up);border-color:var(--up)">${loc("Buy")}</button><button class="btn primary" id="ppSell" style="background:var(--down);border-color:var(--down)">${loc("Sell / short")}</button></div>
+      <h4>${loc("Account")}</h4><div class="row-flex"><label class="field">${loc("Starting balance")}<input id="ppInit" type="number" value="${p.initial}" style="width:110px"></label><label class="field">${loc("Fee % per trade")}<input id="ppFee" type="number" step="any" value="${p.feePct}" style="width:80px"></label><button class="btn danger" id="ppReset" style="align-self:end">${loc("Reset account")}</button></div>
+      <p class="hint-text">${replayPane() ? loc("<b>Replay trading.</b> Orders fill at the replayed bars' prices in a separate practice account. Step or play the replay to fill limit and stop orders. Exit replay to go back to your live paper account.") : loc("Simulated fills at the live price. No real money, no exchange connection.")}</p>
     </div><div class="right"><div class="stats" id="ppEq"></div>
-      <h4>Positions</h4><table class="t"><thead><tr><th>Symbol</th><th>Side</th><th>Qty</th><th>Avg price</th><th>Last</th><th>P&amp;L</th><th></th></tr></thead><tbody id="ppPos"></tbody></table>
-      <h4>Working orders</h4><table class="t"><thead><tr><th>Symbol</th><th>Side</th><th>Type</th><th>Price</th><th>Qty</th><th></th></tr></thead><tbody>${p.orders.map((o) => `<tr><td><b>${esc(ticker(o.symbol))}</b></td><td>${o.side}</td><td>${o.type}${o.oco ? " (bracket)" : ""}</td><td>${fmtPrice(o.price)}</td><td>${fmtNum(o.qty, 4)}</td><td><button class="btn small" data-cancel="${o.id}">Cancel</button></td></tr>`).join("") || '<tr><td colspan="6" class="l muted">None.</td></tr>'}</tbody></table>
-      <h4>History</h4><table class="t"><thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Price</th><th>Realised</th></tr></thead><tbody>${p.history
+      <h4>${loc("Positions")}</h4><table class="t"><thead><tr><th>${loc("Symbol")}</th><th>${loc("Side")}</th><th>${loc("Qty")}</th><th>${loc("Avg price")}</th><th>${loc("Last")}</th><th>${loc("P&amp;L")}</th><th></th></tr></thead><tbody id="ppPos"></tbody></table>
+      <h4>${loc("Working orders")}</h4><table class="t"><thead><tr><th>${loc("Symbol")}</th><th>${loc("Side")}</th><th>${loc("Type")}</th><th>${loc("Price")}</th><th>${loc("Qty")}</th><th></th></tr></thead><tbody>${p.orders.map((o) => `<tr><td><b>${esc(ticker(o.symbol))}</b></td><td>${sideText(o.side)}</td><td>${typeText(o.type)}${o.oco ? ` ${loc("(bracket)")}` : ""}</td><td>${fmtPrice(o.price)}</td><td>${fmtNum(o.qty, 4)}</td><td><button class="btn small" data-cancel="${o.id}">${loc("Cancel")}</button></td></tr>`).join("") || `<tr><td colspan="6" class="l muted">${loc("None.")}</td></tr>`}</tbody></table>
+      <h4>${loc("History")}</h4><table class="t"><thead><tr><th>${loc("Time")}</th><th>${loc("Symbol")}</th><th>${loc("Side")}</th><th>${loc("Qty")}</th><th>${loc("Price")}</th><th>${loc("Realised")}</th></tr></thead><tbody>${p.history
         .slice(0, 100)
         .map(
           (h) =>
-            `<tr><td>${new Date(h.time).toLocaleString()}</td><td>${esc(ticker(h.symbol))}</td><td>${h.side}</td><td>${fmtNum(h.qty, 4)}</td><td>${fmtPrice(h.price)}</td><td class="${h.realized >= 0 ? "up" : "down"}">${h.realized ? fmtPrice(h.realized) : ""}</td></tr>`,
+            `<tr><td>${new Date(h.time).toLocaleString()}</td><td>${esc(ticker(h.symbol))}</td><td>${sideText(h.side)}</td><td>${fmtNum(h.qty, 4)}</td><td>${fmtPrice(h.price)}</td><td class="${h.realized >= 0 ? "up" : "down"}">${h.realized ? fmtPrice(h.realized) : ""}</td></tr>`,
         )
         .join("")}</tbody></table>
     </div></div>`;
@@ -1310,7 +1324,7 @@ export function initPanels(app) {
         }
       }
       if (!cur || !(amt > 0))
-        return app.toast("Need a live price and an amount.", "err");
+        return app.toast(loc("Need a live price and an amount."), "err");
       const qty = amt / cur;
       const sl = Number($("#ppSl").value),
         tp = Number($("#ppTp").value);
@@ -1346,7 +1360,7 @@ export function initPanels(app) {
         fill(sym, side, qty, cur);
         addBracket();
       } else {
-        if (!(entry > 0)) return app.toast("Set a price for the order.", "err");
+        if (!(entry > 0)) return app.toast(loc("Set a price for the order."), "err");
         paper().orders.push({
           id: `o${Date.now()}`,
           symbol: sym,
@@ -1356,7 +1370,7 @@ export function initPanels(app) {
           qty: amt / entry,
         });
         addBracket();
-        app.toast(`${type} ${side} order placed.`);
+        app.toast(loc("{type} {side} order placed.", { type: typeText(type), side: sideText(side) }));
       }
       app.persist();
       renderPaper();
@@ -1365,7 +1379,7 @@ export function initPanels(app) {
     $("#ppBuy").onclick = () => place("buy");
     $("#ppSell").onclick = () => place("sell");
     $("#ppReset").onclick = async () => {
-      if (!(await ask("Reset the paper account?\nPositions, orders and history are cleared.", { ok: "Reset", danger: true }))) return;
+      if (!(await ask(loc("Reset the paper account?\nPositions, orders and history are cleared."), { ok: loc("Reset"), danger: true }))) return;
       app.state[replayPane() ? "replayPaper" : "paper"] = {
         initial: Number($("#ppInit").value) || 100000,
         cash: Number($("#ppInit").value) || 100000,

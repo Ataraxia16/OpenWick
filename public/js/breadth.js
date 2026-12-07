@@ -4,7 +4,8 @@
 import { api, esc, fmtPct } from "./api.js";
 import { cls } from "./site.js";
 import { countryCode } from "./country.js";
-import { loc } from "./i18n.js";
+import { loc, locx } from "./i18n.js";
+import { sectorName } from "./sector-names.js";
 
 export const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
 export const slugOf = (name) => name.toUpperCase().replace(/&/g, " AND ").replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -15,12 +16,12 @@ const STRATEGY = /ALPHA|VALUE|MOMENTUM|LOW VOLATILITY|HIGH BETA|ESG|SHARIAH|DIVI
 // The other countries' indices are all broad market; the US sector funds are sectors.
 const ABROAD = /^(S&P 500|Nasdaq|Dow Jones|Russell|CBOE|FTSE|Nikkei|TOPIX|DAX|MDAX|SDAX|TecDAX|Hang Seng)/;
 export const groupOf = (name) => (/^S&P 500 .+\([A-Z]+\)$/.test(name) ? "sector" : BROAD.test(name) || ABROAD.test(name) ? "broad" : STRATEGY.test(name) ? "strategy" : "sector");
-export const GROUPS = [["broad", "Broad market"], ["sector", "Sectors & themes"], ["strategy", "Strategy"]];
+export const GROUPS = [["broad", locx("Broad market")], ["sector", locx("Sectors & themes")], ["strategy", locx("Strategy")]];
 
 // <option>s for an index picker, grouped; values are slugs (NIFTY-BANK).
 export const indexOptions = (members) => GROUPS.map(([g, l]) => {
   const list = members.filter((m) => groupOf(m.name) === g);
-  return list.length ? `<optgroup label="${l}">${list.map((m) => `<option value="${slugOf(m.name)}">${esc(m.name)}</option>`).join("")}</optgroup>` : "";
+  return list.length ? `<optgroup label="${loc(l)}">${list.map((m) => `<option value="${slugOf(m.name)}">${esc(m.name)}</option>`).join("")}</optgroup>` : "";
 }).join("");
 
 // Each index's member stocks: [{ symbol, name, members: [ticker] }].
@@ -94,5 +95,5 @@ export function breadthHtml(rows) {
       ${meter(s.a200.n, s.a200.of, loc("Above 200-day average"))}
     </div>
     ${sectors.length > 1 ? `<h3>${loc("Sectors")} <small>${loc("share of stocks up today · average move")}</small></h3>
-    <div class="b-sectors">${sectors.map((x) => `<a href="/screener?sector=${encodeURIComponent(x.name)}" title="${esc(x.name)}: ${loc("{n} of {of} up", { n: x.up, of: x.n })}"><span class="nm">${esc(x.name)}</span><span class="bar"><span class="u" style="width:${pct(x.up, x.n)}%"></span></span><span class="cnt">${x.up}/${x.n}</span><span class="v ${cls(x.avg)}">${fmtPct(x.avg)}</span></a>`).join("")}</div>` : ""}`;
+    <div class="b-sectors">${sectors.map((x) => `<a href="/screener?sector=${encodeURIComponent(x.name)}" title="${esc(sectorName(x.name))}: ${loc("{n} of {of} up", { n: x.up, of: x.n })}"><span class="nm">${esc(sectorName(x.name))}</span><span class="bar"><span class="u" style="width:${pct(x.up, x.n)}%"></span></span><span class="cnt">${x.up}/${x.n}</span><span class="v ${cls(x.avg)}">${fmtPct(x.avg)}</span></a>`).join("")}</div>` : ""}`;
 }

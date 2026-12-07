@@ -10,7 +10,7 @@ const pub = path.join(root, "public");
 export const LANG_FILES = ["zh-CN", "ja", "es", "pt-BR"];
 // Pages whose own HTML is translated in full. The others are translated where they use shared code
 // (the top bar, menus) and otherwise stay English for now.
-export const MAIN_PAGES = ["home.html", "index.html", "journal.html"];
+export const MAIN_PAGES = fs.readdirSync(pub).filter((f) => f.endsWith(".html"));
 // HTML text that stays as it is in every language: names and symbols.
 const SAME = new Set(["OpenWick", "GitHub", "log", "Cointelegraph, Decrypt"]);
 

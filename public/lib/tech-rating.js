@@ -170,7 +170,8 @@ const BANDS = [
   [0.1, 0.5, "Buy", "buy"],
   [0.5, 1, "Strong buy", "buy strong"],
 ];
-export function gauge(title, s, big = false) {
+// tr translates the labels (the page passes its loc); without it they stay English.
+export function gauge(title, s, big = false, tr = (x) => x) {
   const cx = 150, cy = 150, R = 110;
   const ang = (r) => ((90 - r * 90) * Math.PI) / 180;
   const pt = (r, rad) => [cx + rad * Math.cos(ang(r)), cy - rad * Math.sin(ang(r))];
@@ -181,16 +182,16 @@ export function gauge(title, s, big = false) {
     const [lx, ly] = pt((a + b) / 2, R + 24);
     const anchor = lx < cx - 30 ? "end" : lx > cx + 30 ? "start" : "middle";
     return `<path class="g-arc ${on ? `on ${cls}` : ""}" d="M${x1.toFixed(1)} ${y1.toFixed(1)}A${R} ${R} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)}"/>` +
-      `<text class="g-lab ${on ? `on ${cls}` : ""}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${name}</text>`;
+      `<text class="g-lab ${on ? `on ${cls}` : ""}" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${tr(name)}</text>`;
   }).join("");
   const r = Math.max(-1, Math.min(1, s.rating));
   const [nx, ny] = pt(r, R - 18);
   const cls = BANDS.find(([, , n]) => n === label)[3];
   return `<div class="gauge ${big ? "big" : ""}">
     <div class="g-title">${title}</div>
-    <svg viewBox="-40 10 380 160" role="img" aria-label="${title}: ${label}">${arcs}
+    <svg viewBox="-40 10 380 160" role="img" aria-label="${title}: ${tr(label)}">${arcs}
       <line class="g-needle" x1="${cx}" y1="${cy}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}"/><circle class="g-hub" cx="${cx}" cy="${cy}" r="6"/></svg>
-    <div class="g-read ${cls}">${label}</div>
-    <div class="g-counts"><span><em>Sell</em>${s.sell}</span><span><em>Neutral</em>${s.neutral}</span><span><em>Buy</em>${s.buy}</span></div>
+    <div class="g-read ${cls}">${tr(label)}</div>
+    <div class="g-counts"><span><em>${tr("Sell")}</em>${s.sell}</span><span><em>${tr("Neutral")}</em>${s.neutral}</span><span><em>${tr("Buy")}</em>${s.buy}</span></div>
   </div>`;
 }

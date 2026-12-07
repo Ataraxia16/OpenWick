@@ -2,6 +2,7 @@
 import { esc } from "./api.js";
 import { INDICATORS, BY_ID } from "../lib/indicators.js";
 import { OPS } from "../lib/backtest.js";
+import { loc, locx } from "./i18n.js";
 
 // ---------- operand picker (shared by tester, alerts, screener scans) ----------
 export const PRICE = [
@@ -15,13 +16,13 @@ export const PRICE = [
   "ohlc4",
 ];
 export const OP_LABEL = {
-  ">": "is above",
-  "<": "is below",
-  ">=": "is at or above",
-  "<=": "is at or below",
-  crossesAbove: "crosses above",
-  crossesBelow: "crosses below",
-  crosses: "crosses",
+  ">": locx("is above"),
+  "<": locx("is below"),
+  ">=": locx("is at or above"),
+  "<=": locx("is at or below"),
+  crossesAbove: locx("crosses above"),
+  crossesBelow: locx("crosses below"),
+  crosses: locx("crosses"),
 };
 export const outputsOf = (def) => [
   ...def.outputs.map((o) => o.key),
@@ -40,10 +41,10 @@ function operandHtml(o) {
           ? `p:${o.field}`
           : `i:${o.id}`;
   const opts = [
-    o.kind === "line" ? `<option value="l" selected>${esc(o.label || "Drawn line")}</option>` : "",
-    `<optgroup label="Price">${PRICE.map((f) => `<option value="p:${f}" ${val === `p:${f}` ? "selected" : ""}>${f === "close" ? "Price (close)" : f}</option>`).join("")}</optgroup>`,
-    `<option value="v" ${val === "v" ? "selected" : ""}>Value</option>`,
-    `<optgroup label="Indicators">${INDICATORS.filter((d) => d.outputs.length)
+    o.kind === "line" ? `<option value="l" selected>${esc(o.label && o.label !== "Drawn line" ? o.label : loc("Drawn line"))}</option>` : "",
+    `<optgroup label="${loc("Price")}">${PRICE.map((f) => `<option value="p:${f}" ${val === `p:${f}` ? "selected" : ""}>${f === "close" ? loc("Price (close)") : f}</option>`).join("")}</optgroup>`,
+    `<option value="v" ${val === "v" ? "selected" : ""}>${loc("Value")}</option>`,
+    `<optgroup label="${loc("Indicators")}">${INDICATORS.filter((d) => d.outputs.length)
       .map(
         (d) =>
           `<option value="i:${esc(d.id)}" ${val === `i:${d.id}` ? "selected" : ""}>${esc(d.name)}</option>`,
@@ -89,7 +90,7 @@ function readOperand(span) {
 }
 
 export function ruleHtml(r) {
-  return `<div class="rule">${operandHtml(r.left)}<select data-op>${OPS.map((o) => `<option value="${o}" ${o === r.op ? "selected" : ""}>${OP_LABEL[o]}</option>`).join("")}</select>${operandHtml(r.right)}<button class="x" title="Remove">&times;</button></div>`;
+  return `<div class="rule">${operandHtml(r.left)}<select data-op>${OPS.map((o) => `<option value="${o}" ${o === r.op ? "selected" : ""}>${loc(OP_LABEL[o])}</option>`).join("")}</select>${operandHtml(r.right)}<button class="x" title="${loc("Remove")}">&times;</button></div>`;
 }
 
 export function bindRules(container, onChange = () => {}) {

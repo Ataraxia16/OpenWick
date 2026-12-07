@@ -243,6 +243,9 @@ function withParams(strategy, settings) {
   return s;
 }
 
+// A gate's result line: in English (value), and as its text and parts so a page can translate it.
+const gateText = (text, vars) => ({ value: text.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m), text, vars });
+
 export function quantChecks(bars, strategy, { mcRuns = 2000, subBars = null } = {}) {
   const ppy = periodsPerYear(bars),
     ann = Math.sqrt(ppy);
@@ -316,7 +319,7 @@ export function quantChecks(bars, strategy, { mcRuns = 2000, subBars = null } = 
     gates.push({
       key: "wf",
       label: "Walk-forward",
-      value: `${oosS.toFixed(2)} Sharpe on data the settings were never picked on (needs above 0)`,
+      ...gateText("{sharpe} Sharpe on data the settings were never picked on (needs above 0)", { sharpe: oosS.toFixed(2) }),
       pass: oosS > 0,
     });
   }
@@ -327,7 +330,7 @@ export function quantChecks(bars, strategy, { mcRuns = 2000, subBars = null } = 
     gates.push({
       key: "pbo",
       label: "Overfitting (PBO)",
-      value: `${(overfit.pbo * 100).toFixed(1)}% chance the best-looking settings are below average on unseen data (needs under 50%)`,
+      ...gateText("{pct}% chance the best-looking settings are below average on unseen data (needs under 50%)", { pct: (overfit.pbo * 100).toFixed(1) }),
       pass: overfit.pbo < 0.5,
     });
 
@@ -342,7 +345,9 @@ export function quantChecks(bars, strategy, { mcRuns = 2000, subBars = null } = 
     gates.push({
       key: "dsr",
       label: "Deflated Sharpe",
-      value: `${deflated.toFixed(3)} probability the edge is real after ${srs.length} version${srs.length === 1 ? "" : "s"} tried (needs above 0.95)`,
+      ...(srs.length === 1
+        ? gateText("{p} probability the edge is real after 1 version tried (needs above 0.95)", { p: deflated.toFixed(3) })
+        : gateText("{p} probability the edge is real after {n} versions tried (needs above 0.95)", { p: deflated.toFixed(3), n: srs.length })),
       pass: deflated > 0.95,
     });
 
@@ -361,7 +366,12 @@ export function quantChecks(bars, strategy, { mcRuns = 2000, subBars = null } = 
   gates.push({
     key: "cost",
     label: "Cost stress",
-    value: `${stressed.stats.netProfitPct >= 0 ? "+" : ""}${stressed.stats.netProfitPct}% with double fees and ${+stressSlip.toFixed(3)}% slippage a side${strategy.spreadPct ? " and double the spread" : ""} (needs above 0)`,
+    ...gateText(
+      strategy.spreadPct
+        ? "{ret}% with double fees and {slip}% slippage a side and double the spread (needs above 0)"
+        : "{ret}% with double fees and {slip}% slippage a side (needs above 0)",
+      { ret: `${stressed.stats.netProfitPct >= 0 ? "+" : ""}${stressed.stats.netProfitPct}`, slip: +stressSlip.toFixed(3) },
+    ),
     pass: stressed.stats.netProfitPct > 0,
   });
 
@@ -384,7 +394,7 @@ export function quantChecks(bars, strategy, { mcRuns = 2000, subBars = null } = 
     gates.push({
       key: "robust",
       label: "Nearby settings",
-      value: `${robustness.share.toFixed(0)}% of nearby settings keep at least half the Sharpe (needs 60%+)`,
+      ...gateText("{pct}% of nearby settings keep at least half the Sharpe (needs 60%+)", { pct: robustness.share.toFixed(0) }),
       pass: robustness.share >= 60,
     });
   }

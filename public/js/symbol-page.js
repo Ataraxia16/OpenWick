@@ -1,11 +1,13 @@
 // Stock and index pages (/symbol/RELIANCE, /symbol/NIFTY-50): price and a small chart, key stats,
 // performance, financials, sector peers or index members with weights, and news.
 import { api, esc, fmtPrice, fmtPct } from "./api.js";
-import { $, chartUrl, cls, mountSite, onThemeChange, badge, fmtCap, ago, starButton } from "./site.js";
+import { $, chartUrl, cls, mountSite, onThemeChange, badge, fmtCap, ago, starButton, newsNote } from "./site.js";
 import { renderFinancials } from "./financials-view.js";
 import { drawTechnicals } from "./technicals-view.js";
 import { renderSeasonals } from "./research.js";
 import { currencySign, countryByCode } from "../lib/markets.js";
+import { loc, locx } from "./i18n.js";
+import { sectorName, capName } from "./sector-names.js";
 
 await mountSite("");
 const id = decodeURIComponent(location.pathname.replace(/^\/symbol\/?/, "")) || new URLSearchParams(location.search).get("id") || "";
@@ -18,7 +20,7 @@ try {
   info = await api.get(`/api/company?id=${encodeURIComponent(id)}`);
 } catch (e) {
   // Not on our lists: show it on the chart instead.
-  $("#page").innerHTML = `<div class="pg-head"><h1>${esc(id || "Symbol")}</h1></div><div class="panel">${empty(`${e.message}. `)}<p><a class="h-btn" href="${chartUrl(id)}">Open ${esc(id)} on the chart</a></p></div>`;
+  $("#page").innerHTML = `<div class="pg-head"><h1>${esc(id || loc("Symbol"))}</h1></div><div class="panel">${empty(`${e.message}. `)}<p><a class="h-btn" href="${chartUrl(id)}">${loc("Open {symbol} on the chart", { symbol: esc(id) })}</a></p></div>`;
   await new Promise(() => {}); // nothing more to show: stop here quietly
 }
 if (info.slug && decodeURIComponent(location.pathname) !== `/symbol/${info.slug}`) history.replaceState(null, "", `/symbol/${encodeURIComponent(info.slug)}`);
@@ -33,20 +35,20 @@ $("#openChart").href = chartUrl(info.symbol);
 
 // ---------- header ----------
 function drawHead(s = {}) {
-  const sub = isStock ? [info.ticker, info.exchange || "NSE", info.sector, s.capClass ? `${s.capClass}${s.capRank ? ` #${s.capRank}` : ""}` : ""] : [info.exchange, "Index", info.members ? `${info.members} companies` : ""];
+  const sub = isStock ? [info.ticker, info.exchange || "NSE", sectorName(info.sector), s.capClass ? `${capName(s.capClass)}${s.capRank ? ` #${s.capRank}` : ""}` : ""] : [info.exchange, loc("Index"), info.members ? loc("{n} companies", { n: info.members }) : ""];
   $("#head").innerHTML = `
     <div class="sp-id">${badge(info.symbol, (isStock ? info.ticker : info.name.replace(/^(NIFTY|BSE) /, "")).slice(0, 2))}
       <div><h1>${esc(info.name)}</h1><div class="muted">${sub.filter(Boolean).map(esc).join(" · ")}</div></div></div>
     <div class="sp-px"><span class="px">${s.price != null ? `${pxSign}${fmtPrice(s.price)}${pxUnit}` : "—"}</span>
-      <span class="ch ${cls(s.changePct)}">${s.changePct != null ? fmtPct(s.changePct) : ""}</span><span class="muted">today</span></div>
-    ${starButton(info.symbol, "Watchlist")}<a class="h-btn" href="${chartUrl(info.symbol)}">Open chart</a>`;
+      <span class="ch ${cls(s.changePct)}">${s.changePct != null ? fmtPct(s.changePct) : ""}</span><span class="muted">${loc("today")}</span></div>
+    ${starButton(info.symbol, loc("Watchlist"))}<a class="h-btn" href="${chartUrl(info.symbol)}">${loc("Open chart")}</a>`;
 }
 drawHead();
 const tabs = [
-  ["overview", "Overview"],
-  ["technicalsSec", "Technicals"],
-  ...(isStock ? [["financialsSec", "Financials"], ["seasonalsSec", "Seasonals"], ["peersSec", "Peers"]] : [["seasonalsSec", "Seasonals"], ...(info.members ? [["membersSec", "Members"]] : [])]),
-  ["newsSec", "News"],
+  ["overview", loc("Overview")],
+  ["technicalsSec", loc("Technicals")],
+  ...(isStock ? [["financialsSec", loc("Financials")], ["seasonalsSec", loc("Seasonals")], ["peersSec", loc("Peers")]] : [["seasonalsSec", loc("Seasonals")], ...(info.members ? [["membersSec", loc("Members")]] : [])]),
+  ["newsSec", loc("News")],
 ];
 $("#tabs").innerHTML = tabs.map(([k, l]) => `<a href="#${k}">${l}</a>`).join("");
 
@@ -84,7 +86,7 @@ function drawRange() {
   series.setData(shown.map((b) => ({ time: b.time, value: b.close })));
   chart.timeScale().fitContent();
   const chg = shown.length > 1 ? ((shown.at(-1).close - shown[0].close) / shown[0].close) * 100 : null;
-  $("#ranges").innerHTML = RANGES.map(([k]) => `<button data-r="${k}" class="${k === range ? "active" : ""}">${k}</button>`).join("") + (chg != null ? `<span class="sp-rchg ${cls(chg)}">${fmtPct(chg)}</span>` : "");
+  $("#ranges").innerHTML = RANGES.map(([k]) => `<button data-r="${k}" class="${k === range ? "active" : ""}">${k === "All" ? loc("All") : k}</button>`).join("") + (chg != null ? `<span class="sp-rchg ${cls(chg)}">${fmtPct(chg)}</span>` : "");
   $("#ranges").querySelectorAll("button").forEach((b) => (b.onclick = async () => {
     range = b.dataset.r;
     if (["5Y", "All"].includes(range) && fullLoading) {
@@ -107,7 +109,7 @@ async function loadChart() {
       }
     }).catch(() => {}).finally(() => (fullLoading = null));
   } catch (e) {
-    $("#miniChart").innerHTML = empty(`The chart isn't loading right now (${e.message}).`);
+    $("#miniChart").innerHTML = empty(loc("The chart isn't loading right now ({error}).", { error: e.message }));
   }
 }
 onThemeChange(() => bars.length && makeChart());
@@ -123,30 +125,30 @@ function rangeBar(lo, hi, px) {
 function drawStats(s) {
   const rows = isStock
     ? [
-        kv("Market cap", fmtCap(s.marketCap, CUR)),
-        kv("P/E", num(s.pe, 1), "Price ÷ earnings per share, last 12 months"),
-        kv("P/B", num(s.pb, 2), "Price ÷ book value per share"),
-        kv("EPS (12 m)", s.eps != null ? `${pxSign}${num(s.eps)}${pxUnit}` : "—"),
-        kv("ROE", pctOr(s.roe), "Net income ÷ shareholders' equity"),
-        kv("Net margin", pctOr(s.netMargin)),
-        kv("Revenue (12 m)", fmtCap(s.revenue, CUR)),
-        kv("Net income (12 m)", fmtCap(s.netIncome, CUR)),
-        kv("Revenue growth", pctOr(s.revGrowth), "Latest year vs the year before"),
-        kv("Dividend yield", pctOr(s.divYield)),
-        kv("Debt / equity", num(s.de, 2)),
-        kv("RSI (14)", num(s.rsi, 0)),
-        `<div class="wide"><span class="muted">52-week range</span><b>${rangeBar(s.low52, s.high52, s.price)}</b></div>`,
+        kv(loc("Market cap"), fmtCap(s.marketCap, CUR)),
+        kv(loc("P/E"), num(s.pe, 1), loc("Price ÷ earnings per share, last 12 months")),
+        kv(loc("P/B"), num(s.pb, 2), loc("Price ÷ book value per share")),
+        kv(loc("EPS (12 m)"), s.eps != null ? `${pxSign}${num(s.eps)}${pxUnit}` : "—"),
+        kv(loc("ROE"), pctOr(s.roe), loc("Net income ÷ shareholders' equity")),
+        kv(loc("Net margin"), pctOr(s.netMargin)),
+        kv(loc("Revenue (12 m)"), fmtCap(s.revenue, CUR)),
+        kv(loc("Net income (12 m)"), fmtCap(s.netIncome, CUR)),
+        kv(loc("Revenue growth"), pctOr(s.revGrowth), loc("Latest year vs the year before")),
+        kv(loc("Dividend yield"), pctOr(s.divYield)),
+        kv(loc("Debt / equity"), num(s.de, 2)),
+        kv(loc("RSI (14)"), num(s.rsi, 0)),
+        `<div class="wide"><span class="muted">${loc("52-week range")}</span><b>${rangeBar(s.low52, s.high52, s.price)}</b></div>`,
       ]
     : [
-        kv("Level", fmtPrice(s.price)),
-        kv("Members' market cap", fmtCap(s.marketCap, CUR)),
-        kv("Companies", info.members || "—"),
-        kv("RSI (14)", num(s.rsi, 0)),
-        kv("vs 50-day avg", pctOr(s.vsSma50)),
-        kv("vs 200-day avg", pctOr(s.vsSma200)),
-        kv("Volatility (1 y)", pctOr(s.volatility), "Annualised standard deviation of daily moves"),
-        kv("From 52-week high", pctOr(s.fromHigh)),
-        `<div class="wide"><span class="muted">52-week range</span><b>${rangeBar(s.low52, s.high52, s.price)}</b></div>`,
+        kv(loc("Level"), fmtPrice(s.price)),
+        kv(loc("Members' market cap"), fmtCap(s.marketCap, CUR)),
+        kv(loc("Companies"), info.members || "—"),
+        kv(loc("RSI (14)"), num(s.rsi, 0)),
+        kv(loc("vs 50-day avg"), pctOr(s.vsSma50)),
+        kv(loc("vs 200-day avg"), pctOr(s.vsSma200)),
+        kv(loc("Volatility (1 y)"), pctOr(s.volatility), loc("Annualised standard deviation of daily moves")),
+        kv(loc("From 52-week high"), pctOr(s.fromHigh)),
+        `<div class="wide"><span class="muted">${loc("52-week range")}</span><b>${rangeBar(s.low52, s.high52, s.price)}</b></div>`,
       ];
   $("#stats").innerHTML = rows.join("");
   const P = [["1W", s.perfW], ["1M", s.perfM], ["3M", s.perf3M], ["6M", s.perf6M], ["YTD", s.perfYTD], ["1Y", s.perfY]];
@@ -168,7 +170,7 @@ function sortable(el, rows, cols, sort) {
       if (y == null) return -1;
       return (typeof x === "string" ? x.localeCompare(y) : x - y) * sort.dir;
     });
-    el.innerHTML = `<thead><tr>${cols.map((c) => `<th data-k="${c.k}" class="${c.l ? "l" : ""} ${c.k === sort.k ? "sorted" : ""}">${esc(c.h)}${c.k === sort.k ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+    el.innerHTML = `<thead><tr>${cols.map((c) => `<th data-k="${c.k}" class="${c.l ? "l" : ""} ${c.k === sort.k ? "sorted" : ""}">${esc(loc(c.h))}${c.k === sort.k ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
       <tbody>${sorted.map((r) => `<tr>${cols.map((c) => c.cell(r)).join("")}</tr>`).join("")}</tbody>`;
     el.querySelectorAll("th").forEach((th) => (th.onclick = () => {
       if (sort.k === th.dataset.k) sort.dir *= -1;
@@ -183,36 +185,36 @@ function sortable(el, rows, cols, sort) {
 }
 const td = (v, c = "") => `<td class="${c}">${v}</td>`;
 const COMMON = [
-  { k: "ticker", h: "Company", l: true, cell: symCell },
-  { k: "price", h: "Price", cell: (r) => td(r.price != null ? fmtPrice(r.price) : "—") },
-  { k: "changePct", h: "Change", cell: (r) => td(pctOr(r.changePct), cls(r.changePct)) },
-  { k: "marketCap", h: "Market cap", cell: (r) => td(fmtCap(r.marketCap, CUR)) },
+  { k: "ticker", h: locx("Company"), l: true, cell: symCell },
+  { k: "price", h: locx("Price"), cell: (r) => td(r.price != null ? fmtPrice(r.price) : "—") },
+  { k: "changePct", h: locx("Change"), cell: (r) => td(pctOr(r.changePct), cls(r.changePct)) },
+  { k: "marketCap", h: locx("Market cap"), cell: (r) => td(fmtCap(r.marketCap, CUR)) },
   { k: "pe", h: "P/E", cell: (r) => td(num(r.pe, 1)) },
   { k: "roe", h: "ROE", cell: (r) => td(pctOr(r.roe)) },
-  { k: "perfY", h: "1 year", cell: (r) => td(pctOr(r.perfY), cls(r.perfY)) },
+  { k: "perfY", h: locx("1 year"), cell: (r) => td(pctOr(r.perfY), cls(r.perfY)) },
 ];
 
 function drawMembers(d) {
   const ms = d.members || [];
   if (!ms.length) return;
   $("#membersSec").hidden = false;
-  $("#membersNote").textContent = `${ms.length} companies · weight = share of the members' combined market cap`;
+  $("#membersNote").textContent = loc("{n} companies · weight = share of the members' combined market cap", { n: ms.length });
   const b = d.breadth, tot = b.up + b.down + b.flat;
-  $("#breadthBar").innerHTML = tot ? `<div class="b-ad sp-breadth"><div class="b-ad-row"><span class="up">${b.up} up</span><span class="muted">${b.flat} unchanged</span><span class="down">${b.down} down</span></div><div class="b-ad-bar"><span class="u" style="flex:${b.up}"></span><span class="f" style="flex:${b.flat}"></span><span class="d" style="flex:${b.down}"></span></div></div>` : "";
+  $("#breadthBar").innerHTML = tot ? `<div class="b-ad sp-breadth"><div class="b-ad-row"><span class="up">${loc("{n} up", { n: b.up })}</span><span class="muted">${loc("{n} unchanged", { n: b.flat })}</span><span class="down">${loc("{n} down", { n: b.down })}</span></div><div class="b-ad-bar"><span class="u" style="flex:${b.up}"></span><span class="f" style="flex:${b.flat}"></span><span class="d" style="flex:${b.down}"></span></div></div>` : "";
   const maxW = Math.max(...ms.map((m) => m.weight || 0), 1);
   sortable($("#members"), ms, [
     COMMON[0],
-    { k: "weight", h: "Weight", cell: (r) => td(r.weight != null ? `<span class="sp-w"><span class="bar"><i style="width:${(r.weight / maxW) * 100}%"></i></span>${r.weight.toFixed(2)}%</span>` : "—") },
+    { k: "weight", h: locx("Weight"), cell: (r) => td(r.weight != null ? `<span class="sp-w"><span class="bar"><i style="width:${(r.weight / maxW) * 100}%"></i></span>${r.weight.toFixed(2)}%</span>` : "—") },
     ...COMMON.slice(1),
-    { k: "sector", h: "Sector", l: true, cell: (r) => td(esc(r.sector || ""), "l muted") },
+    { k: "sector", h: locx("Sector"), l: true, cell: (r) => td(esc(sectorName(r.sector) || ""), "l muted") },
   ], { k: "weight", dir: -1 });
 }
 function drawPeers(d) {
   if (!d.peers?.length) return;
   $("#peersSec").hidden = false;
-  $("#peersNote").textContent = `${info.sector} · biggest ${d.peers.length} of ${d.sectorCount} in the ${listName}`;
+  $("#peersNote").textContent = `${sectorName(info.sector)} · ${loc("biggest {n} of {of} in the {list}", { n: d.peers.length, of: d.sectorCount, list: listName })}`;
   $("#peersLink").href = `/screener?sector=${encodeURIComponent(info.sector)}&country=${info.country || "IN"}`;
-  sortable($("#peers"), [{ ...d.stats, ticker: info.ticker, name: `${info.name} (this company)`, symbol: info.symbol, slug: info.slug, me: true }, ...d.peers], COMMON, { k: "marketCap", dir: -1 });
+  sortable($("#peers"), [{ ...d.stats, ticker: info.ticker, name: loc("{name} (this company)", { name: info.name }), symbol: info.symbol, slug: info.slug, me: true }, ...d.peers], COMMON, { k: "marketCap", dir: -1 });
 }
 
 // ---------- technicals and seasonals ----------
@@ -243,9 +245,9 @@ if (isStock) {
 (async () => {
   try {
     const r = await api.get(`/api/news?symbol=${encodeURIComponent(isStock ? info.symbol : "india")}`);
-    $("#news").innerHTML = (r.items || []).slice(0, 10).map((n) => `<a href="${esc(n.url)}" target="_blank" rel="noopener"><b>${esc(n.title)}</b><span>${esc(n.source || "")}${n.time ? ` · ${esc(ago(n.time))}` : ""}</span></a>`).join("") || empty(r.note || "No headlines right now.");
+    $("#news").innerHTML = (r.items || []).slice(0, 10).map((n) => `<a href="${esc(n.url)}" target="_blank" rel="noopener"><b>${esc(n.title)}</b><span>${esc(n.source || "")}${n.time ? ` · ${esc(ago(n.time))}` : ""}</span></a>`).join("") || empty(newsNote(r) || loc("No headlines right now."));
   } catch (e) {
-    $("#news").innerHTML = empty(`News isn't loading right now (${e.message}).`);
+    $("#news").innerHTML = empty(loc("News isn't loading right now ({error}).", { error: e.message }));
   }
 })();
 
@@ -257,5 +259,5 @@ try {
   if (isStock) drawPeers(d);
   else drawMembers(d);
 } catch (e) {
-  $("#stats").innerHTML = empty(`Live figures aren't loading right now (${e.message}).`);
+  $("#stats").innerHTML = empty(loc("Live figures aren't loading right now ({error}).", { error: e.message }));
 }

@@ -14,45 +14,49 @@ export function parseIntervalInput(raw) {
   return `${n}${unit}`;
 }
 
+// Marks the text for scripts/i18n-keys.js; app.js translates it where the list is shown. (This
+// file also runs in Node tests, so it doesn't load i18n.js.)
+const locx = (s) => s;
+
 // [keys, what they do] in sections, for the shortcuts list.
 export function shortcutSections(drawKeys, toolLabel) {
   return [
     {
-      title: "Chart",
+      title: locx("Chart"),
       rows: [
-        ["Type a name", "Symbol search"],
-        ["Type a number or ,", "Change interval: 15, 4h, 1D, 2W…"],
-        ["Ctrl + Z", "Undo"],
-        ["Ctrl + Y  /  Ctrl + Shift + Z", "Redo"],
-        ["Ctrl + S", "Save layout"],
-        ["Alt + R", "Reset chart view"],
-        ["Alt + A", "Add an alert (on the selected line, if any)"],
-        ["/", "Add an indicator"],
-        ["Alt + Shift + S", "Save a chart image"],
-        ["Right-click the chart", "Chart menu: price actions, drawings, indicators, image, settings"],
-        ["Esc", "Close a dialog, stop drawing or deselect"],
-        ["?", "This list"],
+        [locx("Type a name"), locx("Symbol search")],
+        [locx("Type a number or ,"), locx("Change interval: 15, 4h, 1D, 2W…")],
+        ["Ctrl + Z", locx("Undo")],
+        ["Ctrl + Y  /  Ctrl + Shift + Z", locx("Redo")],
+        ["Ctrl + S", locx("Save layout")],
+        ["Alt + R", locx("Reset chart view")],
+        ["Alt + A", locx("Add an alert (on the selected line, if any)")],
+        ["/", locx("Add an indicator")],
+        ["Alt + Shift + S", locx("Save a chart image")],
+        [locx("Right-click the chart"), locx("Chart menu: price actions, drawings, indicators, image, settings")],
+        ["Esc", locx("Close a dialog, stop drawing or deselect")],
+        ["?", locx("This list")],
       ],
     },
     {
-      title: "Drawing",
+      title: locx("Drawing"),
       rows: [
         ...Object.entries(drawKeys).map(([code, tool]) => [`Alt + ${code.replace(/^Key/, "")}`, toolLabel(tool)]),
-        ["Delete  /  Backspace", "Remove the selected drawing"],
-        ["Ctrl + D", "Clone the selected drawing"],
-        ["Ctrl + C  /  Ctrl + V", "Copy the selected drawing, paste it on any chart"],
-        ["Arrow keys", "Move the selected drawing (Shift: 10 pixels)"],
-        ["Alt + Shift + H", "Hide or show all drawings"],
-        ["Alt + Shift + L", "Lock or unlock all drawings"],
-        ["Right-click while drawing", "Cancel the tool"],
-        ["Shift while drawing", "Lock the line to 45° steps"],
-        ["Ctrl while drawing", "Snap to the candle's open, high, low or close"],
-        ["Right-click a tool group", "Every tool in the group"],
+        ["Delete  /  Backspace", locx("Remove the selected drawing")],
+        ["Ctrl + D", locx("Clone the selected drawing")],
+        ["Ctrl + C  /  Ctrl + V", locx("Copy the selected drawing, paste it on any chart")],
+        [locx("Arrow keys"), locx("Move the selected drawing (Shift: 10 pixels)")],
+        ["Alt + Shift + H", locx("Hide or show all drawings")],
+        ["Alt + Shift + L", locx("Lock or unlock all drawings")],
+        [locx("Right-click while drawing"), locx("Cancel the tool")],
+        [locx("Shift while drawing"), locx("Lock the line to 45° steps")],
+        [locx("Ctrl while drawing"), locx("Snap to the candle's open, high, low or close")],
+        [locx("Right-click a tool group"), locx("Every tool in the group")],
       ],
     },
     {
-      title: "Other pages",
-      rows: [["Ctrl + K", "Search (home, screener, news and other pages)"]],
+      title: locx("Other pages"),
+      rows: [["Ctrl + K", locx("Search (home, screener, news and other pages)")]],
     },
   ];
 }

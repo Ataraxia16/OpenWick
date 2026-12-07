@@ -67,37 +67,37 @@ export const homeHours = () => EXCHANGES[homeExchange()];
 const COMMON = [["Bitcoin", "BINANCE:BTCUSDT"], ["Ethereum", "BINANCE:ETHUSDT"], ["Gold", "FX:XAUUSD"]];
 export const HOME = {
   IN: {
-    adjective: "Indian", stocksHead: locx("Indian stocks"), marketsHead: locx("Indian markets"), universe: "nse", indices: "indices", news: "india", newsSources: "Economic Times, Mint, Business Standard, Moneycontrol",
+    adjective: "Indian", stocksHead: locx("Indian stocks"), marketsHead: locx("Indian markets"), indicesHead: locx("Indian indices"), universe: "nse", indices: "indices", news: "india", newsSources: "Economic Times, Mint, Business Standard, Moneycontrol",
     tiles: [["NIFTY 50", "YAHOO:^NSEI"], ["SENSEX", "YAHOO:^BSESN"], ["NIFTY BANK", "YAHOO:^NSEBANK"], ["NIFTY IT", "YAHOO:^CNXIT"], ["INDIA VIX", "YAHOO:^INDIAVIX"], ["Bitcoin", "BINANCE:BTCUSDT"], ["Ethereum", "BINANCE:ETHUSDT"], ["USD / INR", "FX:USDINR"]],
     chips: [["NIFTY 50", "YAHOO:^NSEI"], ["BANK NIFTY", "YAHOO:^NSEBANK"], ["SENSEX", "YAHOO:^BSESN"], ["RELIANCE", "YAHOO:RELIANCE.NS"], ["HDFC BANK", "YAHOO:HDFCBANK.NS"], ["Bitcoin", "BINANCE:BTCUSDT"], ["Ethereum", "BINANCE:ETHUSDT"], ["USD/INR", "FX:USDINR"]],
     placeholder: "RELIANCE, BANKNIFTY, BTC…", calendar: locx("India calendar"), calendarNote: locx("RBI, data and F&O expiry"),
   },
   US: {
-    adjective: "US", stocksHead: locx("US stocks"), marketsHead: locx("US markets"), universe: "us", indices: "us-indices", news: "market:US", newsSources: "CNBC, MarketWatch",
+    adjective: "US", stocksHead: locx("US stocks"), marketsHead: locx("US markets"), indicesHead: locx("US indices"), universe: "us", indices: "us-indices", news: "market:US", newsSources: "CNBC, MarketWatch",
     tiles: [["S&P 500", "YAHOO:^GSPC"], ["Nasdaq", "YAHOO:^IXIC"], ["Dow Jones", "YAHOO:^DJI"], ["Russell 2000", "YAHOO:^RUT"], ["VIX", "YAHOO:^VIX"], ...COMMON],
     chips: [["S&P 500", "YAHOO:^GSPC"], ["Nasdaq-100", "YAHOO:^NDX"], ["Apple", "US:AAPL"], ["Nvidia", "US:NVDA"], ["Microsoft", "US:MSFT"], ["Tesla", "US:TSLA"], ["Bitcoin", "BINANCE:BTCUSDT"], ["EUR/USD", "FX:EURUSD"]],
     placeholder: "AAPL, NVDA, S&P 500, BTC…", calendar: locx("US calendar"), calendarNote: locx("Fed, jobs, inflation, expiries"),
   },
   GB: {
-    adjective: "UK", stocksHead: locx("UK stocks"), marketsHead: locx("UK markets"), universe: "gb", indices: "gb-indices", news: "market:GB", newsSources: "BBC Business, City A.M.",
+    adjective: "UK", stocksHead: locx("UK stocks"), marketsHead: locx("UK markets"), indicesHead: locx("UK indices"), universe: "gb", indices: "gb-indices", news: "market:GB", newsSources: "BBC Business, City A.M.",
     tiles: [["FTSE 100", "YAHOO:^FTSE"], ["FTSE 250", "YAHOO:^FTMC"], ["FTSE All-Share", "YAHOO:^FTAS"], ["GBP / USD", "FX:GBPUSD"], ["EUR / GBP", "FX:EURGBP"], ...COMMON],
     chips: [["FTSE 100", "YAHOO:^FTSE"], ["Shell", "YAHOO:SHEL.L"], ["AstraZeneca", "YAHOO:AZN.L"], ["HSBC", "YAHOO:HSBA.L"], ["Rolls-Royce", "YAHOO:RR.L"], ["BP", "YAHOO:BP.L"], ["Bitcoin", "BINANCE:BTCUSDT"], ["GBP/USD", "FX:GBPUSD"]],
     placeholder: "SHEL, AZN, FTSE 100, BTC…", calendar: locx("UK calendar"), calendarNote: locx("Bank of England, inflation, FTSE expiries"),
   },
   JP: {
-    adjective: "Japanese", stocksHead: locx("Japanese stocks"), marketsHead: locx("Japanese markets"), universe: "jp", indices: "jp-indices", news: "market:JP", newsSources: "Nikkei Asia, Japan Times",
+    adjective: "Japanese", stocksHead: locx("Japanese stocks"), marketsHead: locx("Japanese markets"), indicesHead: locx("Japanese indices"), universe: "jp", indices: "jp-indices", news: "market:JP", newsSources: "Nikkei Asia, Japan Times",
     tiles: [["Nikkei 225", "YAHOO:^N225"], ["TOPIX (fund)", "YAHOO:1306.T"], ["USD / JPY", "FX:USDJPY"], ["EUR / JPY", "FX:EURJPY"], ["S&P 500", "YAHOO:^GSPC"], ...COMMON],
     chips: [["Nikkei 225", "YAHOO:^N225"], ["Toyota", "YAHOO:7203.T"], ["Sony", "YAHOO:6758.T"], ["SoftBank", "YAHOO:9984.T"], ["Mitsubishi UFJ", "YAHOO:8306.T"], ["Nintendo", "YAHOO:7974.T"], ["Bitcoin", "BINANCE:BTCUSDT"], ["USD/JPY", "FX:USDJPY"]],
     placeholder: "Toyota, 7203, Nikkei 225, BTC…", calendar: locx("Japan calendar"), calendarNote: locx("Bank of Japan, inflation, SQ"),
   },
   DE: {
-    adjective: "German", stocksHead: locx("German stocks"), marketsHead: locx("German markets"), universe: "de", indices: "de-indices", news: "market:DE", newsSources: "DW Business, Handelsblatt",
+    adjective: "German", stocksHead: locx("German stocks"), marketsHead: locx("German markets"), indicesHead: locx("German indices"), universe: "de", indices: "de-indices", news: "market:DE", newsSources: "DW Business, Handelsblatt",
     tiles: [["DAX", "YAHOO:^GDAXI"], ["MDAX", "YAHOO:^MDAXI"], ["SDAX", "YAHOO:^SDAXI"], ["TecDAX", "YAHOO:^TECDAX"], ["EUR / USD", "FX:EURUSD"], ...COMMON],
     chips: [["DAX", "YAHOO:^GDAXI"], ["SAP", "YAHOO:SAP.DE"], ["Siemens", "YAHOO:SIE.DE"], ["Allianz", "YAHOO:ALV.DE"], ["Deutsche Telekom", "YAHOO:DTE.DE"], ["Rheinmetall", "YAHOO:RHM.DE"], ["Bitcoin", "BINANCE:BTCUSDT"], ["EUR/USD", "FX:EURUSD"]],
     placeholder: "SAP, Siemens, DAX, BTC…", calendar: locx("Euro area calendar"), calendarNote: locx("ECB, German data, DAX expiries"),
   },
   HK: {
-    adjective: "Hong Kong", stocksHead: locx("Hong Kong stocks"), marketsHead: locx("Hong Kong markets"), universe: "hk", indices: "hk-indices", news: "market:HK", newsSources: "SCMP Business",
+    adjective: "Hong Kong", stocksHead: locx("Hong Kong stocks"), marketsHead: locx("Hong Kong markets"), indicesHead: locx("Hong Kong indices"), universe: "hk", indices: "hk-indices", news: "market:HK", newsSources: "SCMP Business",
     tiles: [["Hang Seng", "YAHOO:^HSI"], ["Hang Seng TECH", "YAHOO:HSTECH.HK"], ["HS China Enterprises", "YAHOO:^HSCE"], ["S&P 500", "YAHOO:^GSPC"], ["Nikkei 225", "YAHOO:^N225"], ...COMMON],
     chips: [["Hang Seng", "YAHOO:^HSI"], ["Tencent", "YAHOO:0700.HK"], ["Alibaba", "YAHOO:9988.HK"], ["HSBC", "YAHOO:0005.HK"], ["Meituan", "YAHOO:3690.HK"], ["Xiaomi", "YAHOO:1810.HK"], ["Bitcoin", "BINANCE:BTCUSDT"], ["Ethereum", "BINANCE:ETHUSDT"]],
     placeholder: "Tencent, 0700, Hang Seng, BTC…", calendar: locx("China calendar"), calendarNote: locx("China's data, the PBoC, HSI expiries"),

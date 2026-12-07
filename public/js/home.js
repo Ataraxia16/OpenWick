@@ -5,6 +5,7 @@ import { $, chartUrl, pageUrl, cls, mountSite, onThemeChange, wireSearch, ago, b
 import { breadthHtml } from "./breadth.js";
 import { country, countryCode, home } from "./country.js";
 import { loc } from "./i18n.js";
+import { sectorName } from "./sector-names.js";
 
 await mountSite("home");
 onThemeChange(() => drawTiles());
@@ -163,7 +164,7 @@ async function loadIndia() {
       const w = (Math.abs(r.changePct) / max) * 50;
       const col = r.changePct >= 0 ? "var(--up)" : "var(--down)";
       const pos = r.changePct >= 0 ? `left:50%;width:${w}%` : `left:${50 - w}%;width:${w}%`;
-      return `<a href="${r.href || pageUrl(r.symbol)}"><span class="nm">${esc(r.ticker.replace(/^NIFTY /, ""))}</span><span class="track"><span class="fill" style="${pos};background:${col}"></span></span><span class="v ${cls(r.changePct)}">${fmtPct(r.changePct)}</span></a>`;
+      return `<a href="${r.href || pageUrl(r.symbol)}"><span class="nm">${esc(INDIA ? r.ticker.replace(/^NIFTY /, "") : sectorName(r.ticker))}</span><span class="track"><span class="fill" style="${pos};background:${col}"></span></span><span class="v ${cls(r.changePct)}">${fmtPct(r.changePct)}</span></a>`;
     }).join("") || empty(loc("No sector prices yet."));
   } catch (e) {
     $("#sectors").innerHTML = empty(loc("Sector prices aren't loading right now ({error}).", { error: e.message }));

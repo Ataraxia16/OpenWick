@@ -2,6 +2,10 @@
 // Moving averages) and the votes behind them. Used by the chart's Technicals view and the stock page.
 import { api, esc, ticker, fmtPrice } from "./api.js";
 import { technicals, gauge } from "../lib/tech-rating.js";
+import { loc, locx } from "./i18n.js";
+
+// The rating words from lib/tech-rating.js, translated where shown.
+export const RATING_TEXT = [locx("Strong buy"), locx("Buy"), locx("Neutral"), locx("Sell"), locx("Strong sell")];
 
 export const TECH_TFS = ["1m", "5m", "15m", "30m", "1h", "2h", "4h", "1D", "1W", "1M"];
 
@@ -9,11 +13,11 @@ export const TECH_TFS = ["1m", "5m", "15m", "30m", "1h", "2h", "4h", "1D", "1W",
 // is no longer wanted, title (false to leave out the heading).
 export async function drawTechnicals(el, sym, opts = {}) {
   const tf = opts.tf || "1D";
-  const head = opts.title === false ? "" : `<h2>Technicals <span class="muted">· ${esc(ticker(sym))}</span></h2>`;
+  const head = opts.title === false ? "" : `<h2>${loc("Technicals")} <span class="muted">· ${esc(ticker(sym))}</span></h2>`;
   el.innerHTML = `<div class="tech ${opts.title === false ? "bare" : ""}">
     <div class="tech-head">${head}
       <div class="tech-tfs">${TECH_TFS.map((t) => `<button data-tf="${t}" class="${t === tf ? "on" : ""}">${t}</button>`).join("")}</div></div>
-    <div class="tech-body"><div class="hint-text pad">Working out the ratings…</div></div></div>`;
+    <div class="tech-body"><div class="hint-text pad">${loc("Working out the ratings…")}</div></div></div>`;
   el.querySelector(".tech-tfs").onclick = (e) => {
     const t = e.target.closest("[data-tf]")?.dataset.tf;
     if (!t) return;
@@ -30,19 +34,19 @@ export async function drawTechnicals(el, sym, opts = {}) {
   }
   if (!bodyEl.isConnected || opts.stale?.()) return;
   if (bars.length < 30) {
-    bodyEl.innerHTML = '<div class="hint-text pad">Not enough price history at this interval for a rating.</div>';
+    bodyEl.innerHTML = `<div class="hint-text pad">${loc("Not enough price history at this interval for a rating.")}</div>`;
     return;
   }
   const t = technicals(bars);
-  const table = (title, rows) => `<div class="tech-table"><h3>${title}</h3><table class="t"><thead><tr><th class="l">Name</th><th>Value</th><th>Action</th></tr></thead><tbody>${rows
-    .map((r) => `<tr><td class="l">${esc(r.name)}</td><td>${r.value == null ? "—" : fmtPrice(r.value)}</td><td class="act ${r.action.toLowerCase()}">${r.action}</td></tr>`)
+  const table = (title, rows) => `<div class="tech-table"><h3>${title}</h3><table class="t"><thead><tr><th class="l">${loc("Name")}</th><th>${loc("Value")}</th><th>${loc("Action")}</th></tr></thead><tbody>${rows
+    .map((r) => `<tr><td class="l">${esc(r.name)}</td><td>${r.value == null ? "—" : fmtPrice(r.value)}</td><td class="act ${r.action.toLowerCase()}">${loc(r.action)}</td></tr>`)
     .join("")}</tbody></table></div>`;
   bodyEl.innerHTML = `
     <div class="tech-gauges">
-      ${gauge("Oscillators", t.osc)}
-      ${gauge("Summary", t.summary, true)}
-      ${gauge("Moving averages", t.ma)}
+      ${gauge(loc("Oscillators"), t.osc, false, loc)}
+      ${gauge(loc("Summary"), t.summary, true, loc)}
+      ${gauge(loc("Moving averages"), t.ma, false, loc)}
     </div>
-    <div class="tech-tables">${table("Oscillators", t.oscillators)}${table("Moving averages", t.mas)}</div>
-    <p class="hint-text tech-note">Each of 11 oscillators and 15 moving averages votes Buy, Sell or Neutral on the latest ${esc(tf)} bar (${bars.length} bars used). A meter's rating is (buys − sells) ÷ votes; the summary averages the two groups. Not advice.</p>`;
+    <div class="tech-tables">${table(loc("Oscillators"), t.oscillators)}${table(loc("Moving averages"), t.mas)}</div>
+    <p class="hint-text tech-note">${loc("Each of 11 oscillators and 15 moving averages votes Buy, Sell or Neutral on the latest {tf} bar ({n} bars used). A meter's rating is (buys − sells) ÷ votes; the summary averages the two groups. Not advice.", { tf: esc(tf), n: bars.length })}</p>`;
 }

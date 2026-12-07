@@ -1,6 +1,8 @@
 // Keeps the chart page's top bar on one line at any window width, with no scrolling. When it
 // doesn't fit, it folds in steps, least-used first, until it does: some labels become icons, then
 // buttons move into the "More" (⋯) menu at the right end. Widening the window unfolds them again.
+import { loc } from "./i18n.js";
+
 const STEPS = [
   { fold: ["#typeLabel", "#gridLabel"] },
   { fold: ["#alertBtn > span", "#replayBtn > span"] },
@@ -14,9 +16,9 @@ const STEPS = [
 ];
 // What each button is called in the More menu.
 const LABEL = {
-  fullBtn: "Fullscreen", snapBtn: "Download chart image", csvBtn: "Export chart data (CSV)", themeBtn: "Light / dark theme",
-  syncLabel: "Same symbol on every chart", tplBtn: "Chart templates", compareBtn: "Compare or add symbol",
-  undoBtn: "Undo", redoBtn: "Redo", replayBtn: "Bar replay", alertBtn: "Create alert",
+  fullBtn: loc("Fullscreen"), snapBtn: loc("Download chart image"), csvBtn: loc("Export chart data (CSV)"), themeBtn: loc("Light / dark theme"),
+  syncLabel: loc("Same symbol on every chart"), tplBtn: loc("Chart templates"), compareBtn: loc("Compare or add symbol"),
+  undoBtn: loc("Undo"), redoBtn: loc("Redo"), replayBtn: loc("Bar replay"), alertBtn: loc("Create alert"),
 };
 const SYNC_IC = '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
 const KEYS = { undoBtn: "Ctrl+Z", redoBtn: "Ctrl+Y", alertBtn: "Alt+A" };
@@ -62,7 +64,7 @@ export function initTopbarFit() {
       const id = el.id, ic = el.querySelector("svg")?.outerHTML || "";
       if (id === "syncLabel") {
         const on = el.querySelector("input").checked;
-        return `<button role="menuitemcheckbox" aria-checked="${on}" data-for="${id}">${SYNC_IC}<span class="cm-l">${LABEL[id]}</span><span class="n">${on ? "On" : "Off"}</span></button>`;
+        return `<button role="menuitemcheckbox" aria-checked="${on}" data-for="${id}">${SYNC_IC}<span class="cm-l">${LABEL[id]}</span><span class="n">${on ? loc("On") : loc("Off")}</span></button>`;
       }
       return `<button role="menuitem" data-for="${id}" ${el.disabled ? "disabled" : ""}>${ic}<span class="cm-l">${LABEL[id] || el.title}</span><span class="n">${KEYS[id] || ""}</span></button>`;
     }).join("");
