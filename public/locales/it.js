@@ -1766,4 +1766,13 @@ export default {
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "Gli strumenti con la stella finiscono su una piccola barra sopra il grafico. Trascinala dalla maniglia per spostarla.",
   "Drag to move": "Trascina per spostare",
   "Locked drawings stay. Unlock one to remove it.": "I disegni bloccati restano. Sbloccane uno per rimuoverlo.",
+  "Weak magnet": "Magnete debole",
+  "Points snap to a bar's open, high, low or close when the pointer is close to it.": "I punti si agganciano ad apertura, massimo, minimo o chiusura di una barra quando il puntatore è vicino.",
+  "Strong magnet": "Magnete forte",
+  "Points always snap to the nearest open, high, low or close.": "I punti si agganciano sempre ad apertura, massimo, minimo o chiusura più vicini.",
+  "Magnet": "Magnete",
+  "Hold Ctrl (Cmd on Mac) while drawing for a strong magnet at any time.": "Tieni premuto Ctrl (Cmd su Mac) mentre disegni per un magnete forte in qualsiasi momento.",
+  "Magnet: off": "Magnete: spento",
+  "Magnet: weak": "Magnete: debole",
+  "Magnet: strong": "Magnete: forte",
 };

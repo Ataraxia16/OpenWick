@@ -1766,4 +1766,13 @@ export default {
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "Markierte Werkzeuge liegen auf einer kleinen Leiste über dem Chart. Zieh sie an ihrem Griff, um sie zu verschieben.",
   "Drag to move": "Zum Verschieben ziehen",
   "Locked drawings stay. Unlock one to remove it.": "Gesperrte Zeichnungen bleiben. Entsperre eine, um sie zu entfernen.",
+  "Weak magnet": "Schwacher Magnet",
+  "Points snap to a bar's open, high, low or close when the pointer is close to it.": "Punkte rasten am Eröffnungs-, Hoch-, Tief- oder Schlusskurs einer Kerze ein, wenn der Zeiger nah dran ist.",
+  "Strong magnet": "Starker Magnet",
+  "Points always snap to the nearest open, high, low or close.": "Punkte rasten immer am nächsten Eröffnungs-, Hoch-, Tief- oder Schlusskurs ein.",
+  "Magnet": "Magnet",
+  "Hold Ctrl (Cmd on Mac) while drawing for a strong magnet at any time.": "Halte beim Zeichnen Strg (Cmd auf dem Mac) gedrückt, um jederzeit den starken Magneten zu nutzen.",
+  "Magnet: off": "Magnet: aus",
+  "Magnet: weak": "Magnet: schwach",
+  "Magnet: strong": "Magnet: stark",
 };

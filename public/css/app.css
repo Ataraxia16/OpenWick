@@ -1442,6 +1442,11 @@ input:focus, select:focus, textarea:focus, .search-in:focus, .st-select:focus, .
 .draw-fly kbd { font: inherit; font-size: 11px; color: var(--muted); }
 .draw-fly svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* Star in the tool menus, and the bar of starred tools over the charts (app.js renderFavBar). */
+.magnet-fly { width: 290px; }
+.magnet-fly button { align-items: flex-start; }
+.magnet-fly button span { display: flex; flex-direction: column; gap: 2px; }
+.magnet-fly small { font-size: 11.5px; line-height: 1.35; color: var(--muted); white-space: normal; }
+.magnet-fly .df-note { margin: 4px 0 0; padding: 7px 10px 3px; border-top: 1px solid var(--border); font-size: 11.5px; line-height: 1.4; color: var(--muted); }
 .draw-fly .df-star { display: grid; place-items: center; width: 24px; height: 24px; margin: -4px -6px -4px 0; border-radius: 4px; color: var(--muted); opacity: 0; }
 .draw-fly button:hover .df-star, .draw-fly .df-star.on { opacity: 1; }
 .draw-fly .df-star:hover { color: var(--text); background: var(--hover); }

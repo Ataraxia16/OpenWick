@@ -241,6 +241,19 @@ export function snapToOHLC(bar, price) {
   );
 }
 
+// The magnet (left toolbar): where a drawing's point goes for the bar under the pointer, or null to
+// leave it where the pointer is. "strong" always takes the bar's nearest open, high, low or close;
+// "weak" takes it only within `weakPx` pixels on screen (toY turns a price into a y coordinate).
+// Holding Ctrl (Cmd on Mac) acts as strong whatever the setting.
+export const MAGNET_MODES = ["off", "weak", "strong"];
+export function magnetPrice(bar, price, mode, toY, weakPx = 12) {
+  if (!bar || (mode !== "weak" && mode !== "strong")) return null;
+  const best = snapToOHLC(bar, price);
+  if (mode === "strong") return best;
+  const y0 = toY(price), y1 = toY(best);
+  return y0 != null && y1 != null && Math.abs(y1 - y0) <= weakPx ? best : null;
+}
+
 const COLORS = {
   line: "#7c5cff",
   fib: "#787b86",

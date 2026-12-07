@@ -4,7 +4,7 @@ import { marketStatus, exchangeStatus, forexOpen, tzText } from "./market-status
 import { firstRun, openSetup } from "./first-run.js";
 import { api, download, esc, fmtPrice, ticker, exchange, TAB_ID } from "./api.js";
 import { ChartPane, CHART_TYPES, newUid } from "./chart.js";
-import { TOOLS, TOOL_BY_ID, TOOL_GROUPS } from "./drawings.js";
+import { TOOLS, TOOL_BY_ID, TOOL_GROUPS, MAGNET_MODES } from "./drawings.js";
 import { defaultFor } from "./draw-styles.js";
 import { favList, toggleFav, placeBar } from "./fav-tools.js";
 import {
@@ -78,6 +78,13 @@ const volumeIndicator = () => ({ uid: newUid(), id: "volume", params: {}, style:
 locx("Crypto prices"); locx("Crypto prices (fallback)"); locx("Crypto and forex prices (fallback)"); locx("Crypto futures (fallback)");
 locx("Stock, index and forex prices"); locx("US stock prices and earnings dates"); locx("Coin rankings"); locx("Economic calendar");
 locx("News headlines"); locx("Company logos"); locx("Update check"); locx("Your own API key");
+
+// A horseshoe magnet; the weak one has open tips, the strong one filled tips, and off is crossed out.
+const MAGNET_ICON = '<path d="M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4z"/>';
+const magnetIcon = (mode) =>
+  MAGNET_ICON +
+  (mode === "strong" ? '<path d="M6 4h4v3H6zM14 4h4v3h-4z" fill="currentColor"/>' : '<path d="M6 7h4M14 7h4"/>') +
+  (mode === "off" ? '<path d="M3.5 3.5l17 17"/>' : "");
 
 class App {
   constructor() {
@@ -870,6 +877,7 @@ class App {
       TOOL_GROUPS.filter((g) => g.own).map(groupHtml).join("") +
       svgBtn("zoomin", loc("Zoom in"), '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6M10.5 7.5v6"/>') +
       svgBtn("zoomout", loc("Zoom out"), '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6"/>') +
+      `<button data-act="magnet" class="magnet-btn"><svg viewBox="0 0 24 24">${MAGNET_ICON}</svg></button>` +
       `<hr><button data-act="alert" title="${loc("Alert when price crosses the selected line")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20h4"/></svg></button>` +
       `<button data-act="delete" title="${loc("Delete selected drawing (Delete key)")}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>` +
       `<button data-act="clear" title="${loc("Remove all drawings on this symbol")}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>` +
@@ -932,7 +940,41 @@ class App {
       e.preventDefault();
       openFly(g, grp);
     };
+    // The magnet: off, weak or strong (drawings.js magnetPrice). A small menu like the tool groups'.
+    const openMagnet = (anchor) => {
+      const open = document.querySelector(".draw-fly");
+      closeFly();
+      if (open?.dataset.group === "magnet") return;
+      const m = document.createElement("div");
+      m.className = "draw-fly magnet-fly";
+      m.dataset.group = "magnet";
+      const mode = this.settings.magnet || "off";
+      const rows = [
+        ["off", loc("Off"), ""],
+        ["weak", loc("Weak magnet"), loc("Points snap to a bar's open, high, low or close when the pointer is close to it.")],
+        ["strong", loc("Strong magnet"), loc("Points always snap to the nearest open, high, low or close.")],
+      ];
+      m.innerHTML = `<div class="df-h">${esc(loc("Magnet"))}</div>` +
+        rows.map(([id, label, note]) => `<button data-magnet="${id}" class="${mode === id ? "on" : ""}"><svg viewBox="0 0 24 24">${magnetIcon(id)}</svg><span>${esc(label)}${note ? `<small>${esc(note)}</small>` : ""}</span></button>`).join("") +
+        `<div class="df-note">${esc(loc("Hold Ctrl (Cmd on Mac) while drawing for a strong magnet at any time."))}</div>`;
+      document.body.appendChild(m);
+      const r = anchor.getBoundingClientRect();
+      m.style.left = `${r.right + 6}px`;
+      m.style.top = `${Math.max(8, Math.min(r.top - 4, innerHeight - m.offsetHeight - 8))}px`;
+      m.onclick = (e) => {
+        const id = e.target.closest("[data-magnet]")?.dataset.magnet;
+        if (!id) return;
+        closeFly();
+        this.setMagnet(id);
+      };
+      setTimeout(() => document.addEventListener("mousedown", function off(e) {
+        if (m.contains(e.target) || e.target.closest?.(".magnet-btn")) return document.addEventListener("mousedown", off, { once: true });
+        m.remove();
+      }, { once: true }));
+    };
+    this.showMagnet();
     bar.onclick = async (e) => {
+      if (e.target.closest(".magnet-btn")) return openMagnet(e.target.closest(".magnet-btn"));
       const fly = e.target.closest("[data-fly]");
       if (fly) return openFly(TOOL_GROUPS.find((g) => g.id === fly.dataset.fly), fly.parentElement);
       const b = e.target.closest("button");
@@ -953,6 +995,22 @@ class App {
     };
     this.renderFavBar();
     this.setTool("cursor");
+  }
+
+  // ---------- the magnet ----------
+  setMagnet(mode) {
+    this.settings.magnet = MAGNET_MODES.includes(mode) ? mode : "off";
+    this.showMagnet();
+    this.persist();
+  }
+  showMagnet() {
+    const b = $("#drawbar .magnet-btn");
+    if (!b) return;
+    const mode = MAGNET_MODES.includes(this.settings.magnet) ? this.settings.magnet : "off";
+    const label = { off: loc("Magnet: off"), weak: loc("Magnet: weak"), strong: loc("Magnet: strong") }[mode];
+    b.classList.toggle("active", mode !== "off");
+    b.innerHTML = `<svg viewBox="0 0 24 24">${magnetIcon(mode)}</svg>`;
+    b.title = label;
   }
 
   // ---------- favorite tools (fav-tools.js) ----------

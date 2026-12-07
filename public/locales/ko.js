@@ -1766,4 +1766,13 @@ export default {
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "별표한 도구는 차트 위의 작은 막대에 놓입니다. 손잡이를 끌어 옮길 수 있습니다.",
   "Drag to move": "끌어서 이동",
   "Locked drawings stay. Unlock one to remove it.": "잠긴 그리기는 지워지지 않습니다. 지우려면 먼저 잠금을 푸세요.",
+  "Weak magnet": "약한 자석",
+  "Points snap to a bar's open, high, low or close when the pointer is close to it.": "포인터가 가까우면 점이 봉의 시가, 고가, 저가 또는 종가에 붙습니다.",
+  "Strong magnet": "강한 자석",
+  "Points always snap to the nearest open, high, low or close.": "점이 항상 가장 가까운 시가, 고가, 저가 또는 종가에 붙습니다.",
+  "Magnet": "자석",
+  "Hold Ctrl (Cmd on Mac) while drawing for a strong magnet at any time.": "그리는 중 Ctrl(Mac에서는 Cmd)을 누르고 있으면 언제든 강한 자석이 됩니다.",
+  "Magnet: off": "자석: 끔",
+  "Magnet: weak": "자석: 약하게",
+  "Magnet: strong": "자석: 강하게",
 };

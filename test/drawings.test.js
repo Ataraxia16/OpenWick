@@ -148,3 +148,26 @@ test("a sweep is checked every few pixels, so a fast move doesn't jump a line", 
   assert.deepEqual(pts[0], { x: 4, y: 0 });
   assert.equal(sweepPoints({ x: 5, y: 5 }, { x: 5, y: 5 }).length, 1);
 });
+
+import { magnetPrice, MAGNET_MODES } from "../public/js/drawings.js";
+
+test("the magnet: off leaves the point, weak snaps only when close on screen, strong always snaps", () => {
+  const bar = { open: 100, high: 110, low: 95, close: 105 };
+  const toY = (p) => 1000 - p * 4; // 4 pixels per unit of price
+  assert.deepEqual(MAGNET_MODES, ["off", "weak", "strong"]);
+  assert.equal(magnetPrice(bar, 108, "off", toY), null);
+  assert.equal(magnetPrice(bar, 108, undefined, toY), null);
+  assert.equal(magnetPrice(null, 108, "strong", toY), null);
+  // Strong: 108 is nearest the high, 8 pixels away or 80.
+  assert.equal(magnetPrice(bar, 108, "strong", toY), 110);
+  assert.equal(magnetPrice(bar, 130, "strong", toY), 110);
+  assert.equal(magnetPrice(bar, 96, "strong", toY), 95);
+  // Weak: within 12 pixels (3 units) only.
+  assert.equal(magnetPrice(bar, 108, "weak", toY), 110);
+  assert.equal(magnetPrice(bar, 114, "weak", toY), null);
+  assert.equal(magnetPrice(bar, 103.5, "weak", toY), 105);
+  // Zoomed out, the same gap is fewer pixels, so weak catches it.
+  assert.equal(magnetPrice(bar, 114, "weak", (p) => 1000 - p), 110);
+  // A price off the screen can't be measured, so weak leaves it.
+  assert.equal(magnetPrice(bar, 108, "weak", () => null), null);
+});

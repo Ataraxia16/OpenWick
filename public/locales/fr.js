@@ -1766,4 +1766,13 @@ export default {
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "Les outils marqués d'une étoile se placent sur une petite barre au-dessus du graphique. Faites-la glisser par sa poignée pour la déplacer.",
   "Drag to move": "Faites glisser pour déplacer",
   "Locked drawings stay. Unlock one to remove it.": "Les dessins verrouillés restent. Déverrouillez-en un pour le supprimer.",
+  "Weak magnet": "Aimant faible",
+  "Points snap to a bar's open, high, low or close when the pointer is close to it.": "Les points s'accrochent à l'ouverture, au plus haut, au plus bas ou à la clôture d'une barre quand le pointeur en est proche.",
+  "Strong magnet": "Aimant fort",
+  "Points always snap to the nearest open, high, low or close.": "Les points s'accrochent toujours à l'ouverture, au plus haut, au plus bas ou à la clôture la plus proche.",
+  "Magnet": "Aimant",
+  "Hold Ctrl (Cmd on Mac) while drawing for a strong magnet at any time.": "Maintenez Ctrl (Cmd sur Mac) en dessinant pour un aimant fort à tout moment.",
+  "Magnet: off": "Aimant : désactivé",
+  "Magnet: weak": "Aimant : faible",
+  "Magnet: strong": "Aimant : fort",
 };

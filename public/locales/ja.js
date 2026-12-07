@@ -1766,4 +1766,13 @@ export default {
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "星を付けたツールはチャート上の小さなバーに並びます。つまみをドラッグすると移動できます。",
   "Drag to move": "ドラッグして移動",
   "Locked drawings stay. Unlock one to remove it.": "ロックされた描画は削除されません。削除するにはロックを解除してください。",
+  "Weak magnet": "弱いマグネット",
+  "Points snap to a bar's open, high, low or close when the pointer is close to it.": "ポインターが近いときに、点がバーの始値・高値・安値・終値に吸着します。",
+  "Strong magnet": "強いマグネット",
+  "Points always snap to the nearest open, high, low or close.": "点は常に最も近い始値・高値・安値・終値に吸着します。",
+  "Magnet": "マグネット",
+  "Hold Ctrl (Cmd on Mac) while drawing for a strong magnet at any time.": "描画中に Ctrl（Mac では Cmd）を押していると、いつでも強いマグネットになります。",
+  "Magnet: off": "マグネット：オフ",
+  "Magnet: weak": "マグネット：弱",
+  "Magnet: strong": "マグネット：強",
 };

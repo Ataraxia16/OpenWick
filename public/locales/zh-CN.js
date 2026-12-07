@@ -1766,4 +1766,13 @@ export default {
   "Starred tools sit on a small bar over the chart. Drag it by its handle to move it.": "加星标的工具会放在图表上方的小工具栏里。拖动它的手柄即可移动。",
   "Drag to move": "拖动以移动",
   "Locked drawings stay. Unlock one to remove it.": "锁定的绘图不会被删除。先解锁才能删除。",
+  "Weak magnet": "弱磁吸",
+  "Points snap to a bar's open, high, low or close when the pointer is close to it.": "指针靠近时，点会吸附到 K 线的开盘价、最高价、最低价或收盘价。",
+  "Strong magnet": "强磁吸",
+  "Points always snap to the nearest open, high, low or close.": "点总是吸附到最近的开盘价、最高价、最低价或收盘价。",
+  "Magnet": "磁吸",
+  "Hold Ctrl (Cmd on Mac) while drawing for a strong magnet at any time.": "绘图时按住 Ctrl（Mac 上为 Cmd），随时使用强磁吸。",
+  "Magnet: off": "磁吸：关",
+  "Magnet: weak": "磁吸：弱",
+  "Magnet: strong": "磁吸：强",
 };

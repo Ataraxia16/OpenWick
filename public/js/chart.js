@@ -11,7 +11,7 @@ import {
   kagi,
   pointFigure,
 } from "../lib/series.js";
-import { DrawingLayer, TOOL_BY_ID, constrain45, snapToOHLC, sweepPoints } from "./drawings.js";
+import { DrawingLayer, TOOL_BY_ID, constrain45, magnetPrice, sweepPoints } from "./drawings.js";
 import { DrawToolbar } from "./draw-toolbar.js";
 import { currencyOf } from "./currency.js";
 import { CURRENCIES, fiatOf, canConvert, convertBars } from "./fx.js";
@@ -1129,11 +1129,13 @@ export class ChartPane {
     d.update();
   }
 
-  // Shift locks the line to 45° steps from `anchor`; Ctrl (Cmd on Mac) snaps to the bar's open, high, low or close.
+  // Shift locks the line to 45° steps from `anchor`. The magnet (weak or strong, from the left
+  // toolbar) moves the point onto the bar's open, high, low or close; Ctrl (Cmd on Mac) does it at
+  // full strength whatever the setting.
   adjustPoint(pt, anchor, mods) {
-    if (!pt || !mods) return pt;
+    if (!pt) return pt;
     let { time, price } = pt;
-    if (mods.shiftKey && anchor) {
+    if (mods?.shiftKey && anchor) {
       const a = { x: this.timeToX(anchor.time), y: this.main.priceToCoordinate(anchor.price) };
       const b = { x: this.timeToX(time), y: this.main.priceToCoordinate(price) };
       if (a.x != null && a.y != null && b.x != null && b.y != null) {
@@ -1144,11 +1146,15 @@ export class ChartPane {
         if (pr != null) price = c.axis === "h" ? anchor.price : pr;
       }
     }
-    if ((mods.ctrlKey || mods.metaKey) && this.shown.length) {
+    const mode = mods?.ctrlKey || mods?.metaKey ? "strong" : this.app.settings.magnet || "off";
+    if (mode !== "off" && this.shown.length) {
       const l = this.logicalOf(time);
       const bar = this.shown[Math.max(0, Math.min(this.shown.length - 1, Math.round(l)))];
-      time = bar.time;
-      price = snapToOHLC(bar, price);
+      const snapped = magnetPrice(bar, price, mode, (v) => this.main.priceToCoordinate(v));
+      if (snapped != null) {
+        time = bar.time;
+        price = snapped;
+      }
     }
     return { ...pt, time, price };
   }
