@@ -8,10 +8,11 @@ import path from "node:path";
 import zlib from "node:zlib";
 import crypto from "node:crypto";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const up = require("../electron/updater.cjs");
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), "..");
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 // A minimal ustar archive, like `git archive --prefix=openwick/` writes.
 function tar(files) {
