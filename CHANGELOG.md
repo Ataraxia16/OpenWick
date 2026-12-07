@@ -7,6 +7,7 @@ release on GitHub.
 
 ### Added
 
+- **Ten interface languages.** OpenWick is now in English, Simplified Chinese, Traditional Chinese, Japanese, Korean, Spanish, Portuguese (Brazil), German, French and Italian. It starts in your system's language when it's one of these. Change it with the new language button in the top bar, or in Settings on the chart page. The README is also translated into the nine other languages.
 - **Themes and a colour panel.** Five new themes, Graphite, Ember, Moss, Paper and Chalk, join Light and Dark. Settings → Appearance changes each theme's colours with a live preview: accent, background, panels, text, chart background, grid, crosshair, line charts, and candle bodies and wicks. Reset to preset puts a theme's own colours back. The theme is saved on this computer and used on every page.
 - **Style templates for drawings.** Save a drawing's colour, thickness, line style and Fibonacci levels under a name, apply it to another drawing made with the same tool, make it the default for new drawings, or reset a drawing to the standard look. The Fibonacci tools also take your own levels.
 - **Favorite drawing tools.** Star any tool in the left toolbar's menus to put it on a small bar over the charts. Drag the bar by its handle to where you want it; it keeps its place.
