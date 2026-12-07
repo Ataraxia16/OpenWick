@@ -24,3 +24,26 @@ test("the bar stays inside the charts, and starts at the top in the middle", () 
   // Charts narrower than the bar: it keeps to the left edge.
   assert.deepEqual(placeBar({ x: 40, y: 10 }, 300, 30, 200, 100), { x: 6, y: 10 });
 });
+
+test("starred intervals keep their order, are written one way and must be ones the chart can draw", async () => {
+  const { favTfList, toggleFav } = await import("../public/js/fav-tools.js");
+  const { parseIntervalInput } = await import("../public/js/keys.js");
+  const { parseTf } = await import("../public/lib/series.js");
+  const norm = (t) => parseIntervalInput(t) || t;
+  const valid = (t) => {
+    try {
+      parseTf(t);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  assert.deepEqual(favTfList(["4h", "45m", "1D", "60m", "1h", "nope", 5, "4h"], norm, valid), ["4h", "45m", "1D", "1h"]);
+  assert.deepEqual(favTfList(null, norm, valid), []);
+  // A custom interval stars like any other and goes on the end; starring again removes it.
+  let favs = toggleFav(["1h", "4h"], norm("45"));
+  assert.deepEqual(favs, ["1h", "4h", "45m"]);
+  favs = toggleFav(favs, "1h");
+  assert.deepEqual(favs, ["4h", "45m"]);
+  assert.deepEqual(favTfList(["1M", "1m", "2W", "3s"], norm, valid), ["1M", "1m", "2W", "3s"], "months and minutes stay apart");
+});

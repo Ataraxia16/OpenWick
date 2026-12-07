@@ -1817,4 +1817,6 @@ export default {
   "1 bar": "1 barra",
   "Shift + click the chart": "Maiusc + clic sul grafico",
   "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "Misura da lì: variazione di prezzo, percentuale, barre e tempo. Clicca di nuovo per fissare la fine; Esc o il clic successivo la cancella.",
+  "Show in the header": "Mostra nella barra in alto",
+  "Remove from the header": "Togli dalla barra in alto",
 };

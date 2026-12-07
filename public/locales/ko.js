@@ -1817,4 +1817,6 @@ export default {
   "1 bar": "봉 1개",
   "Shift + click the chart": "Shift + 차트 클릭",
   "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "그 지점부터 측정: 가격 변화, 퍼센트, 봉 수, 시간. 다시 클릭하면 끝점이 고정되고, Esc나 다음 클릭으로 지웁니다.",
+  "Show in the header": "상단 바에 표시",
+  "Remove from the header": "상단 바에서 제거",
 };

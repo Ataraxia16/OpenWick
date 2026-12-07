@@ -6,7 +6,7 @@ import { api, download, esc, fmtPrice, ticker, exchange, TAB_ID } from "./api.js
 import { ChartPane, CHART_TYPES, newUid } from "./chart.js";
 import { TOOLS, TOOL_BY_ID, TOOL_GROUPS, MAGNET_MODES } from "./drawings.js";
 import { defaultFor } from "./draw-styles.js";
-import { favList, toggleFav, placeBar } from "./fav-tools.js";
+import { favList, toggleFav, placeBar, favTfList } from "./fav-tools.js";
 import { pointFields, timeMode, timeToInput, priceToInput, applyInputs } from "./point-edit.js";
 import { isIntraday } from "../lib/series.js";
 import { adoptOld, onThemeChange, toggleTheme, loadChoice, saveChoice, applyChoice, currentPreset, pick, setEdit, resetEdits, paletteOf, solid, PRESETS, PRESET_BY_ID, TOKEN_GROUPS } from "./theme.js";
@@ -53,6 +53,8 @@ const tfName = (t) => {
 };
 // The interval button shows D, W, M for one day, week, month, like most charting tools.
 const tfShort = (t) => ({ "1D": "D", "1W": "W", "1M": "M" })[t] || t;
+// One way of writing each interval, for starring (60m and 1h are the same).
+const normTf = (t) => parseIntervalInput(t) || t;
 // Range buttons under the chart: [label, interval to switch to, how far back in seconds]
 const RANGES = [
   ["1D", "1m", 86400],
@@ -696,15 +698,22 @@ class App {
   // ---------- toolbar ----------
   buildToolbar() {
     const tfBox = $("#tfButtons");
-    tfBox.innerHTML = TF_QUICK.map(
-      (t) => `<button data-tf="${t}">${tfName(t)}</button>`,
-    ).join("");
+    this.renderTfMenu();
     tfBox.onclick = (e) => {
+      const star = e.target.closest("[data-star-tf]");
+      if (star) {
+        e.stopPropagation();
+        return this.toggleFavTf(star.dataset.starTf);
+      }
       const tf = e.target.closest("[data-tf]")?.dataset.tf;
       if (tf) {
         this.setTf(tf);
         $("#tfDd").classList.remove("open");
       }
+    };
+    $("#tfFavs").onclick = (e) => {
+      const tf = e.target.closest("[data-tf]")?.dataset.tf;
+      if (tf && normTf(tf) !== normTf(this.active?.cfg.tf || "")) this.setTf(tf);
     };
     // Interval dropdown: the menu is fixed-position so the scrolling top bar can't clip it.
     $("#tfBtn").onclick = (e) => {
@@ -793,9 +802,7 @@ class App {
     $("#tfBtn").title = `Interval: ${tfName(p.cfg.tf)}`;
     $("#symbolBtn").title =
       `${ticker(p.cfg.symbol)} — change symbol (or just start typing)`;
-    document
-      .querySelectorAll("#tfButtons button")
-      .forEach((b) => b.classList.toggle("active", b.dataset.tf === p.cfg.tf));
+    this.renderTfMenu();
     $("#tfCustom").placeholder = TF_QUICK.includes(p.cfg.tf) ? "7m" : p.cfg.tf;
     $("#tfCustom").classList.toggle("on", !TF_QUICK.includes(p.cfg.tf));
     syncPickMenus(this);
@@ -1074,6 +1081,40 @@ class App {
   }
 
   // ---------- favorite tools (fav-tools.js) ----------
+  // ---------- favorite intervals ----------
+  // Starred in the interval menu (any interval, custom ones too), shown as buttons beside it.
+  favTfs() {
+    const valid = (t) => {
+      try {
+        parseTf(t);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    return favTfList(this.state.favTfs, normTf, valid);
+  }
+  toggleFavTf(tf) {
+    this.state.favTfs = toggleFav(this.favTfs(), normTf(tf));
+    this.renderTfMenu();
+    this.persist();
+  }
+  // The menu: the usual intervals, then starred custom ones and the chart's own custom interval,
+  // each with a star. Also fills the header's buttons.
+  renderTfMenu() {
+    const favs = this.favTfs(), cur = this.active?.cfg.tf;
+    const same = (a, b) => !!a && !!b && normTf(a) === normTf(b);
+    const extra = [...favs.filter((t) => !TF_QUICK.includes(t))];
+    if (cur && !TF_QUICK.some((t) => same(t, cur)) && !extra.some((t) => same(t, cur))) extra.push(cur);
+    const star = (t) => {
+      const on = favs.includes(normTf(t));
+      return `<span class="df-star ${on ? "on" : ""}" data-star-tf="${esc(t)}" role="button" title="${esc(on ? loc("Remove from the header") : loc("Show in the header"))}"><svg viewBox="0 0 24 24"><path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6-5.1-2.7-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/></svg></span>`;
+    };
+    const row = (t) => `<button data-tf="${esc(t)}" class="${same(t, cur) ? "active" : ""}"><span>${esc(tfName(t))}</span>${star(t)}</button>`;
+    $("#tfButtons").innerHTML = TF_QUICK.map(row).join("") + (extra.length ? `<div class="dd-sep"></div>${extra.map(row).join("")}` : "");
+    $("#tfFavs").innerHTML = favs.map((t) => `<button class="tb small ${same(t, cur) ? "on" : ""}" data-tf="${esc(t)}" title="${esc(tfName(t))}">${esc(tfShort(t))}</button>`).join("");
+  }
+
   favTools() {
     return favList(this.state.favTools?.tools, new Set(Object.keys(TOOL_BY_ID)));
   }

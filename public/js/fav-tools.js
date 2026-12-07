@@ -21,3 +21,15 @@ export function placeBar(pos, w, h, W, H, margin = 6) {
   const clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
   return { x: clamp(x, margin, Math.max(margin, W - w - margin)), y: clamp(y, margin, Math.max(margin, H - h - margin)) };
 }
+
+// Favorite intervals: the ones starred in the interval menu show as buttons in the chart's header,
+// in the order starred. Saved in state.favTfs. Each is kept the way the interval box writes it
+// (`normalize`, for example 60m → 1h), only if the chart can draw it (`valid`), without repeats.
+export function favTfList(saved, normalize, valid) {
+  const out = [];
+  for (const raw of Array.isArray(saved) ? saved : []) {
+    const t = typeof raw === "string" ? normalize(raw) : null;
+    if (t && valid(t) && !out.includes(t)) out.push(t);
+  }
+  return out;
+}

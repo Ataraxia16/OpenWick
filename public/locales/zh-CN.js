@@ -1817,4 +1817,6 @@ export default {
   "1 bar": "1 根 K 线",
   "Shift + click the chart": "Shift + 点击图表",
   "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "从该点开始测量：价格变化、百分比、K 线数量和时间。再次点击固定终点；按 Esc 或下一次点击清除。",
+  "Show in the header": "在顶部栏显示",
+  "Remove from the header": "从顶部栏移除",
 };

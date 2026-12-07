@@ -1817,4 +1817,6 @@ export default {
   "1 bar": "1 本",
   "Shift + click the chart": "Shift + チャートをクリック",
   "Measure from there: price change, percent, bars and time. Click again to fix the end; Esc or the next click clears it": "そこから計測：値幅、変化率、本数、経過時間。もう一度クリックで終点を固定、Esc か次のクリックで消去。",
+  "Show in the header": "ヘッダーに表示",
+  "Remove from the header": "ヘッダーから外す",
 };

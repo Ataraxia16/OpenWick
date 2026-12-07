@@ -1082,6 +1082,12 @@ table.t.heat td { text-align: center; } table.t.heat td.base { outline: 2px soli
 .tf-list button { text-align: left; border: 0; background: transparent; padding: 7px 10px; border-radius: 5px; cursor: pointer; color: var(--text); }
 .tf-list button:hover { background: var(--hover); }
 .tf-list button.active { color: var(--accent); background: var(--accent-soft); }
+.tf-list button { display: flex; align-items: center; gap: 10px; }
+.tf-list button > span:first-child { flex: 1; }
+/* Starred intervals, as buttons beside the interval menu. */
+.tf-favs { display: flex; align-items: center; gap: 1px; }
+.tf-favs:empty { display: none; }
+.tf-favs .tb { min-width: 30px; justify-content: center; }
 .dd-custom { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; color: var(--muted); }
 .dd-custom .tf-custom { margin: 0; }
 
@@ -1516,11 +1522,11 @@ input:focus, select:focus, textarea:focus, .search-in:focus, .st-select:focus, .
 .magnet-fly button span { display: flex; flex-direction: column; gap: 2px; }
 .magnet-fly small { font-size: 11.5px; line-height: 1.35; color: var(--muted); white-space: normal; }
 .magnet-fly .df-note { margin: 4px 0 0; padding: 7px 10px 3px; border-top: 1px solid var(--border); font-size: 11.5px; line-height: 1.4; color: var(--muted); }
-.draw-fly .df-star { display: grid; place-items: center; width: 24px; height: 24px; margin: -4px -6px -4px 0; border-radius: 4px; color: var(--muted); opacity: 0; }
-.draw-fly button:hover .df-star, .draw-fly .df-star.on { opacity: 1; }
-.draw-fly .df-star:hover { color: var(--text); background: var(--hover); }
-.draw-fly .df-star svg { width: 15px; height: 15px; }
-.draw-fly .df-star.on svg { fill: #f5c518; stroke: #f5c518; }
+.draw-fly .df-star, .tf-list .df-star { display: grid; place-items: center; width: 24px; height: 24px; margin: -4px -6px -4px 0; border-radius: 4px; color: var(--muted); opacity: 0; }
+.draw-fly button:hover .df-star, .draw-fly .df-star.on, .tf-list button:hover .df-star, .tf-list .df-star.on { opacity: 1; }
+.draw-fly .df-star:hover, .tf-list .df-star:hover { color: var(--text); background: var(--hover); }
+.draw-fly .df-star svg, .tf-list .df-star svg { width: 15px; height: 15px; }
+.draw-fly .df-star.on svg, .tf-list .df-star.on svg { fill: #f5c518; stroke: #f5c518; }
 .center { position: relative; }
 .fav-bar { position: absolute; z-index: 8; display: flex; align-items: center; gap: 1px; padding: 3px; border-radius: 8px; background: var(--dialog); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35); user-select: none; }
 .fav-bar.moving { box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); }
