@@ -1,7 +1,7 @@
 // Shared top bar for the full pages (home, screener, heatmap, news): logo, search with Ctrl+K,
 // page links, light/dark switch and the "Charts" button.
 import { api, esc, fmtNum, ticker, logoUrl, logoImg } from "./api.js";
-import { loc, locx } from "./i18n.js";
+import { loc, locx, lang, LANGS, savedLang, setLang } from "./i18n.js";
 import { FILTERS, POPULAR, POPULAR_TITLE, categoryOf, recentSymbols, rememberSymbol, localSearch } from "./sym-search.js";
 import INDEX_NAMES from "./index-names.js";
 import SYMBOLS from "./symbol-index.js";
@@ -48,6 +48,9 @@ const LINKS = [
   ["journal", "/journal", loc("Journal")],
 ];
 const NOTES_ICON = '<svg viewBox="0 0 24 24"><path d="M14 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9zM14 4v5h5M8.5 13h7M8.5 16.5h4.5" /></svg>';
+const LANG_ICON = '<svg viewBox="0 0 24 24"><path d="M4 5.5h9M8.5 3.5v2M11 5.5c-.6 3.4-2.8 6.4-6.5 8.5M6.5 9c1.2 2.2 3 3.8 5.2 4.8M12.5 20.5l4-9 4 9M14 17.5h5" /></svg>';
+// The language button's label: short, so the top bar keeps its room.
+const LANG_SHORT = { en: "EN", "zh-CN": "简体", "zh-TW": "繁體", ja: "日本語", ko: "한국어", es: "ES", "pt-BR": "PT", de: "DE", fr: "FR", it: "IT" };
 const GLOBE_ICON = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.5 3.6 5.3 3.6 8.5s-1.2 6-3.6 8.5c-2.4-2.5-3.6-5.3-3.6-8.5s1.2-6 3.6-8.5z" /></svg>';
 const themeListeners = [];
 export const onThemeChange = (fn) => themeListeners.push(fn);
@@ -208,6 +211,11 @@ function openCountryMenu(btn) {
     if (c && c !== cur) setCountry(c);
     else if (c) m.remove();
   };
+  wireMenu(m, btn);
+}
+
+// Arrow keys move through a top-bar menu, Escape closes it, and a click outside it closes it.
+function wireMenu(m, btn) {
   m.querySelector("button.on")?.focus();
   m.onkeydown = (e) => {
     const items = [...m.querySelectorAll("button")];
@@ -226,6 +234,58 @@ function openCountryMenu(btn) {
   }, { once: true }));
 }
 
+// The language picker's menu, the same choice as Settings → General → Language. A new language
+// loads the page again in it.
+function openLangMenu(btn) {
+  document.querySelector(".country-menu")?.remove();
+  const cur = savedLang();
+  const m = document.createElement("div");
+  m.className = "dd-menu country-menu lang-menu";
+  m.setAttribute("role", "menu");
+  m.innerHTML = `<div class="cm-title">${loc("Language")}</div>${[["auto", loc("Same as the system")], ...LANGS].map(([code, name]) =>
+    `<button role="menuitemradio" aria-checked="${code === cur}" data-l="${code}" class="${code === cur ? "on" : ""}"${code === "auto" ? "" : ` lang="${code}"`}><span class="cm-name">${esc(name)}</span></button>`).join("")}`;
+  document.body.append(m);
+  const r = btn.getBoundingClientRect();
+  m.style.top = `${r.bottom + 8}px`;
+  m.style.left = `${Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`;
+  m.onclick = (e) => {
+    const l = e.target.closest("[data-l]")?.dataset.l;
+    if (!l) return;
+    m.remove();
+    if (l === cur) return;
+    setLang(l);
+    location.reload();
+  };
+  wireMenu(m, btn);
+}
+
+// Keeps the top bar on one line: folds it a step at a time (see .f1 to .f4 in site.css) until it fits.
+const FOLDS = ["f1", "f2", "f3", "f4"];
+function fitHeader(header) {
+  const search = header.querySelector(".h-search");
+  // The folded search box is a round button: a click anywhere on it puts the cursor in it.
+  search.addEventListener("mousedown", (e) => {
+    if (header.classList.contains("f2") && e.target !== search.querySelector("input") && !e.target.closest(".h-results")) {
+      e.preventDefault();
+      search.querySelector("input").focus();
+    }
+  });
+  const fit = () => {
+    header.classList.remove(...FOLDS);
+    for (const f of FOLDS) {
+      if (header.scrollWidth <= header.clientWidth + 1) break;
+      header.classList.add(f);
+    }
+  };
+  let raf = 0;
+  new ResizeObserver(() => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(fit);
+  }).observe(header);
+  document.fonts?.ready.then(fit);
+  fit();
+}
+
 // Fills <header class="h-nav"> and applies the saved theme. `active` names the current page.
 export async function mountSite(active) {
   await firstRun();
@@ -235,6 +295,7 @@ export async function mountSite(active) {
     <nav class="h-links">${LINKS.map(([k, href, label]) => `<a href="${href}" class="${k === active ? "active" : ""}">${label}</a>`).join("")}</nav>
     <span class="spacer"></span>
     <button class="h-country" id="countryBtn" title="${loc("Pick the market the pages show")}" aria-haspopup="menu">${GLOBE_ICON}<span>${esc(placeName(country()))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></svg></button>
+    <button class="h-country h-lang" id="langBtn" title="${loc("Language")}" aria-label="${loc("Language")}" aria-haspopup="menu">${LANG_ICON}<span>${esc(LANG_SHORT[lang] || lang)}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></svg></button>
     <a class="h-icon ${active === "notes" ? "active" : ""}" href="/notes" title="${loc("Notes")}" aria-label="${loc("Notes")}">${NOTES_ICON}</a>
     <button class="h-icon" id="themeBtn" title="${loc("Light / dark")}"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></button>
     <a class="h-btn" href="/chart">${loc("Charts")}</a>`;
@@ -243,6 +304,11 @@ export async function mountSite(active) {
     e.stopPropagation();
     openCountryMenu($("#countryBtn"));
   };
+  $("#langBtn").onclick = (e) => {
+    e.stopPropagation();
+    openLangMenu($("#langBtn"));
+  };
+  fitHeader(header);
   // Star buttons anywhere on the page (captured first, so a star inside a link or row only opens the menu).
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-watch]");

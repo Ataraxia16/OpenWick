@@ -529,4 +529,26 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .country-menu .cm-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--down); }
 .country-menu .cm-dot.open { background: var(--up); opacity: 1; }
 .country-menu .cm-foot { padding: 8px 10px 6px; margin-top: 4px; border-top: 1px solid var(--border); font-size: 12px; line-height: 1.45; color: var(--muted); }
-@media (max-width: 980px) { .h-country span { display: none; } .h-country { padding: 0 10px; } }
+.h-lang { padding: 0 10px; gap: 6px; }
+/* Long page names (Japanese, German) stay on one line: the search box gives up room first. */
+.h-links a, .h-btn { white-space: nowrap; }
+.h-nav .h-search { flex: 0 1 260px; min-width: 150px; }
+.dd-menu.lang-menu { width: 220px; }
+.lang-menu button { grid-template-columns: 1fr; }
+/* When the top bar doesn't fit (long page names in some languages, narrow windows), site.js folds it
+   in steps: f1 turns the market and language buttons into icons, f2 turns the search box into a
+   round button that opens over the bar, f3 packs the page links closer and leaves the logo without
+   its name, f4 hides the links. */
+.h-nav.f1 { gap: 14px; }
+.h-nav.f1 .h-links a { padding: 8px 9px; }
+.h-nav.f1 .h-country span { display: none; }
+.h-nav.f1 .h-country { padding: 0 10px; }
+.h-nav.f2 .h-search { flex: 0 0 40px; width: 40px; min-width: 0; padding: 0 10px; cursor: pointer; }
+.h-nav.f2 .h-search input { width: 0; flex: 0 0 0; }
+.h-nav.f2 .h-search:focus-within { position: absolute; left: 160px; z-index: 2; width: min(420px, calc(100% - 190px)); padding: 0 14px; cursor: text; }
+.h-nav.f2 .h-search:focus-within input { flex: 1; }
+.h-nav.f3 { gap: 10px; }
+.h-nav.f3 .h-brand span { display: none; }
+.h-nav.f3 .h-links { gap: 0; }
+.h-nav.f3 .h-links a { padding: 8px 6px; font-size: 14px; }
+.h-nav.f4 .h-links { display: none; }
