@@ -1442,6 +1442,16 @@ input:focus, select:focus, textarea:focus, .search-in:focus, .st-select:focus, .
 .draw-fly kbd { font: inherit; font-size: 11px; color: var(--muted); }
 .draw-fly svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* Star in the tool menus, and the bar of starred tools over the charts (app.js renderFavBar). */
+/* Exact points for a drawing (app.js editDrawingPoints) */
+.pe-grid { display: grid; gap: 8px 10px; align-items: center; }
+.pe-grid .pe-h { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.pe-grid .pe-l { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pe-grid input { width: 100%; min-width: 0; box-sizing: border-box; }
+.pe-grid input.bad, .pe-text input.bad { border-color: var(--down); }
+.pe-text { display: block; margin-top: 14px; }
+.pe-text input { width: 100%; box-sizing: border-box; margin-top: 4px; }
+.pe-err { margin-top: 10px; font-size: 12.5px; color: var(--down); }
+.pe-err:empty { display: none; }
 .magnet-fly { width: 290px; }
 .magnet-fly button { align-items: flex-start; }
 .magnet-fly button span { display: flex; flex-direction: column; gap: 2px; }

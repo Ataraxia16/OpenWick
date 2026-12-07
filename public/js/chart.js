@@ -247,6 +247,8 @@ export class ChartPane {
     });
     this.chartEl.addEventListener("mousemove", (e) => (this.mods = e), true);
     this.chartEl.addEventListener("mousedown", (e) => (e.button === 1 ? this.startSweep(e) : this.startDrag(e)), true);
+    // Double-click a drawing to type its exact points (app.js editDrawingPoints).
+    this.chartEl.addEventListener("dblclick", (e) => this.onDblClick(e));
     // The middle button removes drawings (startSweep); it doesn't paste or scroll here.
     this.chartEl.addEventListener("auxclick", (e) => e.button === 1 && e.preventDefault());
     // Right-click: while a drawing tool is picked it cancels the tool; otherwise the chart's menu.
@@ -1211,6 +1213,20 @@ export class ChartPane {
     };
     window.addEventListener("mousemove", move);
     window.addEventListener("mouseup", up);
+  }
+
+  onDblClick(e) {
+    if (this.app.tool !== "cursor" || this.drawings.temp) return;
+    const r = this.chartEl.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    if (x > this.chart.timeScale().width() || y > this.chart.panes()[0].getHeight()) return;
+    const hit = this.drawings.hitTest(x, y);
+    if (!hit) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.drawings.selected = hit;
+    this.drawings.update();
+    this.app.editDrawingPoints(this, hit);
   }
 
   // Middle button: click a drawing to remove it, or hold the button and sweep across several to

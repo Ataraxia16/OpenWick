@@ -1775,4 +1775,13 @@ export default {
   "Magnet: off": "磁吸：關",
   "Magnet: weak": "磁吸：弱",
   "Magnet: strong": "磁吸：強",
+  "A brush stroke can't be edited point by point. Drag it to move it.": "畫筆筆跡無法逐點編輯。拖曳即可移動它。",
+  "This drawing is locked. Unlock it to change its points.": "此繪圖已鎖定。解鎖後才能修改它的點。",
+  "Date": "日期",
+  "Date and time (UTC)": "日期和時間 (UTC)",
+  "Date and time": "日期和時間",
+  "Edit points: {tool}": "編輯點：{tool}",
+  "That date isn't complete or doesn't exist.": "該日期不完整或不存在。",
+  "Type the price as a number, like 1234.5.": "請把價格輸入為數字，例如 1234.5。",
+  "Point {n}": "點 {n}",
 };

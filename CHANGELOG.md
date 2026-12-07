@@ -11,6 +11,7 @@ release on GitHub.
 - **Favorite drawing tools.** Star any tool in the left toolbar's menus to put it on a small bar over the charts. Drag the bar by its handle to where you want it; it keeps its place.
 - **Remove drawings with the middle mouse button.** Middle-click a drawing to remove it, or hold the middle button and sweep across several. Locked drawings stay, and one Undo brings back everything a sweep removed.
 - **A magnet for drawings.** A button on the left toolbar sets it to off, weak or strong. Weak snaps a point to a candle's open, high, low or close when the pointer is close to it; strong always snaps. Holding Ctrl (Cmd on Mac) still snaps at full strength.
+- **Exact points for drawings.** Double-click a drawing to type the date and price of each of its points. Dates follow the chart's time axis, and only the fields you change move.
 - **A network proxy setting.** Settings → Network offers Use system proxy (the default), Manual (an HTTP proxy as `host:port`, or a SOCKS5 proxy as `socks5://host:port`) and Off. It covers every request OpenWick makes to the internet: prices, news, the calendar, logos and the desktop app's update check. A change applies straight away, with no restart, and Test connection shows which data sources answer before you save. The `HTTPS_PROXY` environment variable still works, now on every supported Node version.
 
 ## v0.4.3

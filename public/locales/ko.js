@@ -1775,4 +1775,13 @@ export default {
   "Magnet: off": "자석: 끔",
   "Magnet: weak": "자석: 약하게",
   "Magnet: strong": "자석: 강하게",
+  "A brush stroke can't be edited point by point. Drag it to move it.": "브러시 선은 점별로 편집할 수 없습니다. 끌어서 옮기세요.",
+  "This drawing is locked. Unlock it to change its points.": "이 그리기는 잠겨 있습니다. 점을 바꾸려면 잠금을 푸세요.",
+  "Date": "날짜",
+  "Date and time (UTC)": "날짜와 시간 (UTC)",
+  "Date and time": "날짜와 시간",
+  "Edit points: {tool}": "점 편집: {tool}",
+  "That date isn't complete or doesn't exist.": "날짜가 완전하지 않거나 존재하지 않습니다.",
+  "Type the price as a number, like 1234.5.": "가격을 1234.5처럼 숫자로 입력하세요.",
+  "Point {n}": "점 {n}",
 };

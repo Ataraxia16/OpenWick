@@ -1775,4 +1775,13 @@ export default {
   "Magnet: off": "マグネット：オフ",
   "Magnet: weak": "マグネット：弱",
   "Magnet: strong": "マグネット：強",
+  "A brush stroke can't be edited point by point. Drag it to move it.": "ブラシの線は点ごとには編集できません。ドラッグすると移動できます。",
+  "This drawing is locked. Unlock it to change its points.": "この描画はロックされています。点を変更するにはロックを解除してください。",
+  "Date": "日付",
+  "Date and time (UTC)": "日時 (UTC)",
+  "Date and time": "日時",
+  "Edit points: {tool}": "点を編集：{tool}",
+  "That date isn't complete or doesn't exist.": "その日付は不完全か、存在しません。",
+  "Type the price as a number, like 1234.5.": "価格は 1234.5 のような数値で入力してください。",
+  "Point {n}": "点 {n}",
 };

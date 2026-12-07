@@ -7,6 +7,8 @@ import { ChartPane, CHART_TYPES, newUid } from "./chart.js";
 import { TOOLS, TOOL_BY_ID, TOOL_GROUPS, MAGNET_MODES } from "./drawings.js";
 import { defaultFor } from "./draw-styles.js";
 import { favList, toggleFav, placeBar } from "./fav-tools.js";
+import { pointFields, timeMode, timeToInput, priceToInput, applyInputs } from "./point-edit.js";
+import { isIntraday } from "../lib/series.js";
 import {
   INDICATORS,
   BY_ID,
@@ -995,6 +997,65 @@ class App {
     };
     this.renderFavBar();
     this.setTool("cursor");
+  }
+
+  // ---------- exact points (point-edit.js): double-click a drawing ----------
+  editDrawingPoints(pane, d) {
+    const fields = pointFields(d);
+    if (!fields) return this.toast(loc("A brush stroke can't be edited point by point. Drag it to move it."));
+    if (d.locked) return this.toast(loc("This drawing is locked. Unlock it to change its points."));
+    const intraday = isIntraday(pane.cfg.tf);
+    const mode = timeMode(intraday, !!this.settings.utc);
+    const seconds = intraday && pane.step < 60;
+    const ref = pane.bars?.at(-1)?.close ?? d.points[0].price;
+    const hasTime = fields.some((f) => f.time), hasPrice = fields.some((f) => f.price);
+    const timeHead = mode === "date" ? loc("Date") : mode === "utc" ? loc("Date and time (UTC)") : loc("Date and time");
+    const tType = mode === "date" ? "date" : "datetime-local";
+    const label = (f) => esc(loc(f.label, { n: f.n }));
+    const cols = `${fields.length > 1 ? "auto " : ""}${hasTime ? "minmax(0, 1.4fr) " : ""}${hasPrice ? "minmax(0, 1fr)" : ""}`;
+    const body =
+      `<div class="pe-grid" style="grid-template-columns: ${cols}">` +
+      (fields.length > 1 ? "<span></span>" : "") + (hasTime ? `<span class="pe-h">${esc(timeHead)}</span>` : "") + (hasPrice ? `<span class="pe-h">${esc(loc("Price"))}</span>` : "") +
+      fields.map((f) => {
+        const p = d.points[f.i];
+        return (fields.length > 1 ? `<span class="pe-l">${label(f)}</span>` : "") +
+          (f.time ? `<input type="${tType}" data-t="${f.i}" ${seconds ? 'step="1"' : ""} value="${timeToInput(p.time, mode, seconds)}" aria-label="${label(f)}: ${esc(timeHead)}">` : "") +
+          (f.price ? `<input type="number" step="any" data-p="${f.i}" value="${priceToInput(p.price, ref)}" aria-label="${label(f)}: ${esc(loc("Price"))}">` : "");
+      }).join("") +
+      "</div>" +
+      (d.type === "text" ? `<label class="field pe-text">${esc(loc("Note text:"))}<input data-text maxlength="500" value="${esc(d.text || "")}"></label>` : "") +
+      `<div class="pe-err"></div>`;
+    const card = this.modal(loc("Edit points: {tool}", { tool: loc(TOOL_BY_ID[d.type]?.label || d.type) }), body, {
+      foot: `<button class="btn" data-close>${esc(loc("Cancel"))}</button><button class="btn primary" data-ok>${esc(loc("Apply"))}</button>`,
+    });
+    card.querySelector(".modal-foot [data-close]").onclick = () => this.closeModal();
+    setTimeout(() => card.querySelector(".pe-grid input")?.focus(), 30);
+    const apply = () => {
+      card.querySelectorAll(".pe-grid input.bad").forEach((el) => el.classList.remove("bad"));
+      const rows = fields.map((f) => ({
+        time: card.querySelector(`[data-t="${f.i}"]`)?.value,
+        price: card.querySelector(`[data-p="${f.i}"]`)?.value,
+        seconds,
+      }));
+      const r = applyInputs(d, rows, mode, ref);
+      if (r.error) {
+        const el = card.querySelector(`[data-${r.error.field === "time" ? "t" : "p"}="${r.error.i}"]`);
+        el?.classList.add("bad");
+        el?.focus();
+        card.querySelector(".pe-err").textContent = r.error.field === "time" ? loc("That date isn't complete or doesn't exist.") : loc("Type the price as a number, like 1234.5.");
+        return;
+      }
+      d.points = r.points;
+      const text = card.querySelector("[data-text]")?.value.trim();
+      if (text) d.text = text;
+      this.saveDrawings(pane.cfg.symbol, pane.drawings.items);
+      pane.drawings.update();
+      this.closeModal();
+    };
+    card.querySelector("[data-ok]").onclick = apply;
+    card.onkeydown = (e) => {
+      if (e.key === "Enter" && e.target.matches("input")) apply();
+    };
   }
 
   // ---------- the magnet ----------

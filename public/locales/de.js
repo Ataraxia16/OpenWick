@@ -1775,4 +1775,13 @@ export default {
   "Magnet: off": "Magnet: aus",
   "Magnet: weak": "Magnet: schwach",
   "Magnet: strong": "Magnet: stark",
+  "A brush stroke can't be edited point by point. Drag it to move it.": "Ein Pinselstrich lässt sich nicht Punkt für Punkt bearbeiten. Zieh ihn, um ihn zu verschieben.",
+  "This drawing is locked. Unlock it to change its points.": "Diese Zeichnung ist gesperrt. Entsperre sie, um ihre Punkte zu ändern.",
+  "Date": "Datum",
+  "Date and time (UTC)": "Datum und Uhrzeit (UTC)",
+  "Date and time": "Datum und Uhrzeit",
+  "Edit points: {tool}": "Punkte bearbeiten: {tool}",
+  "That date isn't complete or doesn't exist.": "Dieses Datum ist unvollständig oder existiert nicht.",
+  "Type the price as a number, like 1234.5.": "Gib den Kurs als Zahl ein, etwa 1234.5.",
+  "Point {n}": "Punkt {n}",
 };
