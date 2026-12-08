@@ -98,14 +98,15 @@ A backtest shows how rules did on past prices. It doesn't tell you whether the r
 
 ## Drive it from your own code
 
-Everything in the app runs through a local HTTP API on your computer, so your own scripts can use it: bars and quotes, backtests with the quant checks (`POST /api/backtest`), alerts with webhooks, and a live stream of alerts as they fire. [`docs/api.md`](api.md) lists every request. [`docs/examples/`](examples) has working Python and Rust programs, with nothing extra to install:
+Everything in the app runs through a local HTTP API on your computer, so your own scripts can use it: bars and quotes, backtests with the quant checks (`POST /api/backtest`), alerts with webhooks, and a live stream of alerts as they fire. [`docs/api.md`](api.md) lists every request. [`docs/examples/`](examples) has working Python, Node.js and Rust programs, with nothing extra to install:
 
 ```bash
 python3 docs/examples/python/openwick.py
+node docs/examples/node/openwick.mjs
 cd docs/examples/rust && cargo run --release
 ```
 
-Add `--listen` to either one to print alerts as they fire.
+Add `--listen` to any of them to print alerts as they fire.
 
 ## Commands
 

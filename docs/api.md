@@ -1,6 +1,6 @@
 # Local API: drive OpenWick from your own code
 
-Everything the app does goes through a small HTTP API on your own computer, so your scripts can use it too: pull bars and quotes, run backtests with the quant checks, and set alerts that call your webhook. Working examples in Python and Rust are in [`docs/examples/`](examples).
+Everything the app does goes through a small HTTP API on your own computer, so your scripts can use it too: pull bars and quotes, run backtests with the quant checks, and set alerts that call your webhook. Working examples in [Python](examples/python/openwick.py), [Node.js](examples/node/openwick.mjs) and [Rust](examples/rust) are in [`docs/examples/`](examples).
 
 - **Address:** `http://127.0.0.1:3777` (or the port `npm start` printed). `PORT=4000 npm start` picks one.
 - **This computer only.** The server answers requests addressed to `localhost` or `127.0.0.1`.
