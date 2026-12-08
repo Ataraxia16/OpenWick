@@ -201,7 +201,7 @@ export default {
   "Currencies and gold": "Moedas e ouro",
   "Open · closes Friday 22:00 UTC": "Aberto · fecha sexta às 22:00 UTC",
   "Closed · opens Sunday 22:00 UTC": "Fechado · abre domingo às 22:00 UTC",
-  "Times are each exchange's regular session; public holidays aren't shown.": "Os horários são a sessão regular de cada bolsa; feriados não aparecem.",
+  "Times are each exchange's regular session. Holidays and special sessions are included where OpenWick has the exchange's published calendar.": "Os horários são a sessão regular de cada bolsa. Feriados e pregões especiais são incluídos quando o OpenWick tem o calendário publicado da bolsa.",
   "Data: {status}": "Dados: {status}",
   "Startup failed: {error}": "Falha ao iniciar: {error}",
   "No prices yet.": "Ainda não há preços.",
@@ -1820,4 +1820,5 @@ export default {
   "Show in the header": "Mostrar na barra superior",
   "Remove from the header": "Remover da barra superior",
   "Star OpenWick on GitHub": "Dê uma estrela ao OpenWick no GitHub",
+  "Closed · opens {time} {tz} on {date}": "Fechado · abre em {date} às {time} {tz}",
 };

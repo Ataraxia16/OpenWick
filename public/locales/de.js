@@ -204,7 +204,7 @@ export default {
   "Currencies and gold": "Währungen und Gold",
   "Open · closes Friday 22:00 UTC": "Geöffnet · schließt Freitag 22:00 UTC",
   "Closed · opens Sunday 22:00 UTC": "Geschlossen · öffnet Sonntag 22:00 UTC",
-  "Times are each exchange's regular session; public holidays aren't shown.": "Die Zeiten sind die regulären Handelszeiten jeder Börse; Feiertage werden nicht angezeigt.",
+  "Times are each exchange's regular session. Holidays and special sessions are included where OpenWick has the exchange's published calendar.": "Die Zeiten sind die regulären Handelszeiten jeder Börse. Feiertage und Sondersitzungen sind enthalten, wo OpenWick den veröffentlichten Kalender der Börse hat.",
   "Data: {status}": "Daten: {status}",
   "Startup failed: {error}": "Start fehlgeschlagen: {error}",
   "Worked out from the {list} stocks in each index, for the indices whose members OpenWick knows. Click a row to see that index above.": "Berechnet aus den {list}-Aktien jedes Index, für die Indizes, deren Mitglieder OpenWick kennt. Klicke auf eine Zeile, um den Index oben zu sehen.",
@@ -1820,4 +1820,5 @@ export default {
   "Show in the header": "In der Kopfleiste zeigen",
   "Remove from the header": "Aus der Kopfleiste entfernen",
   "Star OpenWick on GitHub": "OpenWick auf GitHub einen Stern geben",
+  "Closed · opens {time} {tz} on {date}": "Geschlossen · öffnet am {date} {time} {tz}",
 };

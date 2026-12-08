@@ -201,7 +201,7 @@ export default {
   "Currencies and gold": "通貨と金",
   "Open · closes Friday 22:00 UTC": "取引中 · 金曜 22:00 UTC に終了",
   "Closed · opens Sunday 22:00 UTC": "休場 · 日曜 22:00 UTC に開始",
-  "Times are each exchange's regular session; public holidays aren't shown.": "時間は各取引所の通常取引時間です。祝日は反映されていません。",
+  "Times are each exchange's regular session. Holidays and special sessions are included where OpenWick has the exchange's published calendar.": "時間は各取引所の通常取引時間です。OpenWick が取引所の公表カレンダーを持っている場合は、休場日と特別取引時間も反映します。",
   "Data: {status}": "データ：{status}",
   "Startup failed: {error}": "起動に失敗しました：{error}",
   "No prices yet.": "まだ価格がありません。",
@@ -1820,4 +1820,5 @@ export default {
   "Show in the header": "ヘッダーに表示",
   "Remove from the header": "ヘッダーから外す",
   "Star OpenWick on GitHub": "GitHub で OpenWick にスターを付ける",
+  "Closed · opens {time} {tz} on {date}": "休場 · {date} {time}（{tz}）に開始",
 };

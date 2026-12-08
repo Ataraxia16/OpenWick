@@ -201,7 +201,7 @@ export default {
   "Currencies and gold": "货币和黄金",
   "Open · closes Friday 22:00 UTC": "开盘 · 周五 22:00 UTC 收盘",
   "Closed · opens Sunday 22:00 UTC": "休市 · 周日 22:00 UTC 开盘",
-  "Times are each exchange's regular session; public holidays aren't shown.": "时间为各交易所的常规交易时段；不显示公众假期。",
+  "Times are each exchange's regular session. Holidays and special sessions are included where OpenWick has the exchange's published calendar.": "时间为各交易所的常规交易时段。若 OpenWick 有交易所公布的日历，也会纳入休市日和特别交易时段。",
   "Data: {status}": "数据：{status}",
   "Startup failed: {error}": "启动失败：{error}",
   "No prices yet.": "暂无价格。",
@@ -1820,4 +1820,5 @@ export default {
   "Show in the header": "在顶部栏显示",
   "Remove from the header": "从顶部栏移除",
   "Star OpenWick on GitHub": "在 GitHub 上为 OpenWick 加星",
+  "Closed · opens {time} {tz} on {date}": "休市 · {date} {time} {tz} 开盘",
 };

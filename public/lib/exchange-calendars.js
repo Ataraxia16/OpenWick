@@ -1,0 +1,38 @@
+// Exchange calendars: weekday closures and special sessions, by EXCHANGES key (public/lib/markets.js).
+// An exchange without an entry keeps its regular weekday hours. Only add a year after the exchange
+// has published its official schedule for it. Special sessions are in minutes after local midnight
+// and override weekends and closures; they model the exchange-wide normal session, not
+// symbol-specific auctions.
+
+// NSE and BSE publish the same equity-segment holiday list.
+// 2026 annual circular: https://nsearchives.nseindia.com/content/circulars/CMTR71775.pdf
+// January 15 amendment: https://nsearchives.nseindia.com/content/circulars/CMTR72260.pdf
+// Budget session: https://nsearchives.nseindia.com/content/circulars/CMTR72349.pdf
+// Muhurat session: https://archives.nseindia.com/content/circulars/CMTR76941.pdf
+const INDIA = {
+  years: [2026],
+  holidays: {
+    "2026-01-15": "Maharashtra Municipal Corporation Election",
+    "2026-01-26": "Republic Day",
+    "2026-03-03": "Holi",
+    "2026-03-26": "Shri Ram Navami",
+    "2026-03-31": "Shri Mahavir Jayanti",
+    "2026-04-03": "Good Friday",
+    "2026-04-14": "Dr. Baba Saheb Ambedkar Jayanti",
+    "2026-05-01": "Maharashtra Day",
+    "2026-05-28": "Bakri Id",
+    "2026-06-26": "Muharram",
+    "2026-09-14": "Ganesh Chaturthi",
+    "2026-10-02": "Mahatma Gandhi Jayanti",
+    "2026-10-20": "Dussehra",
+    "2026-11-10": "Diwali Balipratipada",
+    "2026-11-24": "Guru Nanak Jayanti",
+    "2026-12-25": "Christmas",
+  },
+  special: {
+    "2026-02-01": [[555, 930]], // Union Budget, 09:15–15:30
+    "2026-11-08": [[860, 930]], // Muhurat trading, 14:20–15:30
+  },
+};
+
+export const CALENDARS = { NSE: INDIA, BSE: INDIA };

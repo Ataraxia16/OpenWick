@@ -204,7 +204,7 @@ export default {
   "Currencies and gold": "통화와 금",
   "Open · closes Friday 22:00 UTC": "개장 · 금요일 22:00 UTC 마감",
   "Closed · opens Sunday 22:00 UTC": "휴장 · 일요일 22:00 UTC 개장",
-  "Times are each exchange's regular session; public holidays aren't shown.": "시간은 각 거래소의 정규 거래 시간이며 공휴일은 표시하지 않습니다.",
+  "Times are each exchange's regular session. Holidays and special sessions are included where OpenWick has the exchange's published calendar.": "시간은 각 거래소의 정규 거래 시간입니다. OpenWick에 거래소가 발표한 일정이 있으면 휴장일과 특별 거래 시간도 반영합니다.",
   "Data: {status}": "데이터: {status}",
   "Startup failed: {error}": "시작하지 못했습니다: {error}",
   "Worked out from the {list} stocks in each index, for the indices whose members OpenWick knows. Click a row to see that index above.": "OpenWick이 구성 종목을 아는 지수에 한해, 각 지수에 속한 {list} 종목으로 계산했습니다. 행을 클릭하면 위에 그 지수가 표시됩니다.",
@@ -1820,4 +1820,5 @@ export default {
   "Show in the header": "상단 바에 표시",
   "Remove from the header": "상단 바에서 제거",
   "Star OpenWick on GitHub": "GitHub에서 OpenWick에 별표 주기",
+  "Closed · opens {time} {tz} on {date}": "휴장 · {date} {time} {tz} 개장",
 };

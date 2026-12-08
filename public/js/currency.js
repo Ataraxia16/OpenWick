@@ -15,7 +15,7 @@ export function currencyOf(symbol) {
     if (!m) return ex === "US" ? "USD" : null;
     // Indices are points, not money, except where people quote them in the currency (India).
     const isIndex = t.startsWith("^") || t === "HSTECH.HK";
-    if (isIndex) return m === "NSE" ? "INR" : null;
+    if (isIndex) return EXCHANGES[m].cur === "INR" ? "INR" : null;
     return EXCHANGES[m].pence ? "GBX" : EXCHANGES[m].cur;
   }
   if (ex === "FX") return /^[A-Z]{6}$/.test(t) ? t.slice(3) : null;

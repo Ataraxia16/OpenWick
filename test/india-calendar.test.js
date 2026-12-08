@@ -41,3 +41,8 @@ test('rows are in date order and carry IST times', () => {
   assert.ok(r.every((e, i) => i === 0 || r[i - 1].date <= e.date));
   assert.ok(r.every((e) => e.date.endsWith('+05:30') && e.country === 'IN'));
 });
+
+test('calendar shows the official start time for the 2026 Muhurat session', () => {
+  const muhurat = rows.find((e) => e.title.startsWith('Muhurat'));
+  assert.equal(muhurat.date, '2026-11-08T14:20:00+05:30');
+});

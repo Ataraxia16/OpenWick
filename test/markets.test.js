@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exchangeOf, countryOf, sessionNow, barCloseIn, bigMoney, stockId, plainTicker } from '../public/lib/markets.js';
+import { exchangeOf, countryOf, sessionNow, barCloseIn, sessionBucket, bigMoney, stockId, plainTicker } from '../public/lib/markets.js';
 
 test('symbols map to their exchange and country', () => {
-  const cases = { 'YAHOO:RELIANCE.NS': 'NSE', 'YAHOO:^NSEI': 'NSE', 'US:AAPL': 'US', 'YAHOO:^GSPC': 'US', 'YAHOO:SHEL.L': 'LSE',
+  const cases = { 'YAHOO:RELIANCE.NS': 'NSE', 'YAHOO:^NSEI': 'NSE', 'YAHOO:RELIANCE.BO': 'BSE', 'YAHOO:^BSESN': 'BSE', 'US:AAPL': 'US', 'YAHOO:^GSPC': 'US', 'YAHOO:SHEL.L': 'LSE',
     'YAHOO:7203.T': 'TSE', 'YAHOO:SAP.DE': 'XETRA', 'YAHOO:0700.HK': 'HKEX', 'YAHOO:HSTECH.HK': 'HKEX', 'BINANCE:BTCUSDT': null, 'YAHOO:EURUSD=X': null };
   for (const [id, ex] of Object.entries(cases)) assert.equal(exchangeOf(id), ex, id);
   assert.equal(countryOf('YAHOO:7203.T').code, 'JP');
+  assert.equal(countryOf('YAHOO:RELIANCE.BO').code, 'IN');
   assert.equal(countryOf('BINANCE:BTCUSDT').code, 'CRYPTO');
   assert.equal(stockId('US', 'BRK-B'), 'US:BRK-B');
   assert.equal(stockId('IN', 'TCS'), 'YAHOO:TCS.NS');
@@ -47,4 +48,65 @@ test('big amounts are written the local way', () => {
   assert.equal(bigMoney(3.21e12, 'USD'), '$3.21T');
   assert.equal(bigMoney(8.452e10, 'GBP'), '£84.5B');
   assert.equal(bigMoney(-2.5e8, 'EUR'), '-€250M');
+});
+
+test('NSE and BSE status skips a Friday holiday and its weekend', () => {
+  const regularOpen = Date.parse('2026-12-24T09:15:00+05:30');
+  assert.equal(sessionNow('NSE', regularOpen).open, true);
+  const holiday = Date.parse('2026-12-25T12:00:00+05:30');
+  const st = sessionNow('NSE', holiday);
+  assert.equal(st.open, false);
+  assert.equal(st.holiday, 'Christmas');
+  assert.equal(st.opensDate, '2026-12-28');
+  assert.equal(st.opens, '09:15');
+  // On the holiday only the weekend lies ahead, so the text says "Monday" as on any Friday.
+  assert.equal(st.opensDay, 'Monday');
+  assert.equal(st.afterClosure, undefined);
+  // The evening before, a weekday closure lies ahead, so the status names the date.
+  const eve = sessionNow('NSE', regularOpen + 7 * 3600e3);
+  assert.equal(eve.opensDate, '2026-12-28');
+  assert.equal(eve.afterClosure, true);
+  assert.equal(eve.opensDay, null);
+  assert.equal(barCloseIn('NSE', 300, holiday / 1000), null);
+  // BSE publishes the same calendar; exchanges without one keep their weekday hours.
+  assert.equal(sessionNow('BSE', holiday).holiday, 'Christmas');
+  assert.equal(sessionNow('LSE', Date.parse('2026-12-24T17:00:00Z')).afterClosure, undefined);
+  assert.equal(sessionNow('NSE', Date.parse('2026-01-15T12:00:00+05:30')).open, false);
+});
+
+test('NSE and BSE open for published special Sunday sessions', () => {
+  const before = Date.parse('2026-11-08T14:19:59+05:30');
+  const start = before + 1000;
+  const end = Date.parse('2026-11-08T15:30:00+05:30');
+  assert.equal(sessionNow('NSE', before).open, false);
+  assert.equal(sessionNow('NSE', before).opens, '14:20');
+  assert.equal(sessionNow('NSE', start).open, true);
+  assert.equal(sessionNow('NSE', start).closes, '15:30');
+  assert.equal(sessionNow('BSE', start).open, true);
+  assert.equal(sessionNow('LSE', start).open, false);
+  assert.equal(sessionNow('NSE', end).open, false);
+  assert.equal(sessionNow('NSE', end).opensDate, '2026-11-09');
+  assert.equal(sessionNow('NSE', Date.parse('2026-02-01T12:00:00+05:30')).open, true);
+  assert.equal(barCloseIn('NSE', 3600, start / 1000), 3600);
+  assert.equal(barCloseIn('NSE', 86400, start / 1000), 70 * 60);
+  assert.equal(barCloseIn('NSE', 300, end / 1000), null);
+  assert.equal(sessionBucket('NSE', start / 1000 + 900, 3600), start / 1000);
+});
+
+test('a year past the published calendar falls back to regular hours', () => {
+  const during = Date.parse('2027-01-04T12:00:00+05:30');
+  assert.equal(sessionNow('NSE', during).open, true);
+  assert.equal(sessionNow('NSE', during).unverifiedYear, 2027);
+  const after = Date.parse('2026-12-31T17:00:00+05:30');
+  assert.equal(sessionNow('NSE', after).opensDate, '2027-01-01');
+  assert.equal(sessionNow('NSE', after).unverifiedYear, 2027);
+});
+
+test('closed markets name the weekday as before when no closure lies ahead', () => {
+  const fri = sessionNow('US', Date.parse('2026-12-04T22:00:00Z'));
+  assert.equal(fri.opensDay, 'Monday');
+  assert.equal(fri.opensDate, '2026-12-07');
+  assert.equal(sessionNow('US', Date.parse('2026-12-06T12:00:00Z')).opensDay, null); // Sunday: tomorrow
+  assert.equal(sessionNow('US', Date.parse('2026-12-08T22:00:00Z')).opensDay, null); // Tuesday night
+  assert.equal(sessionNow('US', Date.parse('2026-12-05T12:00:00Z'), true).opens, '04:00');
 });
