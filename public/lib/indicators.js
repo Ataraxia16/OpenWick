@@ -265,6 +265,17 @@ export function lowest(src, n) {
   return out;
 }
 
+export function ulcerIndex(src, n) {
+  const high = highest(src, n);
+  const ddSq = src.map((v, i) => {
+    const h = high[i];
+    if (!Number.isFinite(v) || !Number.isFinite(h)) return N;
+    const dd = h === 0 ? 0 : (100 * (v - h)) / h;
+    return dd * dd;
+  });
+  return sma(ddSq, n).map((v) => (Number.isFinite(v) ? Math.sqrt(Math.max(0, v)) : N));
+}
+
 // Offset (0 or negative) of the highest/lowest value within the last n bars, like ta.highestbars.
 function extremeBars(src, n, cmp) {
   const out = new Array(src.length).fill(N);
@@ -1258,6 +1269,15 @@ export const INDICATORS = [
         );
       return { value: up.map((u, i) => (100 * u) / (u + down[i])) };
     },
+  },
+  {
+    id: "ui",
+    name: "Ulcer Index",
+    group: "Volatility",
+    overlay: false,
+    inputs: [len(14)],
+    outputs: [line("value", "Ulcer Index", "#2962ff")],
+    calc: (bars, p) => ({ value: ulcerIndex(source(bars, "close"), p.length) }),
   },
   {
     id: "rsi",

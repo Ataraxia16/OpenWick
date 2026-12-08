@@ -173,3 +173,29 @@ test('RSI Candle Colours: each candle takes the colour of the RSI zone it closed
   const ok = { name: 'Up red', outputs: [{ key: 'value' }], calc: (b) => ({ value: b.map((x) => x.close), barColors: b.map((x) => (x.close > x.open ? '#f00' : null)) }) };
   assert.deepEqual(I.indicatorProblems(ok), []);
 });
+
+test('Ulcer Index matches the hand-worked drawdown RMS and stays 0 on a rising series', () => {
+  const mk = (cs) => cs.map((c, i) => ({ time: 1700000000 + i * 86400, open: c, high: c, low: c, close: c, volume: 1 }));
+  const def = I.BY_ID.ui;
+  assert.equal(def.name, 'Ulcer Index');
+  assert.equal(def.overlay, false);
+  assert.deepEqual(def.inputs.map((inp) => [inp.key, inp.default]), [['length', 14]]);
+  assert.equal(def.outputs.length, 1);
+
+  // Hand-worked series with length = 3:
+  //   closes:     [100, 90, 80, 100, 95, 100]
+  //   3-bar high: [NaN, NaN, 100, 100, 100, 100]
+  //   drawdown %: [NaN, NaN, -20, 0, -5, 0]
+  //   dd^2:       [NaN, NaN, 400, 0, 25, 0]
+  //   UI(3):      [NaN, NaN, NaN, NaN, sqrt(425/3), sqrt(25/3)]
+  const sample = mk([100, 90, 80, 100, 95, 100]);
+  const ui = I.compute('ui', sample, { length: 3 }).value;
+  for (let i = 0; i < 4; i++) assert.ok(Number.isNaN(ui[i]), `bar ${i} should be NaN`);
+  assert.ok(near(ui[4], Math.sqrt(425 / 3)), `bar 4: ${ui[4]}`);
+  assert.ok(near(ui[5], Math.sqrt(25 / 3)), `bar 5: ${ui[5]}`);
+
+  const rising = mk([10, 12, 15, 18, 20, 25]);
+  const risingUi = I.compute('ui', rising, { length: 3 }).value;
+  assert.equal(risingUi[4], 0);
+  assert.equal(risingUi[5], 0);
+});

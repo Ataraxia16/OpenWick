@@ -53,7 +53,7 @@ Apri il file ed è fatta. Non servono permessi di amministratore e **si aggiorna
 
 ## Cosa puoi fare
 
-**Metti in grafico qualsiasi cosa.** Azioni, indici, cripto e valute, su qualsiasi timeframe. 92 indicatori senza limite per grafico, 25 strumenti di disegno, fino a 16 grafici insieme e il replay delle barre per esercitarti.
+**Metti in grafico qualsiasi cosa.** Azioni, indici, cripto e valute, su qualsiasi timeframe. 93 indicatori senza limite per grafico, 25 strumenti di disegno, fino a 16 grafici insieme e il replay delle barre per esercitarti.
 
 **Trova opportunità.** Uno screener con filtri pronti, una heatmap per ogni mercato, i maggiori movimenti del giorno e una pagina per ogni azienda con i suoi dati finanziari.
 

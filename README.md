@@ -51,7 +51,7 @@ Open the file and you're done. It needs no admin rights, and **it updates itself
 
 ## What you can do
 
-**Chart anything.** Stocks, indices, crypto and forex, on any timeframe. 92 indicators with no limit per chart, 25 drawing tools, up to 16 charts at once, and bar replay to practise.
+**Chart anything.** Stocks, indices, crypto and forex, on any timeframe. 93 indicators with no limit per chart, 25 drawing tools, up to 16 charts at once, and bar replay to practise.
 
 **Find opportunities.** A screener with ready-made screens, a heatmap of each market, today's biggest movers, and a page for every company with its financials.
 

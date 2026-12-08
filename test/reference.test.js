@@ -787,6 +787,14 @@ const REF = {
         EMA(C, n),
       ]),
     ),
+  ui: () => {
+    const h = HIGHEST(C, 14);
+    const ddSq = C.map((c, i) => {
+      const dd = (100 * (c - h[i])) / h[i];
+      return dd * dd;
+    });
+    return { value: SMA(ddSq, 14).map((v) => Math.sqrt(v)) };
+  },
 };
 
 test("the reference covers every built-in indicator", () => {

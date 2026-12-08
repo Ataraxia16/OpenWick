@@ -53,7 +53,7 @@ Abra o arquivo e pronto. Não precisa de permissão de administrador e **se atua
 
 ## O que você pode fazer
 
-**Faça o gráfico de qualquer coisa.** Ações, índices, criptomoedas e câmbio, em qualquer tempo gráfico. 92 indicadores sem limite por gráfico, 25 ferramentas de desenho, até 16 gráficos ao mesmo tempo e replay de barras para praticar.
+**Faça o gráfico de qualquer coisa.** Ações, índices, criptomoedas e câmbio, em qualquer tempo gráfico. 93 indicadores sem limite por gráfico, 25 ferramentas de desenho, até 16 gráficos ao mesmo tempo e replay de barras para praticar.
 
 **Encontre oportunidades.** Um screener com filtros prontos, um mapa de calor de cada mercado, as maiores altas e baixas do dia e uma página para cada empresa com seus dados financeiros.
 

@@ -53,7 +53,7 @@ Ouvrez le fichier, c'est tout. Aucun droit d'administrateur n'est nécessaire, e
 
 ## Ce que vous pouvez faire
 
-**Tout mettre en graphique.** Actions, indices, cryptos et devises, sur n'importe quelle unité de temps. 92 indicateurs sans limite par graphique, 25 outils de dessin, jusqu'à 16 graphiques à la fois et le replay des barres pour s'entraîner.
+**Tout mettre en graphique.** Actions, indices, cryptos et devises, sur n'importe quelle unité de temps. 93 indicateurs sans limite par graphique, 25 outils de dessin, jusqu'à 16 graphiques à la fois et le replay des barres pour s'entraîner.
 
 **Trouver des opportunités.** Un screener avec des filtres prêts à l'emploi, une carte de chaleur pour chaque marché, les plus fortes variations du jour et une page pour chaque entreprise avec ses données financières.
 

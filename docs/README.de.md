@@ -53,7 +53,7 @@ Datei öffnen, fertig. Es braucht keine Administratorrechte, und es **aktualisie
 
 ## Was du damit machen kannst
 
-**Alles charten.** Aktien, Indizes, Krypto und Devisen, in jedem Zeitrahmen. 92 Indikatoren ohne Limit pro Chart, 25 Zeichenwerkzeuge, bis zu 16 Charts gleichzeitig und Kerzen-Replay zum Üben.
+**Alles charten.** Aktien, Indizes, Krypto und Devisen, in jedem Zeitrahmen. 93 Indikatoren ohne Limit pro Chart, 25 Zeichenwerkzeuge, bis zu 16 Charts gleichzeitig und Kerzen-Replay zum Üben.
 
 **Chancen finden.** Ein Screener mit fertigen Screens, eine Heatmap für jeden Markt, die größten Bewegungen des Tages und eine Seite für jedes Unternehmen mit seinen Finanzdaten.
 
