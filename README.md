@@ -15,6 +15,7 @@
 </p>
 
 <p align="center">
+  <a href="https://openwick.netlify.app/demo/"><b>Try the journal (no install)</b></a> ·
   <a href="https://openwick.netlify.app/download"><b>Download</b></a> ·
   <a href="https://openwick.netlify.app">Website</a>
 </p>
@@ -30,6 +31,12 @@ OpenWick is a charting app for traders and investors. It works for the **US, UK,
 - **Free.** No account, no subscription, no ads.
 - **Yours.** It runs on your computer. Your watchlists, drawings and trades never leave it.
 - **Open.** Every line of code is here, under the MIT licence.
+
+## Try the trade journal
+
+[Open the browser demo](https://openwick.netlify.app/demo/) and pick one of the 30 sample trades. See the entry and exit on the chart, then replay the trade one bar at a time.
+
+In the desktop app, open **Journal** and import your own Zerodha tradebook or a supported broker CSV. Tag mistakes as you review trades, then use the mistake breakdown to see which patterns cost you most. Your trade file stays on your computer.
 
 ## Download
 
@@ -79,7 +86,7 @@ There's no OpenWick account and no OpenWick server. Prices and news come from fr
 ## Good to know
 
 - Alerts only run while OpenWick is open.
-- Market holidays aren't known yet, so on a holiday a market shows as open.
+- NSE market status includes the bundled 2026 holiday and special-session calendar. For unverified years, the app uses regular hours and warns that holiday data is missing. Other markets use their regular schedules.
 - No phone app or cloud sync, yet.
 - Nothing in OpenWick is investment advice.
 

@@ -2125,7 +2125,7 @@ class App {
       <div class="mk-h">${loc("Markets")}</div>${PICKS.map((c) => row(placeName(c), loc(EXCHANGES[c.ex].name), exchangeStatus(c.ex), c.ex === mine.ex)).join("")}
       ${row(loc("Crypto"), loc("Every exchange"), { open: true, text: loc("Open 24/7") })}
       ${row(loc("Forex"), loc("Currencies and gold"), { open: fx, text: fx ? loc("Open · closes Friday 22:00 UTC") : loc("Closed · opens Sunday 22:00 UTC") })}
-      <div class="mk-foot">${esc(loc("Times are each exchange's regular session; public holidays aren't shown."))}${this.health?.title ? `<br>${loc("Data: {status}", { status: esc(this.health.title) })}` : ""}</div>`;
+      <div class="mk-foot">${esc(loc("NSE includes published holidays and special sessions. Other exchanges show regular hours only."))}${this.health?.title ? `<br>${loc("Data: {status}", { status: esc(this.health.title) })}` : ""}</div>`;
     document.body.append(m);
     const r = $("#mktBtn").getBoundingClientRect();
     m.style.top = `${r.bottom + 6}px`;

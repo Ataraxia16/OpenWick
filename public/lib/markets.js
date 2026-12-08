@@ -5,11 +5,12 @@
 // midnight, Monday to Friday) and currency. Charts read the exchange from the symbol itself, so a
 // Japanese stock shows Tokyo hours whatever country is selected.
 //
-// Holidays aren't listed here: on a holiday the chart's countdown still runs, but live refresh
-// slows down by itself when no new candles arrive (chart.js), and Yahoo simply sends no new bars.
+// NSE has a bundled holiday and special-session calendar. Other exchanges use scheduled hours.
+import { HOLIDAY_YEARS, NSE_HOLIDAYS, NSE_SPECIAL_SESSIONS } from "./nse-schedule.js";
 
 export const EXCHANGES = {
   NSE: { name: "NSE", tz: "Asia/Kolkata", tzLabel: "IST", sessions: [[555, 930]], cur: "INR" },
+  BSE: { name: "BSE", tz: "Asia/Kolkata", tzLabel: "IST", sessions: [[555, 930]], cur: "INR" },
   US: { name: "NYSE / Nasdaq", tz: "America/New_York", tzLabel: "New York", sessions: [[570, 960]], cur: "USD" },
   // The London Stock Exchange: Yahoo quotes its shares in pence (GBp), indices in points.
   LSE: { name: "London Stock Exchange", tz: "Europe/London", tzLabel: "London", sessions: [[480, 990]], cur: "GBP", pence: true },
@@ -20,13 +21,14 @@ export const EXCHANGES = {
 
 // Indices outside India, by Yahoo code. Any other "^" code is an Indian index.
 const INDEX_EXCHANGE = {
+  "^BSESN": "BSE",
   "^GSPC": "US", "^IXIC": "US", "^NDX": "US", "^DJI": "US", "^RUT": "US", "^VIX": "US",
   "^FTSE": "LSE", "^FTMC": "LSE", "^FTAS": "LSE",
   "^N225": "TSE",
   "^GDAXI": "XETRA", "^MDAXI": "XETRA", "^SDAXI": "XETRA", "^TECDAX": "XETRA",
   "^HSI": "HKEX", "^HSCE": "HKEX", "HSTECH.HK": "HKEX",
 };
-const SUFFIX_EXCHANGE = { NS: "NSE", BO: "NSE", L: "LSE", IL: "LSE", T: "TSE", DE: "XETRA", F: "XETRA", HK: "HKEX" };
+const SUFFIX_EXCHANGE = { NS: "NSE", BO: "BSE", L: "LSE", IL: "LSE", T: "TSE", DE: "XETRA", F: "XETRA", HK: "HKEX" };
 
 // The countries the picker offers. `list` is the main stock list behind Markets, Screener and
 // Heatmap; `id(s)` turns a list symbol into the app's symbol id.
@@ -64,6 +66,7 @@ export function exchangeOf(id) {
 // The country a symbol belongs to (for its page, news and currency), or null.
 export function countryOf(id) {
   const ex = exchangeOf(id);
+  if (ex === "BSE") return countryByCode.IN;
   if (ex) return COUNTRIES.find((c) => c.ex === ex) || null;
   const e = String(id).split(":")[0];
   return ["BINANCE", "COINBASE", "KRAKEN", "BYBIT", "BLOFIN"].includes(e) ? countryByCode.CRYPTO : null;
@@ -79,12 +82,13 @@ export function localTime(tz, ms = Date.now()) {
     fmts.set(tz, f);
   }
   const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  const date = `${p.year}-${p.month.padStart(2, "0")}-${p.day.padStart(2, "0")}`;
   const h = Number(p.hour) % 24, m = Number(p.minute), s = Number(p.second);
   const wall = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), h, m, s);
   const offset = Math.round((wall - Math.floor(ms / 1000) * 1000) / 1000);
-  return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday), mins: h * 60 + m, secs: h * 3600 + m * 60 + s, offset };
+  return { date, day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday), mins: h * 60 + m, secs: h * 3600 + m * 60 + s, offset };
 }
-const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+export const hhmm = (mins) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
 export const hoursText = (key) => {
   const e = EXCHANGES[key];
   return e ? `${hhmm(e.sessions[0][0])}–${hhmm(e.sessions.at(-1)[1])} ${e.tzLabel === "IST" ? "IST" : `${e.tzLabel} time`}` : "";
@@ -97,6 +101,16 @@ export const hoursText = (key) => {
 // as Yahoo's own extended bars do. Other exchanges have no extended sessions here.
 export const EXTENDED = { US: { sessions: [[240, 570], [570, 960], [960, 1200]], regular: [570, 960] } };
 export const sessionsOf = (key, ext = false) => (ext && EXTENDED[key]?.sessions) || EXCHANGES[key]?.sessions || null;
+
+function sessionsOn(key, { date, day }, ext = false) {
+  if (key === "NSE") {
+    if (NSE_SPECIAL_SESSIONS[date]) return NSE_SPECIAL_SESSIONS[date];
+    if (NSE_HOLIDAYS[date]) return [];
+  }
+  return day >= 1 && day <= 5 ? sessionsOf(key, ext) : [];
+}
+const dayMs = 86400e3;
+const calendarKnown = (key, date) => key !== "NSE" || HOLIDAY_YEARS.includes(Number(date.slice(0, 4)));
 // Whether a symbol can show extended hours: US stocks and funds, not indices (they have none).
 export function extendedOk(id) {
   if (exchangeOf(id) !== "US") return false;
@@ -139,8 +153,10 @@ export function sessionPhase(key, t) {
 // its session (a time after the last session, such as the closing print at 16:00 on a
 // regular-hours chart, goes in the bar before it).
 export function sessionBucket(key, t, tfSec, ext = false) {
-  const segs = sessionsOf(key, ext), e = EXCHANGES[key];
-  if (!segs || !e) return Math.floor(t / tfSec) * tfSec;
+  const e = EXCHANGES[key];
+  if (!e) return Math.floor(t / tfSec) * tfSec;
+  const local = key === "NSE" ? new Date((t + offsetOn(e.tz, t)) * 1000) : null;
+  const segs = local ? sessionsOn(key, { date: local.toISOString().slice(0, 10), day: local.getUTCDay() }, ext) : sessionsOf(key, ext);
   const secs = localSecs(e.tz, t);
   let seg = null;
   for (const sg of segs) if (secs >= sg[0] * 60) seg = sg;
@@ -151,20 +167,33 @@ export function sessionBucket(key, t, tfSec, ext = false) {
   return t - into + Math.floor(Math.min(into, last) / tfSec) * tfSec;
 }
 
-// Whether the exchange is trading now (weekday sessions only), with when the current session ends
+// Whether the exchange is trading now, with when the current session ends
 // and, when closed, when it opens next (local "HH:MM" and the weekday it falls on). With `ext`,
 // the extended sessions count as open too.
 export function sessionNow(key, ms = Date.now(), ext = false) {
   const e = EXCHANGES[key];
   if (!e) return { open: true };
-  const sessions = sessionsOf(key, ext);
   const t = localTime(e.tz, ms);
-  const weekday = t.day >= 1 && t.day <= 5;
-  for (const [a, b] of sessions) if (weekday && t.mins >= a && t.mins < b) return { open: true, closes: hhmm(sessions.at(-1)[1]), closesIn: (b * 60 - t.secs), tzLabel: e.tzLabel };
-  // Closed: the next session start (later today, after lunch, or the next weekday).
-  const later = weekday ? sessions.find(([a]) => t.mins < a) : null;
-  const nextDay = later ? null : t.day === 5 ? "Monday" : t.day === 6 ? "Monday" : null;
-  return { open: false, opens: hhmm((later || sessions[0])[0]), opensDay: nextDay, tzLabel: e.tzLabel, lunch: !!(later && later !== sessions[0]) };
+  const sessions = sessionsOn(key, t, ext);
+  const holiday = key === "NSE" ? NSE_HOLIDAYS[t.date] : undefined;
+  const context = calendarKnown(key, t.date) ? {} : { unverifiedYear: Number(t.date.slice(0, 4)) };
+  for (const [a, b] of sessions) if (t.mins >= a && t.mins < b) return { open: true, closes: hhmm(sessions.at(-1)[1]), closesIn: (b * 60 - t.secs), tzLabel: e.tzLabel, ...context };
+  const later = sessions.find(([a]) => t.mins < a);
+  if (later) return { open: false, opens: hhmm(later[0]), opensDay: null, tzLabel: e.tzLabel, lunch: later !== sessions[0], ...context };
+  if (key === "NSE") {
+    // Advance by calendar dates, not durations from the caller's machine time zone.
+    for (let next = Date.parse(t.date) + dayMs; ; next += dayMs) {
+      const d = new Date(next), date = d.toISOString().slice(0, 10);
+      const nextSessions = sessionsOn(key, { date, day: d.getUTCDay() }, ext);
+      if (nextSessions.length) return {
+        open: false, opens: hhmm(nextSessions[0][0]), opensDate: date, tzLabel: e.tzLabel, lunch: false,
+        ...(holiday ? { holiday } : {}), ...context,
+        ...(calendarKnown(key, date) ? {} : { unverifiedYear: Number(date.slice(0, 4)) }),
+      };
+    }
+  }
+  const nextDay = t.day === 5 || t.day === 6 ? "Monday" : null;
+  return { open: false, opens: hhmm(sessionsOf(key, ext)[0][0]), opensDay: nextDay, tzLabel: e.tzLabel, lunch: false };
 }
 
 // Seconds until the current bar closes, or null when the market is shut (or the bar is longer than
@@ -173,9 +202,8 @@ export function barCloseIn(key, tfSec, nowSec = Date.now() / 1000, ext = false) 
   const e = EXCHANGES[key];
   if (!e || !tfSec || tfSec > 86400) return null;
   const t = localTime(e.tz, nowSec * 1000);
-  if (t.day < 1 || t.day > 5) return null;
   // A daily bar keeps to the regular session; intraday bars count the extended ones when shown.
-  const sessions = tfSec >= 86400 ? e.sessions : sessionsOf(key, ext);
+  const sessions = sessionsOn(key, t, tfSec < 86400 && ext);
   const seg = sessions.find(([a, b]) => t.mins >= a && t.mins < b);
   if (!seg) return null;
   const now = t.secs + (nowSec % 1);

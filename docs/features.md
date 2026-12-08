@@ -84,6 +84,8 @@ Every country gets the same pages: movers and breadth, the screener with company
 
 All free and public, with automatic fallbacks:
 
+The chart legend shows the provider and whether its feed is live, delayed, stale, or of unknown timing. When there is a timestamp from the provider for the displayed feed, it is shown in local time. A successful refresh or a candle's opening time is not a quote timestamp. The label is hidden during replay.
+
 | Market | Sources | Limits |
 |---|---|---|
 | Indian stocks (NSE, BSE) | Yahoo (type `RELIANCE` or `NSE:TCS`; `RELIANCE.BO` for the BSE listing) | Delayed. While NSE is open, charts refresh every 2.5 seconds and build the current candle from minute data, so intraday charts move with the market. Up to 20 years of daily history, loaded 240 bars first and the rest behind it so charts open quickly on a slow connection |

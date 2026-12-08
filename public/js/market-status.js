@@ -1,9 +1,9 @@
 // Is a symbol's market open right now? Used by the chart's top-bar dot (green open, red closed),
 // its markets menu and the watchlist's details card. Stocks and indices follow their exchange's
 // hours (Tokyo's and Hong Kong's lunch breaks included); crypto never closes; forex trades from
-// Sunday 22:00 to Friday 22:00 UTC. Public holidays aren't known, so a holiday shows as open.
+// Sunday 22:00 to Friday 22:00 UTC. NSE uses the bundled calendar where available.
 import { exchange } from "./api.js";
-import { loc, locx } from "./i18n.js";
+import { lang, loc, locx } from "./i18n.js";
 import { EXCHANGES, exchangeOf, sessionNow } from "../lib/markets.js";
 
 const CRYPTO_EX = ["BINANCE", "COINBASE", "KRAKEN", "BYBIT", "BLOFIN"];
@@ -21,12 +21,18 @@ export const PLACE_TEXT = [locx("New York"), locx("London"), locx("Tokyo"), locx
 export const tzText = (label) => (label === "IST" ? "IST" : loc("{city} time", { city: loc(label) }));
 
 // One exchange (a key of EXCHANGES): { open, text }.
-export function exchangeStatus(ex) {
-  const st = sessionNow(ex);
+const dateFormat = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeZone: "UTC" });
+// The date is a local exchange date. Formatting it in UTC prevents shifting it a day on the viewer's machine.
+export function exchangeStatus(ex, now = Date.now()) {
+  const st = sessionNow(ex, now);
   const tz = tzText(st.tzLabel);
-  if (st.open) return { open: true, text: loc("Open · closes {time} {tz}", { time: st.closes, tz }) };
+  const withCalendar = (text) => st.unverifiedYear
+    ? `${text} · ${loc("Holiday calendar unavailable for {year}", { year: st.unverifiedYear })}`
+    : text;
+  if (st.open) return { open: true, text: withCalendar(loc("Open · closes {time} {tz}", { time: st.closes, tz })) };
   if (st.lunch) return { open: false, text: loc("Lunch break · reopens {time} {tz}", { time: st.opens, tz }) };
-  return { open: false, text: loc(st.opensDay ? "Closed · opens {time} {tz} Monday" : "Closed · opens {time} {tz}", { time: st.opens, tz }) };
+  const next = st.opensDate ? `${tz} · ${dateFormat.format(new Date(st.opensDate))}` : tz;
+  return { open: false, text: withCalendar(loc(st.opensDay ? "Closed · opens {time} {tz} Monday" : "Closed · opens {time} {tz}", { time: st.opens, tz: next })) };
 }
 
 // A symbol's market: { open (true, false, or null when unknown), market, text }.
