@@ -1820,5 +1820,11 @@ export default {
   "Show in the header": "Afficher dans la barre du haut",
   "Remove from the header": "Retirer de la barre du haut",
   "Star OpenWick on GitHub": "Mettre une étoile à OpenWick sur GitHub",
+  "Live feed": "Données en direct",
+  "Delayed feed": "Données différées",
+  "Stale feed": "Données périmées",
+  "Feed timing unknown": "Fraîcheur des données inconnue",
+  "No quote timestamp": "Heure de cotation indisponible",
   "Closed · opens {time} {tz} on {date}": "Fermé · ouvre le {date} à {time} {tz}",
+  "Data source and delay": "Source des données et délai",
 };

@@ -1820,5 +1820,11 @@ export default {
   "Show in the header": "在顶部栏显示",
   "Remove from the header": "从顶部栏移除",
   "Star OpenWick on GitHub": "在 GitHub 上为 OpenWick 加星",
+  "Live feed": "实时行情",
+  "Delayed feed": "延迟行情",
+  "Stale feed": "行情已过期",
+  "Feed timing unknown": "行情时效未知",
+  "No quote timestamp": "无报价时间",
   "Closed · opens {time} {tz} on {date}": "休市 · {date} {time} {tz} 开盘",
+  "Data source and delay": "数据来源和延迟",
 };

@@ -1820,5 +1820,11 @@ export default {
   "Show in the header": "ヘッダーに表示",
   "Remove from the header": "ヘッダーから外す",
   "Star OpenWick on GitHub": "GitHub で OpenWick にスターを付ける",
+  "Live feed": "リアルタイム配信",
+  "Delayed feed": "遅延配信",
+  "Stale feed": "古い配信データ",
+  "Feed timing unknown": "配信の遅延状況は不明",
+  "No quote timestamp": "価格の時刻なし",
   "Closed · opens {time} {tz} on {date}": "休場 · {date} {time}（{tz}）に開始",
+  "Data source and delay": "データの提供元と遅延",
 };

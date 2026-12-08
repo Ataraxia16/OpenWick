@@ -1820,5 +1820,11 @@ export default {
   "Show in the header": "상단 바에 표시",
   "Remove from the header": "상단 바에서 제거",
   "Star OpenWick on GitHub": "GitHub에서 OpenWick에 별표 주기",
+  "Live feed": "실시간 시세",
+  "Delayed feed": "지연 시세",
+  "Stale feed": "오래된 시세",
+  "Feed timing unknown": "시세 지연 여부 알 수 없음",
+  "No quote timestamp": "시세 시간 없음",
   "Closed · opens {time} {tz} on {date}": "휴장 · {date} {time} {tz} 개장",
+  "Data source and delay": "데이터 출처와 지연",
 };

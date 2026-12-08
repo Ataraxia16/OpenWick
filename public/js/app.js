@@ -1466,7 +1466,7 @@ class App {
     const before = structuredClone(this.settings);
     const DEFAULTS = {
       body: true, border: false, wick: true, bodyUp: null, bodyDown: null, borderUp: null, borderDown: null, wickUp: null, wickDown: null,
-      legendOhlc: true, legendChange: true, legendIndValues: true, legendIndArgs: true,
+      legendOhlc: true, legendChange: true, legendQuote: false, legendIndValues: true, legendIndArgs: true,
       priceLine: true, priceLabel: true, countdown: true, utc: false, daySeparators: false,
       grid: "both", highLow: true, scalePriceOnly: true, nseHours: false, syncCrosshair: false, corpActions: true, journalMarks: true,
       bars: 3000, stayInDrawMode: false,
@@ -1568,7 +1568,7 @@ class App {
         row(check("border", loc("Borders")), color("borderUp", "--candle-up", up) + color("borderDown", "--candle-down", down)) +
         row(check("wick", loc("Wick")), color("wickUp", "--wick-up", up) + color("wickDown", "--wick-down", down)) +
         note(esc(loc("Colours apply to candles, hollow candles and bars. Colours you don't change here follow the theme (Appearance), which also sets the line chart colour."))),
-      status: head(loc("Symbol")) + row(check("legendOhlc", loc("OHLC values")), "") + row(check("legendChange", loc("Bar change values")), "") +
+      status: head(loc("Symbol")) + row(check("legendOhlc", loc("OHLC values")), "") + row(check("legendChange", loc("Bar change values")), "") + row(check("legendQuote", loc("Data source and delay")), "") +
         head(loc("Indicators")) + row(check("legendIndArgs", loc("Arguments")), "") + row(check("legendIndValues", loc("Values")), ""),
       scales: head(loc("Price scale")) + row(check("priceLine", loc("Last price line")), "") + row(check("priceLabel", loc("Last price label")), "") + row(check("countdown", loc("Countdown to bar close (under the last price label; also the clock below the price scale)")), "") + row(check("highLow", loc("High and low price labels (bars in view)")), "") + row(check("scalePriceOnly", loc("Scale price chart only (lines on the price chart don't stretch it)")), "") +
         head(loc("Time scale")) + row(span(loc("Time zone")), select("utc", [["false", loc("My local time")], ["true", "UTC"]])) +

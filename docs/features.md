@@ -84,6 +84,8 @@ Every country gets the same pages: movers and breadth, the screener with company
 
 All free and public, with automatic fallbacks:
 
+Settings → Status line → Data source and delay adds a line under the chart's symbol: the provider, whether its feed is live, delayed, stale or of unknown timing, and the provider's own quote time in local time when it sends one (never the time of a refresh or a candle's open). It's off by default and hidden during replay.
+
 | Market | Sources | Limits |
 |---|---|---|
 | Indian stocks (NSE, BSE) | Yahoo (type `RELIANCE` or `NSE:TCS`; `RELIANCE.BO` for the BSE listing) | Delayed. While NSE is open, charts refresh every 2.5 seconds and build the current candle from minute data, so intraday charts move with the market. Up to 20 years of daily history, loaded 240 bars first and the rest behind it so charts open quickly on a slow connection |

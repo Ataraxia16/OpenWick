@@ -23,8 +23,9 @@ import { StdDevChannel } from "./std-channel.js";
 import { askText } from "./dialog.js";
 import { openChartMenu, closeChartMenu } from "./chart-menu.js";
 import { exchangeOf, sessionNow, barCloseIn as sessionBarCloseIn, extendedOk, dayShift, sessionPhase } from "../lib/markets.js";
+import { quoteFreshness, quoteTime } from "../lib/quote-freshness.js";
 import { journalMarkers } from "./journal-marks.js";
-import { loc, locx } from "./i18n.js";
+import { lang, loc, locx } from "./i18n.js";
 
 const LW = window.LightweightCharts;
 
@@ -480,6 +481,8 @@ export class ChartPane {
   async load({ keepView = false } = {}) {
     const token = (this.loadToken = {});
     this.stopLive();
+    this.quote = null;
+    this.refreshQuoteBadge();
     this.clearMeasure();
     this.showMsg(loc("Loading {symbol}…", { symbol: ticker(this.cfg.symbol) }));
     this.moreLoading = null;
@@ -492,6 +495,7 @@ export class ChartPane {
       if (token !== this.loadToken) return;
       this.cfg.symbol = r.symbol;
       this.provider = r.provider;
+      this.quote = { ...r.quote, source: r.provider, stale: !!r.stale };
       this.extBars = !!r.ext; // the bars include pre-market and after hours (sessions.js shades them)
       this.notes = r.notes || [];
       this.events = r.events || [];
@@ -530,9 +534,17 @@ export class ChartPane {
       const prev = ts.getVisibleLogicalRange();
       const atEnd = prev && this.shown.length && prev.to >= this.shown.length - 3;
       const before = this.shown.length;
-      // Keep any newer bars the live updates added meanwhile.
+      // The history response may have started before a live tick. Keep that tick's bar and
+      // freshness metadata when the response finishes at (or before) the current last bar.
       const newest = r.candles.at(-1)?.time ?? 0;
-      this.bars = [...r.candles, ...this.bars.filter((b) => b.time > newest)];
+      const current = this.bars.at(-1);
+      if (current && newest === current.time) {
+        this.bars = [...r.candles.slice(0, -1), current];
+      } else {
+        this.bars = [...r.candles, ...this.bars.filter((b) => b.time > newest)];
+        if (!current || newest > current.time)
+          this.quote = { ...r.quote, source: r.provider, stale: !!r.stale };
+      }
       if (r.events) this.events = r.events;
       this.render(false);
       const added = this.shown.length - before;
@@ -966,7 +978,9 @@ export class ChartPane {
     const stl = this.app.settings;
     if (b && (stl.legendOhlc !== false || stl.legendChange !== false))
       html += `<span class="ohlc ${cls}">${stl.legendOhlc !== false ? `<span><b>O</b>${fmtPrice(b.open)}</span><span><b>H</b>${fmtPrice(b.high)}</span><span><b>L</b>${fmtPrice(b.low)}</span><span><b>C</b>${fmtPrice(b.close)}</span>` : ""}${stl.legendChange !== false ? `<span>${fmtPct(chg)}</span>` : ""}</span>`;
-    html += "</div>";
+    // Settings → Status line → Data source and delay: off unless turned on.
+    const quote = this.quoteBadgeText();
+    html += `</div><div class="row lg-quote"${quote ? "" : " hidden"}>${quote}</div>`;
     // The arrow under the symbol folds the indicator and compare rows away (for every chart), so
     // their names don't sit over the candles; folded, it shows how many there are.
     const extras = this.cfg.compare.length + this.cfg.indicators.filter((x) => BY_ID[x.id]).length;
@@ -1704,10 +1718,38 @@ export class ChartPane {
     this.drawings.update();
   }
 
+  // "Yahoo · Delayed feed · Dec 8, 3:04:05 PM GMT+5:30": where the price comes from, how fresh it
+  // is, and the provider's own quote time (never the time of the refresh or a candle's open).
+  quoteBadgeText() {
+    if (this.app.settings.legendQuote !== true || this.replay || !this.shown.length || !this.quote) return "";
+    const { source, time } = this.quote;
+    const trading = this.quote.mode === "live" || exchangeOpen(this.cfg.symbol, this.extOn());
+    const freshness = quoteFreshness(this.quote, { trading });
+    const labels = {
+      live: loc("Live feed"),
+      delayed: loc("Delayed feed"),
+      stale: loc("Stale feed"),
+      unknown: loc("Feed timing unknown"),
+    };
+    const timestamp = quoteTime(time) && time <= Date.now() / 1000 + 30
+      ? new Date(time * 1000).toLocaleString(lang, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit", timeZoneName: "short" })
+      : loc("No quote timestamp");
+    return esc([source, labels[freshness], timestamp].filter(Boolean).join(" · "));
+  }
+
+  refreshQuoteBadge() {
+    const badge = this.legendEl.querySelector(".lg-quote");
+    if (!badge) return;
+    const html = this.quoteBadgeText();
+    badge.hidden = !html;
+    if (badge.innerHTML !== html) badge.innerHTML = html;
+  }
+
   // ---------- live updates ----------
   startLive() {
     this.stopLive();
     if (this.replay || !this.bars.length) return;
+    this.quoteTimer = setInterval(() => this.refreshQuoteBadge(), 15000);
     const ex = exchange(this.cfg.symbol);
     const wsTf = BINANCE_WS_TF[this.cfg.tf];
     if (ex === "BINANCE" && this.provider === "Binance" && wsTf)
@@ -1730,8 +1772,12 @@ export class ChartPane {
       this.app.setStatus("ok");
     };
     ws.onmessage = (m) => {
-      const k = JSON.parse(m.data).k;
-      if (k)
+      if (this.ws !== ws) return;
+      let event;
+      try { event = JSON.parse(m.data); } catch { return; }
+      const k = event.k;
+      if (k && k.t / 1000 >= this.bars.at(-1)?.time) {
+        this.quote = { source: this.provider, time: quoteTime(event.E / 1000), mode: "live" };
         this.merge([
           {
             time: k.t / 1000,
@@ -1742,10 +1788,16 @@ export class ChartPane {
             volume: +k.v,
           },
         ]);
+        this.refreshQuoteBadge();
+      }
     };
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
+      if (this.quote?.mode === "live") {
+        this.quote = { ...this.quote, stale: true };
+        this.refreshQuoteBadge();
+      }
       if (!opened) this.openSocket(sym, interval, hostIdx + 1, hosts);
       else this.liveTimer = setTimeout(() => this.startLive(), 3000);
     };
@@ -1775,12 +1827,23 @@ export class ChartPane {
       try {
         const r = await api.candles(this.cfg.symbol, this.cfg.tf, 5, this.extOn());
         if (this.liveTimer !== id) return; // the chart changed symbol or stopped meanwhile
-        this.pollFails = 0;
-        this.merge(r.candles);
+        this.pollFails = r.stale ? (this.pollFails || 0) + 1 : 0;
+        if (!r.stale && r.candles.at(-1)?.time >= this.bars.at(-1)?.time) {
+          this.quote = { ...r.quote, source: r.provider, stale: false };
+          this.merge(r.candles);
+        } else if (r.stale && this.quote) {
+          // Keep the displayed price's source and timestamp, not those of an older cache entry.
+          this.quote = { ...this.quote, stale: true };
+        }
       } catch {
+        if (this.liveTimer !== id) return;
         this.pollFails = (this.pollFails || 0) + 1;
+        if (this.quote) this.quote = { ...this.quote, stale: true };
       }
-      if (this.liveTimer === id) this.liveTimer = setTimeout(tick, this.pollDelay());
+      if (this.liveTimer === id) {
+        this.refreshQuoteBadge();
+        this.liveTimer = setTimeout(tick, this.pollDelay());
+      }
     };
     this.pollFails = 0;
     this.pollTick = tick;
@@ -1791,6 +1854,8 @@ export class ChartPane {
   stopLive() {
     clearTimeout(this.liveTimer);
     this.liveTimer = null;
+    clearInterval(this.quoteTimer);
+    this.quoteTimer = null;
     POLLING.delete(this);
     if (this.ws) {
       const ws = this.ws;
