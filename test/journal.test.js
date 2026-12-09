@@ -283,6 +283,22 @@ test("Binance trade history: pairs, UTC times, fees in the quote or the coin", (
   assert.equal(r.fills[1].fee, 0.91);
 });
 
+test("Bybit spot trade history: pairs, UTC times, fees in base or quote coin", () => {
+  const r = brokerFile("bybit", `Spot Pairs,Order Type,Direction,feeCoin,Filled Value,Filled Price,Filled Quantity,Fees,Transaction ID,Order No.,Timestamp (UTC)
+    BTCUSDT,Limit,BUY,BTC,900,90000,0.01,0.00001,tx-bybit-1,ord-1,2026-11-18 10:15:00
+    BTCUSDT,Market,SELL,USDT,910,91000,0.01,0.91,tx-bybit-2,ord-2,2026-11-18 14:00:00
+    ETH/USDC,Limit,BUY,USDC,600,3000,0.2,0.6,tx-bybit-3,ord-3,2026-11-19 08:30:00`);
+  assert.deepEqual(r.fills.map((f) => [f.sym, f.side, f.qty, f.price, f.cur, f.id]), [
+    ["BYBIT:BTCUSDT", 1, 0.01, 90000, "USD", "tx-bybit-1"],
+    ["BYBIT:BTCUSDT", -1, 0.01, 91000, "USD", "tx-bybit-2"],
+    ["BYBIT:ETHUSDC", 1, 0.2, 3000, "USD", "tx-bybit-3"],
+  ]);
+  assert.equal(r.fills[0].t, Date.UTC(2026, 10, 18, 10, 15) / 1000);
+  assert.ok(Math.abs(r.fills[0].fee - 0.9) < 1e-9);
+  assert.equal(r.fills[1].fee, 0.91);
+  assert.equal(r.fills[2].fee, 0.6);
+});
+
 test("Coinbase transaction history: buys and sells only", () => {
   const r = brokerFile("coinbase", `You can use this transaction report to inform your likely tax obligations.
     ID,Timestamp,Transaction Type,Asset,Quantity Transacted,Price Currency,Price at Transaction,Subtotal,Total (inclusive of fees and/or spread),Fees and/or Spread,Notes

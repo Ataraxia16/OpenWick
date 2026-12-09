@@ -467,7 +467,7 @@ export default {
   "open": "abierta",
   "Console → Reports → Tradebook → Equity, or F&amp;O. Pick dates from your first trade, then Download (CSV or Excel).": "Console → Reports → Tradebook → Equity, o F&amp;O. Elige las fechas desde tu primera operación y luego Download (CSV o Excel).",
   "Statements → Activity → CSV, or a Flex Query with Trades (Executions). Times are read as {tz} (Settings).": "Statements → Activity → CSV, o una Flex Query con Trades (Executions). Las horas se leen como {tz} (Ajustes).",
-  "Binance: Orders → Trade History → Export. Coinbase: Statements → Transaction history (CSV).": "Binance: Orders → Trade History → Export. Coinbase: Statements → Transaction history (CSV).",
+  "Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV).": "Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV).",
   "Robinhood: Reports and statements → Reports. Schwab: History → Export. Webull: Orders → Export.": "Robinhood: Reports and statements → Reports. Schwab: History → Export. Webull: Orders → Export.",
   "Trading 212: History → Export (CSV). Groww: Reports → Stocks order history.": "Trading 212: History → Export (CSV). Groww: Reports → Stocks order history.",
   "Any other broker": "Cualquier otro bróker",

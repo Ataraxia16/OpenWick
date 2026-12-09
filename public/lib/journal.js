@@ -12,7 +12,7 @@ import { fromExchangeTicker } from "../js/watchlist-io.js";
 import { EXCHANGES, exchangeOf, localTime } from "./markets.js";
 
 export const BROKERS = {
-  zerodha: "Zerodha", ibkr: "Interactive Brokers", binance: "Binance", coinbase: "Coinbase", robinhood: "Robinhood",
+  zerodha: "Zerodha", ibkr: "Interactive Brokers", binance: "Binance", bybit: "Bybit", coinbase: "Coinbase", robinhood: "Robinhood",
   schwab: "Charles Schwab", webull: "Webull", trading212: "Trading 212", groww: "Groww", generic: "CSV",
 };
 export const DEFAULT_SETTINGS = {
@@ -351,6 +351,24 @@ export const FILES = {
       const feeText = String(at("fee") || ""), feeUnit = feeText.replace(/[\d.,\s-]/g, "").toUpperCase();
       const fee = num(feeText) * (feeUnit === quote ? 1 : quote && feeUnit === pair.slice(0, -quote.length) ? price : 0);
       return { sym: `BINANCE:${pair}`, when: parseWhen(at("dateutc", "date", "time"), "UTC"), side: sideOf(at("side")), qty, price, fee: fee || 0, cur: /^USD/.test(quote || "") ? "USD" : quote || "USD", src: "binance" };
+    },
+  },
+  // Bybit → Orders → Spot → Trade History → Export (CSV). Times are UTC; fee coin is in Fee Coin or inline in Fees.
+  bybit: {
+    test: (h) => h.includes("spotpairs") && h.includes("filledprice") && h.includes("filledquantity"),
+    row: (at) => {
+      const pair = String(at("spotpairs") || "").toUpperCase().replace(/[-/_]/g, "");
+      const quote = QUOTES.find((q) => pair.endsWith(q) && pair.length > q.length);
+      const price = num(at("filledprice")), qty = Math.abs(num(at("filledquantity")));
+      const feeText = String(at("fees", "fee", "execfeev2") || "");
+      const feeUnit = String(at("feecoin") || feeText.replace(/[\d.,\s-]/g, "")).trim().toUpperCase();
+      const feeRaw = Math.abs(num(feeText)) || 0;
+      const fee = feeRaw * (!feeUnit || feeUnit === quote ? 1 : quote && feeUnit === pair.slice(0, -quote.length) ? price : 0);
+      return {
+        sym: `BYBIT:${pair}`, when: parseWhen(at("timestamputc", "tradetimeutc", "timeutc", "timestamp", "time"), "UTC"),
+        side: sideOf(at("direction", "side")), qty, price, fee: fee || 0, cur: /^USD/.test(quote || "") ? "USD" : quote || "USD",
+        src: "bybit", id: at("transactionid", "execid", "tradeid"),
+      };
     },
   },
   // Coinbase → Statements → Transaction history (CSV). Only buys and sells; sends, receives and converts are left out.

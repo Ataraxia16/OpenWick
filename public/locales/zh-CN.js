@@ -467,7 +467,7 @@ export default {
   "open": "持仓中",
   "Console → Reports → Tradebook → Equity, or F&amp;O. Pick dates from your first trade, then Download (CSV or Excel).": "Console → Reports → Tradebook → Equity，或 F&amp;O。日期从你的第一笔交易开始选，然后点 Download（CSV 或 Excel）。",
   "Statements → Activity → CSV, or a Flex Query with Trades (Executions). Times are read as {tz} (Settings).": "Statements → Activity → CSV，或使用包含 Trades（Executions）的 Flex Query。时间按 {tz} 读取（见设置）。",
-  "Binance: Orders → Trade History → Export. Coinbase: Statements → Transaction history (CSV).": "Binance：Orders → Trade History → Export。Coinbase：Statements → Transaction history（CSV）。",
+  "Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV).": "Binance：Orders → Trade History → Export。Bybit：Orders → Spot → Trade History → Export（CSV）。Coinbase：Statements → Transaction history（CSV）。",
   "Robinhood: Reports and statements → Reports. Schwab: History → Export. Webull: Orders → Export.": "Robinhood：Reports and statements → Reports。Schwab：History → Export。Webull：Orders → Export。",
   "Trading 212: History → Export (CSV). Groww: Reports → Stocks order history.": "Trading 212：History → Export（CSV）。Groww：Reports → Stocks order history。",
   "Any other broker": "其他券商",
