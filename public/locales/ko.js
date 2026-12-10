@@ -1745,6 +1745,8 @@ export default {
   "The test couldn't run. Is OpenWick still running?": "테스트를 실행할 수 없습니다. OpenWick이 아직 실행 중인가요?",
   "Error {status}": "오류 {status}",
   "Fibonacci levels": "피보나치 레벨",
+  "Extend left": "왼쪽으로 연장",
+  "Extend right": "오른쪽으로 연장",
   "Style templates": "스타일 템플릿",
   "Numbers separated by commas, like 0, 0.5, 0.618, 1. Up to 24.": "쉼표로 구분한 숫자를 입력합니다 (예: 0, 0.5, 0.618, 1). 최대 24개.",
   "Standard levels": "기본 레벨",

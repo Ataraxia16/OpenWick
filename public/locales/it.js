@@ -1745,6 +1745,8 @@ export default {
   "The test couldn't run. Is OpenWick still running?": "Non è stato possibile fare la prova. OpenWick è ancora aperto?",
   "Error {status}": "Errore {status}",
   "Fibonacci levels": "Livelli di Fibonacci",
+  "Extend left": "Estendi a sinistra",
+  "Extend right": "Estendi a destra",
   "Style templates": "Modelli di stile",
   "Numbers separated by commas, like 0, 0.5, 0.618, 1. Up to 24.": "Numeri separati da virgole, come 0, 0.5, 0.618, 1. Fino a 24.",
   "Standard levels": "Livelli standard",

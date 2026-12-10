@@ -1492,6 +1492,7 @@ input:focus, select:focus, textarea:focus, .search-in:focus, .st-select:focus, .
 .dtb-hr { height: 1px; margin: 5px 2px; background: var(--border); }
 .dtb-lv { width: 100%; box-sizing: border-box; height: 32px; padding: 0 8px; border: 1px solid var(--control); border-radius: 6px; background: transparent; color: var(--text); font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
 .dtb-lv:focus { outline: none; border-color: var(--accent); }
+.dtb-level-colors { max-height: 220px; overflow-y: auto; padding: 0 8px 4px; }
 .dtb-hint { margin: 6px 2px 0; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
 .dtb-err { margin: 4px 2px 0; font-size: 11.5px; color: var(--down); }
 .dtb-err:empty { display: none; }

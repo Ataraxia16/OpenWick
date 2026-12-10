@@ -2,7 +2,7 @@
 // Fibonacci levels, style templates (draw-styles.js), edit text (notes), alert (lines), lock, clone
 // and delete. One per chart; it follows the drawing
 // as the chart scrolls and hides while a drawing is being made or dragged.
-import { colorOf, DASHES, TOOL_BY_ID } from "./drawings.js";
+import { colorOf, DASHES, TOOL_BY_ID, levelColorOf, cleanLevelColors } from "./drawings.js";
 import { LEVEL_TOOLS, levelsOf, levelsText, parseLevels, styleOf, applyStyle, resetStyle, sameStyle, templatesFor, saveTemplate, deleteTemplate, defaultFor, setDefault } from "./draw-styles.js";
 import { askText } from "./dialog.js";
 import { esc } from "./api.js";
@@ -32,6 +32,8 @@ const ICONS = {
   levels: svg('<path d="M4 5h16M4 10h16M4 14h16M4 19h16" stroke-dasharray="2 2"/><path d="M8 3v18"/>'),
   style: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.8 0-1 .8-1.6 1.8-1.6h2.2a3.7 3.7 0 0 0 3.7-3.7C20.5 6.6 16.7 3.5 12 3.5z"/><circle cx="7.5" cy="11" r="1.1"/><circle cx="10" cy="7.3" r="1.1"/><circle cx="14.5" cy="7.3" r="1.1"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  extendLeft: svg('<path d="M21 6H3m0 12h18M7 2L3 6l4 4M7 14l-4 4 4 4"/>'),
+  extendRight: svg('<path d="M3 6h18M3 18h18M17 2l4 4-4 4M17 14l4 4-4 4"/>'),
 };
 const lineIcon = (w, dash) =>
   `<svg viewBox="0 0 24 24" class="dtb-line"><path d="M3 12h18" style="stroke-width:${w}" stroke-dasharray="${(DASHES[dash] || []).map((v) => v * 1.3).join(" ")}" stroke-linecap="butt"/></svg>`;
@@ -67,7 +69,7 @@ export class DrawToolbar {
     if (!d || d.hidden || p.drawings.temp || p.dragging || p.app.tool !== "cursor" || !p.drawings.items.includes(d)) return this.hide();
     const box = p.drawings.boxOf(d);
     if (!box) return this.hide();
-    const key = `${d.id}|${colorOf(d)}|${d.width || ""}|${d.dash || ""}|${d.levels || ""}|${d.locked ? 1 : 0}`;
+    const key = `${d.id}|${colorOf(d)}|${d.width || ""}|${d.dash || ""}|${d.levels || ""}|${d.locked ? 1 : 0}|${d.extendLeft === true}|${d.extendRight === true}`;
     if (key !== this.key || this.item !== d) {
       this.item = d;
       this.key = key;
@@ -92,6 +94,8 @@ export class DrawToolbar {
       btn("color", `<span class="dtb-swatch" style="background:${colorOf(d)}"></span>`, loc("Colour")) +
       (stroke ? btn("width", lineIcon(d.width || 1.5, "solid"), loc("Line thickness")) + btn("dash", lineIcon(2, d.dash || "solid"), loc("Line style")) : "") +
       (LEVEL_TOOLS.has(d.type) ? btn("levels", ICONS.levels, loc("Fibonacci levels")) : "") +
+      (d.type === "rect" ? [["extendLeft", loc("Extend left")], ["extendRight", loc("Extend right")]].map(([key, label]) =>
+        `<button data-act="${key}" class="${d[key] === true ? "on" : ""}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${d[key] === true}">${ICONS[key]}</button>`).join("") : "") +
       btn("style", ICONS.style, loc("Style templates")) +
       (d.type === "text" ? btn("text", ICONS.text, loc("Edit text")) : "") +
       (LINE_TYPES.has(d.type) ? btn("alert", ICONS.alert, loc("Add alert on this line")) : "") +
@@ -126,6 +130,10 @@ export class DrawToolbar {
     const act = b.dataset.act;
     if (["color", "width", "dash", "levels", "style"].includes(act)) return this.togglePop(act, b);
     this.closePop();
+    if (d.type === "rect" && ["extendLeft", "extendRight"].includes(act)) {
+      d[act] = d[act] !== true;
+      return this.save();
+    }
     if (act === "text") {
       const t = await askText(loc("Note text:"), d.text || "", { ok: loc("Done") });
       if (t != null && t.trim()) {
@@ -169,6 +177,11 @@ export class DrawToolbar {
       pop.innerHTML = `<div class="dtb-h">${esc(loc("Fibonacci levels"))}</div>` +
         `<input class="dtb-lv" value="${esc(levelsText(levelsOf(d)))}" spellcheck="false" aria-label="${esc(loc("Fibonacci levels"))}">` +
         `<div class="dtb-hint">${esc(loc("Numbers separated by commas, like 0, 0.5, 0.618, 1. Up to 24."))}</div><div class="dtb-err"></div>` +
+        `<div class="dtb-level-colors">${levelsOf(d).map((level) => {
+          const color = levelColorOf(d, level);
+          const hex = /^#[0-9a-f]{6}$/i.test(color) ? color : "#787b86";
+          return `<label class="dtb-custom"><span>${level}</span><input type="color" data-level-color="${level}" value="${hex}" aria-label="${esc(loc("Colour"))} ${level}"></label>`;
+        }).join("")}</div>` +
         `<div class="dtb-btns"><button data-lv="std">${esc(loc("Standard levels"))}</button><button data-lv="ok" class="primary">${esc(loc("Apply"))}</button></div>`;
     if (kind === "style") pop.innerHTML = this.styleMenu(d);
     this.el.appendChild(pop);
@@ -183,7 +196,11 @@ export class DrawToolbar {
         ev.stopPropagation();
       };
     }
-    const input = pop.querySelector('input[type="color"]');
+    for (const input of pop.querySelectorAll('[data-level-color]')) input.oninput = () => {
+      d.levelColors = { ...cleanLevelColors(d.levelColors), [input.dataset.levelColor]: input.value };
+      this.save();
+    };
+    const input = pop.querySelector('input[type="color"]:not([data-level-color])');
     if (input)
       input.oninput = (e) => {
         d.color = e.target.value;
@@ -262,6 +279,7 @@ export class DrawToolbar {
     if (!b) return;
     if (b.dataset.lv === "std") {
       delete d.levels;
+      delete d.levelColors;
       this.closePop();
       return this.save();
     }

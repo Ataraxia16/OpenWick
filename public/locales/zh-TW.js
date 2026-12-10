@@ -1745,6 +1745,8 @@ export default {
   "The test couldn't run. Is OpenWick still running?": "測試無法執行。OpenWick 還在執行嗎？",
   "Error {status}": "錯誤 {status}",
   "Fibonacci levels": "斐波那契水平",
+  "Extend left": "向左延伸",
+  "Extend right": "向右延伸",
   "Style templates": "樣式範本",
   "Numbers separated by commas, like 0, 0.5, 0.618, 1. Up to 24.": "用逗號分隔的數字，例如 0, 0.5, 0.618, 1。最多 24 個。",
   "Standard levels": "標準水平",

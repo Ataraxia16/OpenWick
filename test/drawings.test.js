@@ -1,6 +1,145 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DrawingLayer, constrain45, snapToOHLC } from "../public/js/drawings.js";
+import { colorOf, DASHES, TOOL_BY_ID as toolbarTools, LEVEL_TOOLS } from "../public/js/drawings.js";
+import { readFileSync } from "node:fs";
+
+// Browser-only api.js imports server-generated assets. Exercise the actual toolbar with just
+// its text/formatting dependencies supplied, without starting the app in these offline tests.
+const toolbarSource = readFileSync(new URL("../public/js/draw-toolbar.js", import.meta.url), "utf8");
+const DrawToolbar = Function("colorOf", "DASHES", "TOOL_BY_ID", "LEVEL_TOOLS", "loc", "locx", "esc",
+  toolbarSource.replace(/^import .*;$/gm, "").replace("export class DrawToolbar", "class DrawToolbar") + "; return DrawToolbar;")(
+  colorOf, DASHES, toolbarTools, LEVEL_TOOLS, (s) => s, (s) => s, (s) => s,
+);
+
+function rectangleFixture() {
+  const view = { width: 500, offset: 0, scale: 1 };
+  const pane = { timeToX: (t) => t * view.scale + view.offset, chart: { timeScale: () => ({ width: () => view.width }) } };
+  const layer = new DrawingLayer(pane);
+  layer.attached({ series: { priceToCoordinate: (p) => p }, requestUpdate() {} });
+  const calls = { fills: [], lines: [], handles: [] };
+  let start;
+  const ctx = { setLineDash() {}, beginPath() {}, stroke() {}, fill() {},
+    moveTo: (...p) => { start = p; }, lineTo: (...p) => calls.lines.push([...start, ...p]),
+    fillRect: (...p) => calls.fills.push(p), arc: (...p) => calls.handles.push(p.slice(0, 2)) };
+  const draw = (d, active = false) => {
+    calls.fills = []; calls.lines = []; calls.handles = [];
+    layer.drawOne(ctx, { width: view.width, height: 400 }, d, active);
+    return calls;
+  };
+  return { view, layer, draw };
+}
+
+for (const extendLeft of [false, true]) for (const extendRight of [false, true]) {
+  for (const reversed of [false, true]) test(`Rectangle mode ${extendLeft}/${extendRight}, reversed=${reversed}: fill, borders, picking and original handles`, () => {
+    const { layer, draw } = rectangleFixture();
+    const points = [{ time: 100, price: 80 }, { time: 200, price: 180 }];
+    if (reversed) points.reverse();
+    const d = { type: "rect", points, extendLeft, extendRight };
+    const before = structuredClone(d);
+    layer.setItems([d]);
+    const left = extendLeft ? 0 : 100, right = extendRight ? 500 : 200;
+    const calls = draw(d, true);
+    assert.deepEqual(calls.fills, [[left, 80, right - left, 100]]);
+    const borders = [[left, 80, right, 80], [left, 180, right, 180]];
+    if (!extendLeft) borders.push([100, 80, 100, 180]);
+    if (!extendRight) borders.push([200, 80, 200, 180]);
+    assert.deepEqual(calls.lines, borders);
+    assert.deepEqual(calls.handles, points.map((p) => [p.time, p.price]));
+    points.forEach((p, i) => assert.equal(layer.handleAt(d, p.time, p.price), i));
+    for (const y of [80, 130, 180]) {
+      assert.equal(layer.hitTest(20, y), extendLeft ? d : null);
+      assert.equal(layer.hitTest(150, y), d);
+      assert.equal(layer.hitTest(450, y), extendRight ? d : null);
+    }
+    assert.equal(layer.hitTest(150, 200), null);
+    assert.equal(layer.hitTest(-10, 130), null);
+    assert.deepEqual(layer.boxOf(d), { left, right, top: 80, bottom: 180 });
+    assert.deepEqual(d, before);
+  });
+
+  test(`Rectangle mode ${extendLeft}/${extendRight}: off-screen, pan, zoom, incoming bars and resize`, () => {
+    const { view, layer, draw } = rectangleFixture();
+    const d = { type: "rect", extendLeft, extendRight, points: [{ time: 100, price: 80 }, { time: 200, price: 180 }] };
+    const before = structuredClone(d);
+    layer.setItems([d]);
+    // Pan both anchors left, then right; only extensions towards the viewport remain visible.
+    view.offset = -300;
+    assert.deepEqual(draw(d).fills, extendRight ? [[0, 80, 500, 100]] : []);
+    assert.equal(layer.hitTest(250, 130), extendRight ? d : null);
+    view.offset = 600;
+    assert.deepEqual(draw(d).fills, extendLeft ? [[0, 80, 500, 100]] : []);
+    assert.equal(layer.hitTest(250, 130), extendLeft ? d : null);
+    // Zoom until the anchors straddle the plot: no artificial vertical clipping borders.
+    view.scale = 8; view.offset = -900;
+    assert.deepEqual(draw(d).fills, [[0, 80, 500, 100]]);
+    assert.equal(draw(d).lines.length, 2);
+    // An incoming bar shifts the live viewport; resize changes its right edge.
+    view.scale = 1; view.offset = -20; view.width = 640;
+    const left = extendLeft ? 0 : 80, right = extendRight ? 640 : 180;
+    assert.deepEqual(draw(d).fills, [[left, 80, right - left, 100]]);
+    assert.deepEqual(d, before, "repainting never rewrites prices or times");
+  });
+}
+
+test("Rectangle toggles are independent, per drawing, accessible and save through the toolbar", async () => {
+  const d = { type: "rect", points: [] }, other = { type: "rect", points: [] };
+  let saves = 0;
+  const toolbar = Object.create(DrawToolbar.prototype);
+  Object.assign(toolbar, { item: d, bar: {}, closePop() {}, pane: {
+    cfg: { symbol: "TEST" }, drawings: { items: [d, other], update() {} },
+    app: { saveDrawings: () => saves++ },
+  } });
+  const click = (act) => toolbar.onClick({ target: { closest: (q) => q === "[data-act],[data-set]" ? { dataset: { act } } : null } });
+  toolbar.render(d);
+  assert.match(toolbar.bar.innerHTML, /aria-label="Extend left" aria-pressed="false"/);
+  await click("extendLeft");
+  assert.equal(d.extendLeft, true); assert.equal(d.extendRight, undefined);
+  await click("extendRight");
+  toolbar.render(d);
+  assert.match(toolbar.bar.innerHTML, /aria-label="Extend right" aria-pressed="true"/);
+  await click("extendLeft");
+  assert.equal(d.extendLeft, false); assert.equal(d.extendRight, true);
+  assert.deepEqual(other, { type: "rect", points: [] });
+  assert.equal(saves, 3);
+  toolbar.item = { type: "ellipse", points: [] };
+  toolbar.render(toolbar.item);
+  assert.doesNotMatch(toolbar.bar.innerHTML, /data-act="extend/);
+  await click("extendLeft");
+  assert.equal(saves, 3);
+});
+
+test("Rectangle flags survive the actual App save/get whitelist and JSON reload; old drawings default off", () => {
+  // Load the real methods without booting the browser app and its network/UI side effects.
+  const source = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const methods = source.slice(source.indexOf("  getDrawings(symbol) {"), source.indexOf("  // ---------- custom indicators"));
+  const app = new (Function(`return class { ${methods} }`)())();
+  app.state = { drawings: {} }; app.panes = [];
+  let saved;
+  app.persist = () => { saved = JSON.stringify(app.state); };
+  const drawings = [false, true].flatMap((extendLeft) => [false, true].map((extendRight) => ({
+    type: "rect", extendLeft, extendRight, points: [{ time: 100, price: 80 }, { time: 200, price: 180 }],
+  })));
+  drawings.push({ type: "rect", points: drawings[0].points });
+  drawings.push({ type: "ellipse", extendLeft: true, extendRight: true, points: drawings[0].points });
+  let synced;
+  app.panes = [{ cfg: { symbol: "TEST" }, drawings: { items: [], setItems: (items) => { synced = items; } } }];
+  app.saveDrawings("TEST", drawings);
+  app.state = JSON.parse(saved);
+  const loaded = app.getDrawings("TEST");
+  assert.deepEqual(loaded, JSON.parse(JSON.stringify(synced)));
+  loaded.slice(0, 4).forEach((d, i) => {
+    assert.equal(d.extendLeft, drawings[i].extendLeft);
+    assert.equal(d.extendRight, drawings[i].extendRight);
+    assert.deepEqual(d.points, drawings[i].points);
+    const { layer, draw } = rectangleFixture(); layer.setItems([d]);
+    assert.deepEqual(draw(d).fills, draw(drawings[i]).fills);
+  });
+  assert.equal(loaded[4].extendLeft, false); assert.equal(loaded[4].extendRight, false);
+  assert.equal(loaded[5].extendLeft, undefined); assert.equal(loaded[5].extendRight, undefined);
+  const { draw } = rectangleFixture();
+  assert.deepEqual(draw(drawings[4]).fills, [[100, 80, 100, 100]]);
+});
 
 const close = (a, b) => Math.abs(a - b) < 1e-9;
 

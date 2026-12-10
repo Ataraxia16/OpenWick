@@ -1745,6 +1745,8 @@ export default {
   "The test couldn't run. Is OpenWick still running?": "テストを実行できませんでした。OpenWick は起動したままですか？",
   "Error {status}": "エラー {status}",
   "Fibonacci levels": "フィボナッチのレベル",
+  "Extend left": "左に延長",
+  "Extend right": "右に延長",
   "Style templates": "スタイルテンプレート",
   "Numbers separated by commas, like 0, 0.5, 0.618, 1. Up to 24.": "カンマ区切りの数値で入力します（例：0, 0.5, 0.618, 1）。最大 24 個。",
   "Standard levels": "標準のレベル",
