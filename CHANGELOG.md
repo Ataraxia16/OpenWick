@@ -3,6 +3,22 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
+## v0.5.1
+
+### Added
+
+- **Bybit spot trades in the journal.** The journal now imports Bybit's spot trade history export. The trades show on Bybit's own spot charts, such as `BYBIT:BTCUSDT`, which can now be opened like any other symbol, with a live spread for the strategy tester.
+- **The Ulcer Index indicator,** under Volatility. It measures how deep and how long prices have fallen from their recent high. OpenWick now has 93 built-in indicators.
+- **Rectangles that extend to the edge of the chart.** Two buttons on a rectangle's toolbar stretch it to the left or right edge, so a price zone stays in view as new bars arrive.
+- **A colour for each Fibonacci level.** On the two Fibonacci tools, the colour panel now sets each level's colour, and style templates keep them.
+- **The data source and delay under the symbol.** Settings → Status line → Data source and delay shows which provider a chart's price comes from, whether it is live, delayed or stale, and the provider's own quote time. It is off by default.
+- **2026 NSE and BSE holidays.** Market status, the bar countdown and intraday bar times skip the 2026 closures and open for the Budget and Muhurat special sessions. When a closure lies ahead, the markets menu names the day the market reopens.
+- **A Node.js example for the local API,** next to the Python and Rust ones in `docs/examples`.
+
+### Changed
+
+- **BSE symbols (`.BO` and the Sensex) are now shown as BSE** instead of NSE, with the same hours and holidays.
+
 ## v0.5.0
 
 ### Added
