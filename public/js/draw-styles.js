@@ -3,10 +3,10 @@
 // styles and, if you pick one, a default that new drawings of that tool start with. Kept in
 // state.drawStyles (data/state.json) as { [tool]: { templates: { name: style }, default: style } };
 // undo leaves it alone, as it does chart templates.
-import { LEVEL_TOOLS, levelsOf, standardLevels } from "./drawings.js";
+import { LEVEL_TOOLS, levelsOf, standardLevels, cleanLevelColors } from "./drawings.js";
 
 export { LEVEL_TOOLS, levelsOf, standardLevels };
-export const STYLE_KEYS = ["color", "width", "dash", "levels"];
+export const STYLE_KEYS = ["color", "width", "dash", "levels", "levelColors"];
 
 // The look of drawing `d`, as a plain object holding only what differs from the standard look.
 export function styleOf(d) {
@@ -15,6 +15,8 @@ export function styleOf(d) {
   if (d.width) s.width = d.width;
   if (d.dash && d.dash !== "solid") s.dash = d.dash;
   if (LEVEL_TOOLS.has(d.type) && Array.isArray(d.levels) && d.levels.length) s.levels = [...d.levels];
+  const colors = LEVEL_TOOLS.has(d.type) ? cleanLevelColors(d.levelColors) : {};
+  if (Object.keys(colors).length) s.levelColors = colors;
   return s;
 }
 
@@ -27,7 +29,8 @@ export function applyStyle(d, style = {}) {
 }
 export const resetStyle = (d) => applyStyle(d, {});
 export const sameStyle = (a, b) => JSON.stringify(sortKeys(a || {})) === JSON.stringify(sortKeys(b || {}));
-const sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([x], [y]) => (x < y ? -1 : 1)));
+const sortKeys = (o) => Object.fromEntries(Object.entries(o).sort(([x], [y]) => (x < y ? -1 : 1)).map(([k, v]) =>
+  [k, v && typeof v === "object" && !Array.isArray(v) ? sortKeys(v) : v]));
 
 // Only the keys and values a style may hold (saved files are read back through this).
 function clean(style, type) {
@@ -40,6 +43,8 @@ function clean(style, type) {
     const lv = normaliseLevels(style.levels);
     if (lv) s.levels = lv;
   }
+  const colors = LEVEL_TOOLS.has(type) ? cleanLevelColors(style?.levelColors) : {};
+  if (Object.keys(colors).length) s.levelColors = colors;
   return s;
 }
 

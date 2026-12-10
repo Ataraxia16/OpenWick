@@ -1,6 +1,8 @@
 // Korean interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Extend left": "왼쪽으로 연장",
+  "Extend right": "오른쪽으로 연장",
   "{n} second": "{n}초",
   "{n} seconds": "{n}초",
   "{n} minute": "{n}분",

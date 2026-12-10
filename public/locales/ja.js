@@ -1,6 +1,8 @@
 // Japanese interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Extend left": "左に延長",
+  "Extend right": "右に延長",
   "{n} second": "{n}秒",
   "{n} seconds": "{n}秒",
   "{n} minute": "{n}分",

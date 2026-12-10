@@ -1,6 +1,8 @@
 // Italian interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Extend left": "Estendi a sinistra",
+  "Extend right": "Estendi a destra",
   "{n} second": "{n} secondo",
   "{n} seconds": "{n} secondi",
   "{n} minute": "{n} minuto",

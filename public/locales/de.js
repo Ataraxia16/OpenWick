@@ -1,6 +1,8 @@
 // German interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Extend left": "Nach links verlängern",
+  "Extend right": "Nach rechts verlängern",
   "{n} second": "{n} Sekunde",
   "{n} seconds": "{n} Sekunden",
   "{n} minute": "{n} Minute",

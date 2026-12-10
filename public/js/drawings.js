@@ -208,8 +208,29 @@ export const FIB_LEVELS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618];
 export const LEVEL_TOOLS = new Set(["fib", "fibext"]);
 export const standardLevels = (type) => (type === "fibext" ? FIBEXT_LEVELS : FIB_LEVELS);
 export const levelsOf = (d) => (Array.isArray(d.levels) && d.levels.length ? d.levels : standardLevels(d.type));
+// Key by numeric ratio, not position: reordering/inserting levels must not move their colors.
+export function cleanLevelColors(colors) {
+  const result = {};
+  if (!colors || typeof colors !== "object" || Array.isArray(colors)) return result;
+  for (const [key, value] of Object.entries(colors)) {
+    const level = Number(key);
+    if (key.trim() && Number.isFinite(level) && level >= -10 && level <= 10 &&
+        typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value))
+      result[String(Math.round(level * 1e6) / 1e6)] = value.toLowerCase();
+  }
+  return result;
+}
+export const levelColorOf = (d, level) => cleanLevelColors(d.levelColors)[String(Math.round(level * 1e6) / 1e6)] || colorOf(d);
 // Line styles a drawing can have (set from the toolbar that shows on a selected drawing).
 export const DASHES = { solid: [], dashed: [6, 4], dotted: [1.5, 3] };
+
+// Visible Rectangle bounds, computed from the current plot, never written to its anchors.
+// A one-sided zone pointing away from the viewport can still be entirely off screen.
+export function rectangleBounds(a, b, d, width) {
+  const left = d.extendLeft === true ? 0 : Math.max(0, Math.min(a.x, b.x));
+  const right = d.extendRight === true ? width : Math.min(width, Math.max(a.x, b.x));
+  return right < left ? null : { left, right, top: Math.min(a.y, b.y), bottom: Math.max(a.y, b.y) };
+}
 
 // Shift: the end point `b` locked to the nearest 45° step from `a` (pixels). axis says when the
 // result is flat ("h") or upright ("v"), so callers can copy the anchor's price or time exactly.
@@ -426,10 +447,18 @@ export class DrawingLayer {
         break;
       }
       case "rect": {
+        const box = rectangleBounds(a, b, d, size.width);
+        if (!box) break;
+        const { left, right, top, bottom } = box;
         ctx.globalAlpha = 0.12;
-        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        ctx.fillRect(left, top, right - left, bottom - top);
         ctx.globalAlpha = 1;
-        ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        line(left, top, right, top);
+        line(left, bottom, right, bottom);
+        // Only real, unextended sides get a vertical border, not viewport clipping edges.
+        const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x);
+        if (d.extendLeft !== true && x1 >= 0 && x1 <= size.width) line(x1, top, x1, bottom);
+        if (d.extendRight !== true && x2 >= 0 && x2 <= size.width) line(x2, top, x2, bottom);
         break;
       }
       case "fib": {
@@ -437,16 +466,18 @@ export class DrawingLayer {
           x2 = Math.max(a.x, b.x);
         ctx.strokeStyle = d.color || COLORS.fib;
         for (const lv of levelsOf(d)) {
+          ctx.strokeStyle = levelColorOf(d, lv);
           const p = b.price + (a.price - b.price) * lv;
           const y = this.y(p);
           if (y == null) continue;
           ctx.globalAlpha = lv === 0.5 || lv === 0.618 ? 1 : 0.7;
           line(x1, y, x2, y);
           ctx.globalAlpha = 1;
-          ctx.fillStyle = d.color || COLORS.fib;
+          ctx.fillStyle = levelColorOf(d, lv);
           label(`${lv} (${price(p)})`, x1 + 2, y - 8);
         }
         ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = color;
         line(a.x, a.y, b.x, b.y);
         ctx.setLineDash(dash);
         break;
@@ -545,6 +576,7 @@ export class DrawingLayer {
         const x1 = c.x,
           x2 = c.x + Math.max(Math.abs(b.x - a.x), 80);
         for (const lv of levelsOf(d)) {
+          ctx.strokeStyle = ctx.fillStyle = levelColorOf(d, lv);
           const p = fibExtPrice(a.price, b.price, c.price, lv);
           const y = this.y(p);
           if (y == null) continue;
@@ -691,6 +723,8 @@ export class DrawingLayer {
   boxOf(d) {
     const pts = d.points.map((p) => ({ x: this.x(p.time), y: this.y(p.price) }));
     if (!pts.length || pts.some((p) => p.x == null || p.y == null)) return null;
+    if (d.type === "rect" && pts.length === 2)
+      return rectangleBounds(pts[0], pts[1], d, this.pane.chart.timeScale().width());
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
     return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
   }
@@ -764,7 +798,12 @@ export class DrawingLayer {
           x >= a.x - 4 && x <= a.x + 120 && Math.abs(y - a.y) < 12
             ? 0
             : Infinity;
-      else if (["rect", "fib", "measure", "long", "short", "pricerange", "daterange"].includes(d.type)) {
+      else if (d.type === "rect" && b) {
+        const width = this.pane.chart.timeScale().width();
+        const box = rectangleBounds(a, b, d, width);
+        dist = box && x >= 0 && x <= width && x >= box.left - 4 && x <= box.right + 4 &&
+          y >= box.top - 4 && y <= box.bottom + 4 ? 3 : Infinity;
+      } else if (["fib", "measure", "long", "short", "pricerange", "daterange"].includes(d.type)) {
         const inside =
           x >= Math.min(a.x, b.x) - 4 &&
           x <= Math.max(a.x, b.x, a.x + 40) + 4 &&

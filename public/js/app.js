@@ -4,7 +4,7 @@ import { marketStatus, exchangeStatus, forexOpen, tzText } from "./market-status
 import { firstRun, openSetup } from "./first-run.js";
 import { api, download, esc, fmtPrice, ticker, exchange, TAB_ID } from "./api.js";
 import { ChartPane, CHART_TYPES, newUid } from "./chart.js";
-import { TOOLS, TOOL_BY_ID, TOOL_GROUPS, MAGNET_MODES } from "./drawings.js";
+import { TOOLS, TOOL_BY_ID, TOOL_GROUPS, MAGNET_MODES, cleanLevelColors } from "./drawings.js";
 import { defaultFor } from "./draw-styles.js";
 import { favList, toggleFav, placeBar, favTfList } from "./fav-tools.js";
 import { pointFields, timeMode, timeToInput, priceToInput, applyInputs } from "./point-edit.js";
@@ -566,16 +566,18 @@ class App {
   }
   saveDrawings(symbol, items) {
     this.state.drawings[symbol] = items.map(
-      ({ id, type, points, text, color, rr, width, dash, levels, hidden, locked }) => ({
+      ({ id, type, points, text, color, rr, width, dash, levels, levelColors, hidden, locked, extendLeft, extendRight }) => ({
         id,
         type,
         points,
         text,
         color,
         rr,
+        ...(type === "rect" ? { extendLeft: extendLeft === true, extendRight: extendRight === true } : {}),
         ...(width ? { width } : {}),
         ...(dash && dash !== "solid" ? { dash } : {}),
         ...(Array.isArray(levels) && levels.length ? { levels: [...levels] } : {}),
+        ...(["fib", "fibext"].includes(type) && Object.keys(cleanLevelColors(levelColors)).length ? { levelColors: cleanLevelColors(levelColors) } : {}),
         ...(hidden ? { hidden: true } : {}),
         ...(locked ? { locked: true } : {}),
       }),
