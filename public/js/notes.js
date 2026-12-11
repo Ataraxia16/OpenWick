@@ -161,7 +161,10 @@ export function notesView({ listEl, editEl, app, onPick }) {
       notes.length && !query && scope === "symbol" && s
         ? loc("No notes on {symbol} yet.", { symbol: esc(label(s)) })
         : query || typeFilter !== "all" ? loc("No notes match.") : loc("No notes yet.")
-    }<br><span>${loc("Write down a trade plan before you take it, why you bought a stock, or what you learned today. Notes stay on this computer.")}</span></div>`;
+    }${
+      // On the Notes page the empty editor beside the list already explains what notes are for.
+      page && !notes.length ? "" : `<br><span>${loc("Write down a trade plan before you take it, why you bought a stock, or what you learned today. Notes stay on this computer.")}</span>`
+    }</div>`;
   }
   function drawList() {
     const s = chartSym();

@@ -21,6 +21,7 @@ release on GitHub.
 - **A neutral chart in the Dark and Light themes.** The chart area is plain charcoal in Dark and light grey in Light, without the navy tint, and the high and low labels on the price scale are grey. Indicators are gold by default, with grey for their second line, such as MACD's signal or RSI's average, and colours you picked yourself stay as they are.
 - **The market summary is on the first screen of the home page.** The photo and headline above it are a shorter band, so the summary shows without scrolling.
 - **The top story on the News page no longer has an empty area** above its headline.
+- **The empty Notes page explains notes once,** beside the list instead of in both columns.
 - **Shorter index names in lists.** Watchlists and other lists show long index names in their short form, such as Dow Jones, Nasdaq and VIX, so they fit; the full name shows when you point at the row and on the details panel.
 - **Indicators in their own pane are named in that pane.** RSI, MACD and other indicators under the chart show their name, values and a remove button at the top left of their pane, and no longer take up room in the list over the price chart.
 - **OpenWick contacts only approved services.** Every outside service it uses is listed with what it's for in `lib/hosts.js`, and the app refuses any other address, including when a service redirects. Webhooks you set up for alerts still go wherever you point them.
