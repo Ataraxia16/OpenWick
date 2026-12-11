@@ -34,6 +34,7 @@ import { quantChecks } from "./public/lib/quant.js";
 import { parseTf } from "./public/lib/series.js";
 import * as proxy from "./lib/proxy.js";
 import * as releases from "./lib/releases.js";
+import { allowAnyHost } from "./lib/hosts.js";
 import { indiaEvents } from "./lib/india-calendar.js";
 import { mergeCalendar, scheduledEvents } from "./lib/world-calendar.js";
 import * as logos from "./lib/logos.js";
@@ -663,7 +664,8 @@ async function handle(req, res) {
       const { url: hook } = await readBody(req);
       if (!/^https?:\/\/[^\s]+$/i.test(String(hook || "")))
         throw httpError(400, "Webhook must be an http(s) URL");
-      const r = await fetch(hook, {
+      // A webhook is an address the user typed in, so any host (lib/hosts.js).
+      const r = await allowAnyHost(() => fetch(hook, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -671,7 +673,7 @@ async function handle(req, res) {
           content: "OpenWick test alert",
         }),
         signal: AbortSignal.timeout(10000),
-      });
+      }));
       return send(res, 200, { ok: r.ok, status: r.status });
     }
     if (p === "/api/custom") {

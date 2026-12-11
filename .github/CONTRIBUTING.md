@@ -20,6 +20,8 @@ Thanks for helping. OpenWick is an open-source charting platform for stocks, ind
 - **No runtime dependencies.** The app runs on plain Node.js. Talk to us in an issue first if something truly needs a library.
 - **Free data by default.** The app must work with no account and no API key. Paid or keyed data sources are optional add-ons, and keys stay on the user's computer.
 - **Your data stays local.** No tracking, no analytics, nothing sent anywhere except requests to the data sources.
+- **Approved services only.** Every outside host OpenWick contacts is listed in `lib/hosts.js` with what it's for. `test/hosts.test.js` fails when code names a host that isn't there, and the app refuses to contact one. A pull request that needs a new service adds it to that file and says why in the description; the maintainer decides. Services that need an account or a paid key stay optional, as above.
+- **Example indicators go in `docs/examples/`,** not in `custom/`. Files in `custom/` run on every user's computer as soon as the app starts; examples run only when someone copies them there.
 - **No TradingView branding.** Don't use TradingView's name, logo or slogans in the app. (The Lightweight Charts library is credited as its licence asks.)
 - **Plain language** in the interface and the docs.
 

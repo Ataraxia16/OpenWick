@@ -108,6 +108,15 @@ cd docs/examples/rust && cargo run --release
 
 Add `--listen` to any of them to print alerts as they fire.
 
+## Outside services
+
+Every host OpenWick contacts is listed in [`lib/hosts.js`](../lib/hosts.js), with what it's for. Two checks keep that list true:
+
+- `test/hosts.test.js` reads the code that ships (the server, `lib/`, the pages, the desktop app, the scripts, the installers and `docs/examples/`) and fails when it names a host that isn't on the list, or when a listed host is no longer used.
+- While the app runs, the server's `fetch` (the one `lib/proxy.js` puts in place) refuses any host that isn't marked `contact`, and logs it once. Its own server on `127.0.0.1` is always allowed.
+
+Two things may reach other hosts, through `allowAnyHost`: the webhooks you set up for alerts, and the company homepages Wikidata lists, which the logo script reads for their icon. The test checks that nothing else uses it. A new data source means one line in `lib/hosts.js` in the same change. The check covers the first address of a request, not where a listed service redirects it, and the chart page's own live price connection to Binance, which the browser makes.
+
 ## Commands
 
 | Command | What it does |

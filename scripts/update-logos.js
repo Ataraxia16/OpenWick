@@ -14,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { listPath } from "../lib/list-files.js";
 import { installProxy } from "../lib/proxy.js";
+import { allowAnyHost } from "../lib/hosts.js";
 
 installProxy(); // Settings → Network (passed on by the server when it starts this script)
 
@@ -210,7 +211,9 @@ async function stockLogo(sym, info) {
   const fmp = await tryImage(`https://financialmodelingprep.com/image-stock/${encodeURIComponent(sym)}.NS.png`, { anyShape: true });
   if (fmp && squareish(fmp) && sizeOf(fmp) >= 48) return fmp;
   // Otherwise any square mark beats a wide wordmark, which is unreadable in a small round badge.
-  const fromSite = await siteLogo(info);
+  // A company's homepage, as Wikidata lists it: any host, read only for the icons it declares
+  // (lib/hosts.js).
+  const fromSite = await allowAnyHost(() => siteLogo(info));
   if (fromSite && sizeOf(fromSite) >= 48) return fromSite;
   for (const logo of (info?.logos || []).slice(0, 1)) {
     const url = logo.replace(/^http:/, "https:") + (logo.includes("?") ? "&" : "?") + "width=128";

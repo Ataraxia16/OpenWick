@@ -108,7 +108,7 @@ test('custom indicators can be registered and computed', () => {
 test('the template and the bundled example follow the custom indicator format', async () => {
   const tpl = (await import('../docs/examples/indicator-template.js')).default;
   assert.deepEqual(I.indicatorProblems(tpl), []);
-  const ex = (await import('../custom/ema-ribbon-squeeze.js')).default;
+  const ex = (await import('../docs/examples/ema-ribbon-squeeze.js')).default;
   assert.deepEqual(I.indicatorProblems(ex), []);
 });
 

@@ -1,6 +1,8 @@
 # Custom indicator format
 
-A custom indicator is one JavaScript file in the `custom/` folder. Every file follows the same shape, so anyone (or any AI agent) can read, write and share one. Start from `docs/examples/indicator-template.js`.
+A custom indicator is one JavaScript file in the `custom/` folder. Every file follows the same shape, so anyone (or any AI agent) can read, write and share one. Start from `docs/examples/indicator-template.js`; `docs/examples/` also has finished examples to copy into `custom/`.
+
+A file in `custom/` runs on your computer with the same rights as OpenWick itself, so add only code you wrote or have read. OpenWick ships with nothing in `custom/`: the examples run only when you copy them there.
 
 ## The file
 
