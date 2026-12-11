@@ -8,6 +8,8 @@ Thanks for helping. OpenWick is an open-source charting platform for stocks, ind
 2. Fork this repository, clone your fork, and in its folder run `npm start`. It opens at `http://localhost:3777`.
 3. The desktop app: `npm run desktop` (downloads Electron the first time).
 
+[Where things are](../docs/developers.md#where-things-are) maps the folders and says where a new indicator, data source, page or translation goes.
+
 ## Before you open a pull request
 
 - Run `node scripts/check.js`. It runs the offline tests, checks the data sources and does a live smoke test. All of it must pass.

@@ -1,6 +1,36 @@
 # OpenWick for developers
 
-Running it from the code, your own data and indicators, the strategy format, the local API and the build. The [README](../README.md) has the short version.
+Running it from the code, where things are, your own data and indicators, the strategy format, the local API and the build. The [README](../README.md) has the short version.
+
+## Where things are
+
+OpenWick is a small Node server with no dependencies that serves plain HTML pages. The desktop app is a window around the same server.
+
+| Folder | What's in it |
+|---|---|
+| `server.js` | Starts the server: page routes, the `/api/…` endpoints, custom indicators and live updates |
+| `lib/` | Server-only code: market data (`providers.js`), the approved outside services (`hosts.js`), the network proxy (`proxy.js`), alerts, calendars, fundamentals, logos, and what you save (`store.js`) |
+| `lib/universe/` | The symbol and company lists, built by `scripts/update-lists.js` |
+| `public/` | The pages, one `.html` file each (`index.html` is the chart) |
+| `public/js/` | Browser code: `app.js` runs the chart page, `chart.js` is one chart, `panels.js` the side panels, `home.js` the home page, and the other pages each have a `*-page.js` |
+| `public/lib/` | Code shared by the browser and the server: indicators, the strategy tester, the journal's statistics, markets and trading hours, timeframes. Alerts on the server and charts in the browser use the same code, so they agree |
+| `public/css/` | Styles: `app.css` on every page, `site.css` for the pages other than the chart, and a few for single parts (`journal.css`, `script-editor.css`, `menus.css`) |
+| `public/locales/` | Translations, one file per language |
+| `public/vendor/` | The chart library, not edited here |
+| `electron/` | The desktop app: its window, its updater and the installer settings |
+| `scripts/` | Commands: start, checks, list and logo updates, packaging (see [Commands](#commands)) |
+| `test/` | Tests, run with `npm test`. `node scripts/check.js` runs them with live data too |
+| `docs/` | These docs, the translated READMEs, and `docs/examples/` with example indicators and API clients |
+| `custom/` | Your own indicators. Empty in the repo |
+| `data/` | What you save, on your computer only. Not in the repo |
+
+Where a change usually goes:
+
+- **A built-in indicator:** an entry in `public/lib/indicators.js`, with a test in `test/indicators.test.js`. `test/reference.test.js` checks every built-in against a separate implementation of its formula.
+- **A data source:** `lib/providers.js`, plus one line for its host in `lib/hosts.js` (see [Outside services](#outside-services)).
+- **A page:** an `.html` file in `public/`, its script in `public/js/`, and its route in `server.js`.
+- **Text people see:** wrap it in `loc()` and add it to every file in `public/locales/`. `node scripts/i18n-keys.js <language>` lists what's missing.
+- **An example indicator:** `docs/examples/`, not `custom/`.
 
 ## Install without the desktop app
 
