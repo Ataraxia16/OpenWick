@@ -3,7 +3,7 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
-## Unreleased
+## v0.6.0
 
 ### Added
 
