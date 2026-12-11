@@ -32,8 +32,9 @@ fs.writeFileSync(path.join(dist, "SHA256SUMS"), sums.join("\n") + "\n");
 // the release here instead of failing silently on people's computers.
 const updater = createRequire(import.meta.url)("../electron/updater.cjs");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ow-pkg-"));
-const local = async (u) => ({ ok: true, status: 200, arrayBuffer: async () => { const b = fs.readFileSync(path.join(dist, u)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } });
-const release = { tag_name: `v${version}`, assets: [`${ID}.tar.gz`, "SHA256SUMS"].map((n) => ({ name: n, browser_download_url: n })) };
+// The files as GitHub will serve them, read from dist/ instead.
+const local = async (u) => ({ ok: true, status: 200, arrayBuffer: async () => { const b = fs.readFileSync(path.join(dist, path.basename(new URL(u).pathname))); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); } });
+const release = { tag_name: `v${version}`, assets: [`${ID}.tar.gz`, "SHA256SUMS"].map((n) => ({ name: n, browser_download_url: `https://github.com/openwickhq/OpenWick/releases/download/v${version}/${n}` })) };
 try {
   const electronMajor = Number(JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8")).desktop?.electron || 99);
   const got = await updater.download(tmp, release, { electronMajor, fetch: local });

@@ -135,7 +135,8 @@ function portableHome(env = process.env) {
 }
 // The release's portable .exe to download, or the download page when the release has none.
 function portableDownload(release) {
-  const a = (release?.assets || []).find((x) => /-win-x64-portable\.exe$/i.test(x?.name || "") && /^https:\/\//.test(x.browser_download_url || ""));
+  const v = String(release?.tag_name || "").replace(/^v/, "");
+  const a = (release?.assets || []).find((x) => /-win-x64-portable\.exe$/i.test(x?.name || "") && releaseFile(x.browser_download_url, v));
   return a ? a.browser_download_url : DOWNLOAD_PAGE;
 }
 
@@ -184,6 +185,16 @@ function untar(buf, dest, strip = 1) {
 }
 
 // ---------- download ----------
+// A file among a GitHub release's downloads: https://github.com/<owner>/<repo>/releases/download/v<version>/<file>.
+function releaseFile(url, version) {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.hostname === "github.com" && !u.username && !u.port &&
+      new RegExp(`^/[\\w.-]+/[\\w.-]+/releases/download/v${version.replace(/\./g, "\\.")}/[^/]+$`).test(u.pathname);
+  } catch {
+    return false;
+  }
+}
 // Finds the package for a GitHub release, checks it fits, downloads and unpacks it. Resolves with
 // { version, dir }; rejects with err.reason "no-package" (offer the installer instead),
 // "needs-installer" (a newer Electron) or a download or checksum problem.
@@ -194,6 +205,9 @@ async function download(userData, release, { electronMajor, fetch = globalThis.f
   const asset = (n) => (release.assets || []).find((a) => a.name === n);
   const pkgAsset = asset(PACKAGE), sumsAsset = asset(SUMS);
   if (!pkgAsset || !sumsAsset) throw fail("no-package", "This release has no update package");
+  // Both files must come from the release's own downloads on GitHub, nowhere else.
+  if (![pkgAsset, sumsAsset].every((a) => releaseFile(a.browser_download_url, version)))
+    throw fail("no-package", "The update files aren't among the release's downloads on GitHub");
   const get = async (u) => {
     const r = await fetch(u, { headers: { "User-Agent": "OpenWick-desktop" }, redirect: "follow" });
     if (!r.ok) throw fail("download", `Download failed (${r.status})`);

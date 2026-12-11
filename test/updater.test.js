@@ -48,10 +48,11 @@ const appFiles = (version, electron = 45) => ({
 function release(version, files, { badSum = false } = {}) {
   const gz = zlib.gzipSync(tar(files));
   const sum = badSum ? "0".repeat(64) : crypto.createHash("sha256").update(gz).digest("hex");
-  const served = { "https://x/pkg": gz, "https://x/sums": Buffer.from(`${sum}  openwick.tar.gz\nabc  openwick.zip\n`) };
+  const dl = `https://github.com/openwickhq/OpenWick/releases/download/v${version}/`;
+  const served = { [`${dl}openwick.tar.gz`]: gz, [`${dl}SHA256SUMS`]: Buffer.from(`${sum}  openwick.tar.gz\nabc  openwick.zip\n`) };
   const fetch = async (u) => ({ ok: !!served[u], status: served[u] ? 200 : 404, arrayBuffer: async () => served[u] });
   return {
-    rel: { tag_name: `v${version}`, html_url: "https://x/rel", assets: [{ name: "openwick.tar.gz", browser_download_url: "https://x/pkg" }, { name: "SHA256SUMS", browser_download_url: "https://x/sums" }] },
+    rel: { tag_name: `v${version}`, html_url: "https://x/rel", assets: [{ name: "openwick.tar.gz", browser_download_url: `${dl}openwick.tar.gz` }, { name: "SHA256SUMS", browser_download_url: `${dl}SHA256SUMS` }] },
     fetch,
   };
 }
@@ -88,6 +89,14 @@ test("updater: download checks the checksum and the Electron version", async () 
   const bad = release("0.3.2", appFiles("0.3.2"), { badSum: true });
   await assert.rejects(up.download(home, bad.rel, { electronMajor: 45, fetch: bad.fetch }), (e) => e.reason === "checksum");
   assert.ok(!up.ready(home, "0.3.2"));
+  // Files from anywhere but the release's own downloads on GitHub: refused before anything is fetched.
+  for (const url of ["https://evil-site.com/openwick.tar.gz", "http://github.com/o/r/releases/download/v0.3.3/openwick.tar.gz", "https://github.com/o/r/releases/download/v9.9.9/openwick.tar.gz", "https://github.com.evil-site.com/o/r/releases/download/v0.3.3/x"]) {
+    const elsewhere = release("0.3.3", appFiles("0.3.3"));
+    elsewhere.rel.assets[0].browser_download_url = url;
+    let fetched = false;
+    await assert.rejects(up.download(home, elsewhere.rel, { electronMajor: 45, fetch: async (u) => ((fetched = true), elsewhere.fetch(u)) }), (e) => e.reason === "no-package", url);
+    assert.equal(fetched, false, url);
+  }
   // Built for a newer Electron: the installer is needed instead.
   const newer = release("0.4.0", appFiles("0.4.0", 46));
   await assert.rejects(up.download(home, newer.rel, { electronMajor: 45, fetch: newer.fetch }), (e) => e.reason === "needs-installer");
