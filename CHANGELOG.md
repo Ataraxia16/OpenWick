@@ -13,7 +13,9 @@ release on GitHub.
 
 ### Changed
 
-- **OpenWick contacts only approved services.** Every outside service it uses is listed with what it's for in `lib/hosts.js`, and the app refuses any other address. Webhooks you set up for alerts still go wherever you point them.
+- **OpenWick contacts only approved services.** Every outside service it uses is listed with what it's for in `lib/hosts.js`, and the app refuses any other address, including when a service redirects. Webhooks you set up for alerts still go wherever you point them.
+- **The pages are locked to OpenWick's own server.** They can't load scripts from elsewhere or send data anywhere except the chart's live prices from Binance, and other sites can't embed them.
+- **Desktop updates come only from OpenWick's GitHub releases.** An update offered from any other address is refused before it downloads.
 - **The EMA ribbon squeeze example no longer comes installed.** New copies start with an empty `custom/` folder, and the example is in `docs/examples/` to copy there. Copies that already have it keep it.
 
 ### Fixed

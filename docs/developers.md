@@ -115,7 +115,11 @@ Every host OpenWick contacts is listed in [`lib/hosts.js`](../lib/hosts.js), wit
 - `test/hosts.test.js` reads the code that ships (the server, `lib/`, the pages, the desktop app, the scripts, the installers and `docs/examples/`) and fails when it names a host that isn't on the list, or when a listed host is no longer used.
 - While the app runs, the server's `fetch` (the one `lib/proxy.js` puts in place) refuses any host that isn't marked `contact`, and logs it once. Its own server on `127.0.0.1` is always allowed.
 
-Two things may reach other hosts, through `allowAnyHost`: the webhooks you set up for alerts, and the company homepages Wikidata lists, which the logo script reads for their icon. The test checks that nothing else uses it. A new data source means one line in `lib/hosts.js` in the same change. The check covers the first address of a request, not where a listed service redirects it, and the chart page's own live price connection to Binance, which the browser makes.
+Two things may reach other hosts, through `allowAnyHost`: the webhooks you set up for alerts, and the company homepages Wikidata lists, which the logo script reads for their icon. The test checks that nothing else uses it. A new data source means one line in `lib/hosts.js` in the same change. Redirects are checked hop by hop, so a listed service can only send a request on to another listed host.
+
+The pages have their own lock, a Content-Security-Policy set in `server.js`: scripts, styles, pictures and requests come from OpenWick's server only, plus the chart's live prices from Binance (`connect-src`). Inline scripts and inline event handlers (`onclick="…"`) are blocked, so use `addEventListener` instead. `test/hosts.test.js` checks that `connect-src` lists exactly the `wss://` addresses the pages use.
+
+The desktop app's updater only downloads files from the release's own downloads on GitHub (`https://github.com/<owner>/<repo>/releases/download/v<version>/…`) and checks the package against the release's SHA256SUMS.
 
 ## Commands
 
