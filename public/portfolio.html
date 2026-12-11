@@ -32,12 +32,11 @@
           <h3>Where to get the file</h3>
           <ol>
             <li data-i18n><b>Any broker, any country</b>: a CSV with <code>Symbol</code>, <code>Quantity</code> and <code>Average price</code> columns. Write other countries' shares with their exchange: <code>NASDAQ:AAPL</code>, <code>SHEL.L</code>, <code>7203.T</code>, <code>SAP.DE</code>, <code>0700.HK</code>. Plain symbols count as NSE.</li>
-            <li data-i18n><b>Zerodha Kite</b> (web): Holdings → the download icon above the list → CSV.</li>
-            <li data-i18n><b>Zerodha Console</b>: Portfolio → Holdings → Download (Excel works too).</li>
-            <li data-i18n><b>Zerodha Console tradebook</b>: Reports → Tradebook → Equity → pick dates from your first trade → Download CSV. Holdings are then worked out from your trades, with realised profit.</li>
+            <li data-i18n><b>Zerodha</b>: in Kite, Holdings → the download icon above the list (CSV); in Console, Portfolio → Holdings → Download (CSV or Excel), or Reports → Tradebook → Equity → Download CSV from your first trade, which also works out realised profit.</li>
           </ol>
           <p class="muted" data-i18n>The file is read in your browser. Only the stock symbols, quantities and average prices are kept, in <code>data/portfolio.json</code> on this computer. Nothing is sent to your broker or anywhere else.</p>
           <p><button class="linklike" id="manualBtn">Or type your holdings in by hand</button></p>
+          <p><button class="linklike" id="sampleBtn">Or look around with sample holdings →</button></p>
         </div>
       </section>
 

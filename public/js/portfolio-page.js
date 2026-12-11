@@ -19,6 +19,7 @@ let info = {}; // symbol -> { name, sector, nifty500 }
 let quotes = {}; // symbol -> { price, changePct }
 let sort = { k: "value", dir: -1 };
 let nifty = null; // sector -> weight %
+let sample = false; // showing the sample holdings, which are never saved
 
 // Totals in the picked country's currency; Indian holdings saved as plain NSE symbols (RELIANCE),
 // other countries' as the app's own symbol (US:AAPL, YAHOO:SHEL.L).
@@ -54,6 +55,7 @@ function holdingSymbol(typed) {
 
 // ---------- load and save ----------
 async function save(next) {
+  sample = false;
   pf = await api.put("/api/portfolio", next);
   await enrich();
 }
@@ -80,7 +82,7 @@ async function importFile(f) {
   try {
     const r = await readHoldingsFile(f);
     if (!r.holdings.length) return msg(loc("No holdings found in {file}.", { file: esc(f.name) }), "bad");
-    if (pf.holdings.length && !(await ask(loc("Replace your {n} saved holdings with the {m} in {file}?", { n: pf.holdings.length, m: r.holdings.length, file: f.name }), { ok: loc("Replace") }))) return msg("");
+    if (pf.holdings.length && !sample && !(await ask(loc("Replace your {n} saved holdings with the {m} in {file}?", { n: pf.holdings.length, m: r.holdings.length, file: f.name }), { ok: loc("Replace") }))) return msg("");
     await save({ holdings: r.holdings, realised: r.realised, source: `${f.name} · ${r.kind === "tradebook" ? "tradebook" : "holdings"}` });
     msg(`${loc("Imported {n} holdings from {file}.", { n: r.holdings.length, file: esc(f.name) })}${r.notes.length ? ` ${esc(r.notes.join(" "))}` : ""}`, "ok");
   } catch (e) {
@@ -92,6 +94,24 @@ for (const el of [document.body]) {
   el.addEventListener("dragover", (e) => { e.preventDefault(); $("#drop")?.classList.add("over"); });
   el.addEventListener("dragleave", () => $("#drop")?.classList.remove("over"));
   el.addEventListener("drop", (e) => { e.preventDefault(); $("#drop")?.classList.remove("over"); importFile(e.dataTransfer.files[0]); });
+}
+
+// ---------- sample holdings ----------
+// Five large companies of the picked country plus one from abroad (to show mixed currencies), with
+// made-up quantities and average prices. Shown, never saved.
+const SAMPLES = {
+  US: [["US:AAPL", 20, 255], ["US:MSFT", 12, 395], ["US:NVDA", 60, 142], ["US:JPM", 15, 248], ["US:KO", 40, 88], ["YAHOO:SAP.DE", 10, 205]],
+  GB: [["YAHOO:SHEL.L", 300, 2780], ["YAHOO:AZN.L", 40, 11950], ["YAHOO:HSBA.L", 800, 1015], ["YAHOO:ULVR.L", 100, 5320], ["YAHOO:RR.L", 600, 820], ["US:AAPL", 10, 260]],
+  JP: [["YAHOO:7203.T", 300, 2850], ["YAHOO:6758.T", 200, 3520], ["YAHOO:8306.T", 500, 2310], ["YAHOO:9984.T", 200, 3900], ["YAHOO:6861.T", 20, 13800], ["US:AAPL", 10, 260]],
+  DE: [["YAHOO:SAP.DE", 30, 205], ["YAHOO:SIE.DE", 25, 214], ["YAHOO:ALV.DE", 12, 398], ["YAHOO:DTE.DE", 200, 29.5], ["YAHOO:MBG.DE", 80, 41.2], ["US:AAPL", 10, 260]],
+  HK: [["YAHOO:0700.HK", 200, 310], ["YAHOO:9988.HK", 600, 92], ["YAHOO:0005.HK", 800, 96], ["YAHOO:1299.HK", 1000, 68.5], ["YAHOO:3690.HK", 500, 120], ["US:AAPL", 10, 260]],
+  IN: [["RELIANCE", 50, 1180], ["TCS", 20, 3150], ["HDFCBANK", 120, 790], ["INFY", 40, 1420], ["ITC", 300, 285], ["US:AAPL", 5, 260]],
+};
+async function showSample() {
+  sample = true;
+  pf = { holdings: (SAMPLES[C.code] || SAMPLES.US).map(([symbol, qty, avg]) => ({ symbol, qty, avg })), source: null, realised: 0 };
+  msg(loc("These are sample holdings to look around with. Nothing is saved: import your file or type your holdings in to start."));
+  await enrich();
 }
 
 // ---------- add / edit by hand ----------
@@ -147,22 +167,40 @@ function draw() {
   const has = pf.holdings.length > 0;
   $("#empty").hidden = has;
   $("#main").hidden = !has;
-  $("#source").textContent = has && pf.source ? `${loc("from {source}", { source: sourceText(pf.source) })}${pf.updated ? ` · ${ago(Date.parse(pf.updated))}` : ""}` : "";
-  $("#btns").innerHTML = has
+  $("#source").textContent = has && !sample && pf.source ? `${loc("from {source}", { source: sourceText(pf.source) })}${pf.updated ? ` · ${ago(Date.parse(pf.updated))}` : ""}` : "";
+  $("#btns").innerHTML = sample
+    ? `<span class="pf-sample-tag">${loc("Sample holdings")}</span><button class="pill btnlike" id="imp">${loc("Import a new file")}</button><button class="pill btnlike" id="typeIn">${loc("Type yours in")}</button><button class="pill btnlike" id="clr">${loc("Close the sample")}</button>`
+    : has
     ? `<button class="pill btnlike" id="toWl" title="${loc("Make (or update) a watchlist called “Portfolio” with these stocks")}">${loc("Copy to a watchlist")}</button><button class="pill btnlike" id="imp">${loc("Import a new file")}</button><button class="pill btnlike danger" id="clr">${loc("Clear")}</button>`
     : "";
+  $("#addRow").hidden = sample;
   if (!has) {
     $("#pick").onclick = () => $("#file").click();
     $("#manualBtn").onclick = () => editDialog();
+    $("#sampleBtn").onclick = showSample;
     return;
   }
   $("#imp").onclick = () => $("#file").click();
+  if (sample) {
+    const leave = () => {
+      sample = false;
+      pf = { holdings: [], source: null, realised: 0 };
+      msg("");
+      draw();
+    };
+    $("#clr").onclick = leave;
+    $("#typeIn").onclick = () => {
+      leave();
+      editDialog();
+    };
+  } else {
   $("#clr").onclick = async () => {
     if (!(await ask(loc("Remove all holdings from this page?\nYour file and your Zerodha account aren't touched."), { ok: loc("Remove all"), danger: true }))) return;
     await save({ holdings: [], source: null, realised: 0 });
     msg("");
   };
   $("#toWl").onclick = copyToWatchlist;
+  }
   $("#addRow").onclick = () => editDialog();
 
   const R = rows();
@@ -193,7 +231,7 @@ function draw() {
     { k: "pnl", h: locx("P&amp;L"), cell: (r) => `<td class="${cls(r.pnl)}">${signed(r.pnl)}<small>${r.pnlPct != null ? fmtPct(r.pnlPct) : ""}</small></td>` },
     { k: "weight", h: locx("Weight"), cell: (r) => `<td>${r.weight != null ? `${r.weight.toFixed(1)}%` : "—"}</td>` },
     { k: "sector", h: locx("Sector"), l: 1, cell: (r) => `<td class="l muted pf-sector">${esc(sectorName(r.sector))}</td>` },
-    { k: "", h: "", cell: (r) => `<td class="pf-acts"><a href="/chart?symbol=${encodeURIComponent(yahoo(r.symbol))}&alert=1" title="${loc("Set an alert on the chart")}" class="pf-icon"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20h4"/></svg></a><button class="pf-icon" data-edit="${esc(r.symbol)}" title="${loc("Edit")}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button></td>` },
+    { k: "", h: "", cell: (r) => `<td class="pf-acts"><a href="/chart?symbol=${encodeURIComponent(yahoo(r.symbol))}&alert=1" title="${loc("Set an alert on the chart")}" class="pf-icon"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20h4"/></svg></a>${sample ? "" : `<button class="pf-icon" data-edit="${esc(r.symbol)}" title="${loc("Edit")}"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>`}</td>` },
   ];
   const val = (r) => r[sort.k];
   R.sort((a, b) => {

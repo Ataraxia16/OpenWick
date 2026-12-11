@@ -188,6 +188,7 @@ table.sc .skeleton { height: 300px; }
 .story.lead p { -webkit-line-clamp: 5; font-size: 14.5px; }
 @media (max-width: 1000px) { .story.lead { grid-column: auto; } }
 /* the companies and coins a headline names, with today's move */
+.pf-sample-tag { align-self: center; padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--border); color: var(--muted); font-size: 12px; font-weight: 600; }
 .n-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
 .n-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
 .n-tag:hover { border-color: var(--muted); }

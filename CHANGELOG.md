@@ -13,6 +13,7 @@ release on GitHub.
 
 - **Crypto in Markets.** Markets has a Crypto view next to Movers and Breadth. It shows the size of the whole crypto market, Bitcoin's and Ethereum's share of it, a fear and greed reading, and how many coins rose over 24 hours, 7 days and 30 days. Its tables list the biggest coins with their 7- and 30-day moves and distance from their all-time high, the day's gainers and losers, crypto sectors such as Layer 1, DeFi, memecoins and AI, and futures funding rates.
 - **Companies and coins under news headlines.** On the News page, a market or crypto headline shows the companies and coins it names, such as NVDA or BTC, with today's move. Click one to open its page.
+- **Sample holdings on the Portfolio page.** Before you import anything, Or look around with sample holdings fills the page with five holdings from your market and one from abroad, so you can see the totals, P&L and sector mix. Nothing is saved, and Close the sample empties the page again.
 - **A Williams Vix Fix example indicator.** `docs/examples/williams-vix-fix.js` plots the Williams Vix Fix in its own pane with a Bollinger Band, and colours the spikes that reach the band. Copy it into your `custom/` folder to use it.
 - **New custom indicator files wait for your OK.** A file added to your `custom/` folder from outside OpenWick no longer runs on its own: it waits under Indicators → My scripts, where you can read the code, turn it on or delete it. It's asked once per file, and files you save in the Script editor or already had are on.
 
@@ -22,6 +23,7 @@ release on GitHub.
 - **The market summary is on the first screen of the home page.** The photo and headline above it are a shorter band, so the summary shows without scrolling.
 - **The top story on the News page no longer has an empty area** above its headline.
 - **The empty Notes page explains notes once,** beside the list instead of in both columns.
+- **Brokers in a neutral order.** The journal lists the brokers it reads alphabetically, with Any other broker last, and the Portfolio page's Zerodha steps are one item after the any-broker CSV.
 - **Shorter index names in lists.** Watchlists and other lists show long index names in their short form, such as Dow Jones, Nasdaq and VIX, so they fit; the full name shows when you point at the row and on the details panel.
 - **Indicators in their own pane are named in that pane.** RSI, MACD and other indicators under the chart show their name, values and a remove button at the top left of their pane, and no longer take up room in the list over the price chart.
 - **OpenWick contacts only approved services.** Every outside service it uses is listed with what it's for in `lib/hosts.js`, and the app refuses any other address, including when a service redirects. Webhooks you set up for alerts still go wherever you point them.
