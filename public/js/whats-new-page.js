@@ -1,5 +1,6 @@
-// What's new: the release notes of every version (CHANGELOG.md), newest first, with this copy's
-// version marked and a line saying whether it's the newest release on GitHub.
+// What's new: the release notes of the newest version in this copy's CHANGELOG.md, marked when it's
+// this copy's version, and a line saying whether it's the newest release on GitHub. Older versions
+// are on GitHub (the link at the top).
 import { api, esc } from "./api.js";
 import { $, mountSite } from "./site.js";
 import { loc, locx, lang } from "./i18n.js";
@@ -24,9 +25,9 @@ status.innerHTML = `<span class="wn-dot"></span>${
       : esc(loc("You have v{version}. GitHub couldn't be reached to check for a newer version.", { version }))
 }${lang === "en" ? "" : ` <span class="muted">${esc(loc("The release notes are in English."))}</span>`}`;
 
-const rels = log?.releases || [];
-$("#notes").innerHTML = rels.length
-  ? rels.map((r) => releaseHtml(r, { current: r.version === version, label: (t) => (HEADINGS.includes(t) ? loc(t) : t) })).join("")
+const last = log?.releases?.[0];
+$("#notes").innerHTML = last
+  ? releaseHtml(last, { current: last.version === version, label: (t) => (HEADINGS.includes(t) ? loc(t) : t) })
   : `<div class="empty">${esc(loc("The release notes aren't in this copy of OpenWick."))}</div>`;
 // Mark this copy's version.
 const mine = document.getElementById(`v${version}`);
