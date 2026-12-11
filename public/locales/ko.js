@@ -571,7 +571,7 @@ export default {
   "open": "보유 중",
   "Console → Reports → Tradebook → Equity, or F&amp;O. Pick dates from your first trade, then Download (CSV or Excel).": "Console → Reports → Tradebook → Equity 또는 F&amp;O. 첫 거래부터 날짜를 고른 뒤 Download (CSV 또는 Excel).",
   "Statements → Activity → CSV, or a Flex Query with Trades (Executions). Times are read as {tz} (Settings).": "Statements → Activity → CSV, 또는 Trades(Executions)가 있는 Flex Query. 시간은 {tz} 기준으로 읽습니다 (설정).",
-  "Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV).": "Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV).",
+  "Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV). Kraken: Profile → Documents → Create export → Trades (CSV).": "Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV). Kraken: Profile → Documents → Create export → Trades (CSV).",
   "Robinhood: Reports and statements → Reports. Schwab: History → Export. Webull: Orders → Export.": "Robinhood: Reports and statements → Reports. Schwab: History → Export. Webull: Orders → Export.",
   "Trading 212: History → Export (CSV). Groww: Reports → Stocks order history.": "Trading 212: History → Export (CSV). Groww: Reports → Stocks order history.",
   "Any other broker": "그 밖의 증권사",

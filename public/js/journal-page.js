@@ -303,7 +303,7 @@ function drawHowTo() {
   $("#howTo").innerHTML = [
     b("Zerodha", loc("Console → Reports → Tradebook → Equity, or F&amp;O. Pick dates from your first trade, then Download (CSV or Excel).")),
     b("Interactive Brokers", loc("Statements → Activity → CSV, or a Flex Query with Trades (Executions). Times are read as {tz} (Settings).", { tz })),
-    b("Binance · Bybit · Coinbase", loc("Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV).")),
+    b("Binance · Bybit · Coinbase · Kraken", loc("Binance: Orders → Trade History → Export. Bybit: Orders → Spot → Trade History → Export (CSV). Coinbase: Statements → Transaction history (CSV). Kraken: Profile → Documents → Create export → Trades (CSV).")),
     b("Robinhood · Schwab · Webull", loc("Robinhood: Reports and statements → Reports. Schwab: History → Export. Webull: Orders → Export.")),
     b("Trading 212 · Groww", loc("Trading 212: History → Export (CSV). Groww: Reports → Stocks order history.")),
     b(loc("Any other broker"), loc("A CSV with {columns}; {optional} optional. Symbols like {examples}.", { columns: "<code>Date</code>, <code>Time</code>, <code>Symbol</code>, <code>Side</code>, <code>Quantity</code>, <code>Price</code>", optional: "<code>Fees</code>, <code>Currency</code>", examples: "<code>AAPL</code> (US), <code>SHEL.L</code>, <code>7203.T</code>, <code>BINANCE:BTCUSDT</code>" })),

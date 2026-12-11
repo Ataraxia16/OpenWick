@@ -309,6 +309,32 @@ test("Coinbase transaction history: buys and sells only", () => {
   assert.deepEqual(r.skipped, ["transfers and other rows"]);
 });
 
+test("Kraken trade history: legacy pairs, UTC times, fees and transaction IDs", () => {
+  const r = brokerFile("kraken", `txid,ordertxid,pair,time,type,ordertype,price,cost,fee,vol,margin,misc,ledgers
+    TX-KRAKEN-1,ORDER-1,XXBTZUSD,2026-11-18 10:15:00,buy,market,90000,900,0.9,0.01,,,
+    TX-KRAKEN-2,ORDER-2,XETHZEUR,2026-11-19 08:30:00,sell,limit,3000,1500,1.5,0.5,,,`);
+  assert.deepEqual(r.fills.map((f) => [f.sym, f.side, f.qty, f.price, f.fee, f.cur, f.src, f.id]), [
+    ["KRAKEN:BTCUSD", 1, 0.01, 90000, 0.9, "USD", "kraken", "TX-KRAKEN-1"],
+    ["KRAKEN:ETHEUR", -1, 0.5, 3000, 1.5, "EUR", "kraken", "TX-KRAKEN-2"],
+  ]);
+  assert.equal(r.fills[0].t, Date.UTC(2026, 10, 18, 10, 15) / 1000);
+  assert.equal(r.fills[1].t, Date.UTC(2026, 10, 19, 8, 30) / 1000);
+  assert.deepEqual(r.skipped, []);
+});
+
+test("Kraken trade history: pair names written with a slash or run together keep every letter", () => {
+  const r = brokerFile("kraken", `txid,ordertxid,pair,time,type,ordertype,price,cost,fee,vol,margin,misc,ledgers
+    TX-1,O-1,XRP/USD,2026-11-18 10:15:00.1234,buy,market,2,20,0.05,10,,,
+    TX-2,O-2,XMRUSD,2026-11-18 11:00:00,sell,limit,300,300,0.6,1,,,
+    TX-3,O-3,XTZUSD,2026-11-18 12:00:00,buy,limit,1,10,0.02,10,,,
+    TX-4,O-4,XETHXXBT,2026-11-18 13:00:00,buy,limit,0.03,0.03,0.0001,1,,,
+    TX-5,O-5,XDG/USD,2026-11-18 14:00:00,buy,limit,0.4,40,0.1,100,,,`);
+  assert.deepEqual(r.fills.map((f) => [f.sym, f.cur]), [
+    ["KRAKEN:XRPUSD", "USD"], ["KRAKEN:XMRUSD", "USD"], ["KRAKEN:XTZUSD", "USD"], ["KRAKEN:ETHBTC", "BTC"], ["KRAKEN:DOGEUSD", "USD"],
+  ]);
+  assert.equal(r.fills[0].t, Date.UTC(2026, 10, 18, 10, 15) / 1000);
+});
+
 test("Robinhood, Schwab and Webull: US shares, options and dividends left out", () => {
   const rh = brokerFile("robinhood", `"Activity Date","Process Date","Settle Date","Instrument","Description","Trans Code","Quantity","Price","Amount"
     "11/18/2026","11/18/2026","11/19/2026","AAPL","Apple","Buy","10","$230.00","($2,300.00)"
