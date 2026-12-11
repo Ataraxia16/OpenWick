@@ -6,16 +6,24 @@ html.page body { background: var(--bg); }
 .home main { max-width: 1240px; margin: 0 auto; padding: 0 28px 40px; }
 
 /* top navigation */
-.h-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 22px; height: 64px; padding: 0 28px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.h-nav { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 18px; height: 64px; padding: 0 28px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 .h-brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
-.h-links { display: flex; gap: 4px; }
-.h-links a { position: relative; color: color-mix(in srgb, var(--text) 72%, transparent); text-decoration: none; padding: 8px 14px; border-radius: 999px; font-weight: 500; border: 1px solid transparent; }
+.h-nav .spacer { flex: 1; }
+.h-links { display: flex; gap: 2px; margin-left: 14px; }
+.h-links a { position: relative; color: color-mix(in srgb, var(--text) 68%, transparent); text-decoration: none; padding: 7px 13px; border-radius: 999px; font-size: 14.5px; font-weight: 500; border: 1px solid transparent; }
 /* Hover: a pebble, almost clear, with a faint edge; it just appears, no sliding. */
 .h-links a:hover, .h-icon:hover { color: var(--text); background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .09); }
 [data-theme="light"] .h-links a:hover, [data-theme="light"] .h-icon:hover { background: rgba(0, 0, 0, .03); border-color: rgba(0, 0, 0, .07); }
-.h-links a.active { color: var(--text); }
-/* The current page: a short bar under the word. */
-.h-links a.active::after { content: ""; position: absolute; left: 50%; bottom: 2px; width: 18px; height: 2px; border-radius: 2px; background: currentColor; transform: translateX(-50%); }
+/* The current page: a soft filled pill. */
+.h-links a.active { color: var(--text); background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .1); }
+[data-theme="light"] .h-links a.active { background: rgba(0, 0, 0, .05); border-color: rgba(0, 0, 0, .08); }
+/* Market, language, notes and theme sit together as one quiet group before the main button. */
+.h-tools { display: flex; align-items: center; gap: 2px; }
+.h-nav .h-menu { display: none; }
+.h-tools .h-country { padding: 0 9px 0 8px; gap: 6px; }
+.h-tools .h-icon { width: 36px; height: 36px; }
+.h-kbd { flex: none; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--muted); font: 500 11px/1.4 inherit; font-family: inherit; letter-spacing: .02em; }
+.h-search:focus-within .h-kbd { display: none; }
 .h-icon { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 50%; background: transparent; color: var(--text); cursor: pointer; }
 .h-icon.active { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .12); }
 [data-theme="light"] .h-icon.active { background: rgba(0, 0, 0, .04); border-color: rgba(0, 0, 0, .09); }
@@ -528,7 +536,7 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .hs-filters button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
 .hs-h { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding: 10px 10px 4px; }
 .hs-empty { padding: 18px 10px; color: var(--muted); font-size: 13px; text-align: center; }
-.h-nav .h-results { min-width: 440px; }
+.h-nav .h-results { min-width: 440px; left: auto; right: 0; }
 
 /* ---------- country picker (top bar) ---------- */
 .h-country { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 12px 0 10px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; }
@@ -551,26 +559,36 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .h-lang { padding: 0 10px; gap: 6px; }
 /* Long page names (Japanese, German) stay on one line: the search box gives up room first. */
 .h-links a, .h-btn { white-space: nowrap; }
-.h-nav .h-search { flex: 0 1 260px; min-width: 150px; }
+/* The search box belongs to the group on the right: narrower, and close to the buttons beside it. */
+.h-nav .h-search { flex: 0 1 220px; min-width: 150px; height: 38px; }
+.h-nav .h-search + .h-tools { margin-left: -8px; }
 .dd-menu.lang-menu { width: 220px; }
 .lang-menu button { grid-template-columns: 1fr; }
 /* When the top bar doesn't fit (long page names in some languages, narrow windows), site.js folds it
    in steps: f1 turns the market and language buttons into icons, f2 turns the search box into a
    round button that opens over the bar, f3 packs the page links closer and leaves the logo without
-   its name, f4 hides the links. */
+   its name, f4 hides the links behind the menu button, f5 moves Notes and the language picker
+   into that menu, and f6 the Charts button. */
 .h-nav.f1 { gap: 14px; }
 .h-nav.f1 .h-links a { padding: 8px 9px; }
 .h-nav.f1 .h-country span { display: none; }
 .h-nav.f1 .h-country { padding: 0 10px; }
+.h-nav.f1 .h-kbd { display: none; }
 .h-nav.f2 .h-search { flex: 0 0 40px; width: 40px; min-width: 0; padding: 0 10px; cursor: pointer; }
 .h-nav.f2 .h-search input { width: 0; flex: 0 0 0; }
-.h-nav.f2 .h-search:focus-within { position: absolute; left: 160px; z-index: 2; width: min(420px, calc(100% - 190px)); padding: 0 14px; cursor: text; }
+.h-nav.f2 .h-search:focus-within { position: absolute; right: 28px; z-index: 2; width: min(420px, calc(100% - 56px)); padding: 0 14px; cursor: text; }
 .h-nav.f2 .h-search:focus-within input { flex: 1; }
 .h-nav.f3 { gap: 10px; }
 .h-nav.f3 .h-brand span { display: none; }
 .h-nav.f3 .h-links { gap: 0; }
 .h-nav.f3 .h-links a { padding: 8px 6px; font-size: 14px; }
 .h-nav.f4 .h-links { display: none; }
+.h-nav.f4 .h-menu { display: grid; }
+.h-nav.f5 .h-lang, .h-nav.f5 .h-tools a.h-icon { display: none; }
+.h-nav.f6 .h-btn { display: none; }
+.dd-menu.pages-menu { width: 210px; }
+.pages-menu .cm-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+@media (max-width: 900px) { .h-nav .h-menu { display: grid; } }
 
 /* Version badge above the home page headline: green when this is the newest release, grey when not. */
 .hero-ver { display: inline-flex; align-self: center; width: fit-content; align-items: center; gap: 7px; margin: 0 0 18px; padding: 5px 12px 5px 10px; border-radius: 999px; font-size: 12.5px; line-height: 1.2; text-decoration: none; color: var(--muted); background: color-mix(in srgb, var(--panel) 78%, transparent); border: 1px solid var(--border); backdrop-filter: blur(6px); }

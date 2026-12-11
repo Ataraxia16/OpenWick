@@ -25,6 +25,7 @@ release on GitHub.
 - **The empty Notes page explains notes once,** beside the list instead of in both columns.
 - **Brokers in a neutral order.** The journal lists the brokers it reads alphabetically, with Any other broker last, and the Portfolio page's Zerodha steps are one item after the any-broker CSV.
 - **The Screener's Custom technical rule row** opens with a chevron like the rest of the app, instead of the browser's own triangle.
+- **A tidier top bar.** The page links sit next to the logo, with the current page in a soft pill. The search box is on the right with its Ctrl K shortcut shown, and the market, language, notes and theme buttons are grouped before Charts. In a narrow window a menu button lists every page, so they stay one click away.
 - **Shorter index names in lists.** Watchlists and other lists show long index names in their short form, such as Dow Jones, Nasdaq and VIX, so they fit; the full name shows when you point at the row and on the details panel.
 - **Indicators in their own pane are named in that pane.** RSI, MACD and other indicators under the chart show their name, values and a remove button at the top left of their pane, and no longer take up room in the list over the price chart.
 - **OpenWick contacts only approved services.** Every outside service it uses is listed with what it's for in `lib/hosts.js`, and the app refuses any other address, including when a service redirects. Webhooks you set up for alerts still go wherever you point them.

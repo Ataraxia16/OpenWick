@@ -260,8 +260,34 @@ function openLangMenu(btn) {
   wireMenu(m, btn);
 }
 
+// The page menu, for when the top bar has no room for the page links (narrow windows).
+function openPagesMenu(btn, active) {
+  document.querySelector(".country-menu")?.remove();
+  const m = document.createElement("div");
+  m.className = "dd-menu country-menu pages-menu";
+  m.setAttribute("role", "menu");
+  const pages = [...LINKS, ["notes", "/notes", loc("Notes")], ["chart", "/chart", loc("Charts")]];
+  m.innerHTML = pages.map(([k, href, label]) => `<button role="menuitem" data-href="${href}" class="${k === active ? "on" : ""}"><span class="cm-name">${label}</span></button>`).join("") +
+    // On the narrowest bar the language button folds away too, so it's here.
+    (btn.closest(".h-nav")?.classList.contains("f5") ? `<div class="cm-sep"></div><button role="menuitem" data-lang><span class="cm-name">${loc("Language")}</span></button>` : "");
+  document.body.append(m);
+  const r = btn.getBoundingClientRect();
+  m.style.top = `${r.bottom + 8}px`;
+  m.style.left = `${Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8))}px`;
+  m.onclick = (e) => {
+    const href = e.target.closest("[data-href]")?.dataset.href;
+    if (href) location.href = href;
+    else if (e.target.closest("[data-lang]")) {
+      e.stopPropagation();
+      m.remove();
+      openLangMenu(btn);
+    }
+  };
+  wireMenu(m, btn);
+}
+
 // Keeps the top bar on one line: folds it a step at a time (see .f1 to .f4 in site.css) until it fits.
-const FOLDS = ["f1", "f2", "f3", "f4"];
+const FOLDS = ["f1", "f2", "f3", "f4", "f5", "f6"];
 function fitHeader(header) {
   const search = header.querySelector(".h-search");
   // The folded search box is a round button: a click anywhere on it puts the cursor in it.
@@ -291,15 +317,19 @@ function fitHeader(header) {
 export async function mountSite(active) {
   await firstRun();
   const header = $("header.h-nav");
+  const mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   header.innerHTML = `<a class="h-brand" href="/">${LOGO}<span>OpenWick</span></a>
-    <div class="h-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="navQ" placeholder="${loc("Search (Ctrl+K)")}" autocomplete="off" /><div class="h-results" id="navResults"></div></div>
-    <nav class="h-links">${LINKS.map(([k, href, label]) => `<a href="${href}" class="${k === active ? "active" : ""}">${label}</a>`).join("")}</nav>
+    <nav class="h-links">${LINKS.map(([k, href, label]) => `<a href="${href}" class="${k === active ? "active" : ""}"${k === active ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
     <span class="spacer"></span>
+    <div class="h-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg><input id="navQ" placeholder="${loc("Search")}" aria-label="${loc("Search")}" autocomplete="off" /><kbd class="h-kbd" aria-hidden="true">${mac ? "⌘K" : "Ctrl K"}</kbd><div class="h-results" id="navResults"></div></div>
+    <div class="h-tools">
     <button class="h-country" id="countryBtn" title="${loc("Pick the market the pages show")}" aria-haspopup="menu">${GLOBE_ICON}<span>${esc(placeName(country()))}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></svg></button>
     <button class="h-country h-lang" id="langBtn" title="${loc("Language")}" aria-label="${loc("Language")}" aria-haspopup="menu">${LANG_ICON}<span>${esc(LANG_SHORT[lang] || lang)}</span><svg class="chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></svg></button>
     <a class="h-icon ${active === "notes" ? "active" : ""}" href="/notes" title="${loc("Notes")}" aria-label="${loc("Notes")}">${NOTES_ICON}</a>
     <button class="h-icon" id="themeBtn" title="${loc("Light / dark")}"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg></button>
-    <a class="h-btn" href="/chart">${loc("Charts")}</a>`;
+    </div>
+    <a class="h-btn" href="/chart">${loc("Charts")}</a>
+    <button class="h-icon h-menu" id="menuBtn" title="${loc("Menu")}" aria-label="${loc("Menu")}" aria-haspopup="menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>`;
   wireSearch($("#navQ"), $("#navResults"));
   $("#countryBtn").onclick = (e) => {
     e.stopPropagation();
@@ -308,6 +338,10 @@ export async function mountSite(active) {
   $("#langBtn").onclick = (e) => {
     e.stopPropagation();
     openLangMenu($("#langBtn"));
+  };
+  $("#menuBtn").onclick = (e) => {
+    e.stopPropagation();
+    openPagesMenu($("#menuBtn"), active);
   };
   fitHeader(header);
   // Star buttons anywhere on the page (captured first, so a star inside a link or row only opens the menu).
