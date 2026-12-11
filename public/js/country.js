@@ -69,7 +69,7 @@ export const HOME = {
   IN: {
     adjective: "Indian", stocksHead: locx("Indian stocks"), marketsHead: locx("Indian markets"), indicesHead: locx("Indian indices"), universe: "nse", indices: "indices", news: "india", newsSources: "Economic Times, Mint, Business Standard, Moneycontrol",
     tiles: [["NIFTY 50", "YAHOO:^NSEI"], ["SENSEX", "YAHOO:^BSESN"], ["NIFTY BANK", "YAHOO:^NSEBANK"], ["NIFTY IT", "YAHOO:^CNXIT"], ["INDIA VIX", "YAHOO:^INDIAVIX"], ["Bitcoin", "BINANCE:BTCUSDT"], ["Ethereum", "BINANCE:ETHUSDT"], ["USD / INR", "FX:USDINR"]],
-    chips: [["NIFTY 50", "YAHOO:^NSEI"], ["BANK NIFTY", "YAHOO:^NSEBANK"], ["SENSEX", "YAHOO:^BSESN"], ["RELIANCE", "YAHOO:RELIANCE.NS"], ["HDFC BANK", "YAHOO:HDFCBANK.NS"], ["Bitcoin", "BINANCE:BTCUSDT"], ["Ethereum", "BINANCE:ETHUSDT"], ["USD/INR", "FX:USDINR"]],
+    chips: [["NIFTY 50", "YAHOO:^NSEI"], ["BANK NIFTY", "YAHOO:^NSEBANK"], ["SENSEX", "YAHOO:^BSESN"], ["RELIANCE", "YAHOO:RELIANCE.NS"], ["HDFC BANK", "YAHOO:HDFCBANK.NS"], ["Bitcoin", "BINANCE:BTCUSDT"], ["USD/INR", "FX:USDINR"]],
     placeholder: "RELIANCE, BANKNIFTY, BTC…", calendar: locx("India calendar"), calendarNote: locx("RBI, data and F&O expiry"),
   },
   US: {
