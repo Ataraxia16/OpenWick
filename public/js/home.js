@@ -239,7 +239,7 @@ setInterval(async () => {
   refreshWatchlist();
 }, 15000);
 
-// The top bar sits on the photo with no background of its own until the page scrolls past the photo.
+// The top bar sits on the hero with no background of its own until the page scrolls past it.
 {
   const nav = document.querySelector(".h-nav");
   const photo = document.querySelector(".cosmos");

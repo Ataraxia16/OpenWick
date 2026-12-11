@@ -91,6 +91,6 @@ OpenWick 是一个小巧的 Node.js 应用，没有任何依赖。用 `npm start
 
 ## 致谢
 
-由 **Sourav Chakraborty** 及[贡献者](../AUTHORS)开发。基于 Lewis Jackson 的 Quant Terminal（MIT）。图表由 [Lightweight Charts](https://github.com/tradingview/lightweight-charts)（Apache 2.0）绘制。首页照片作者为 Dietmar Rabich（CC BY-SA 4.0）。详情见 [`NOTICE`](../NOTICE) 和 [`LICENSE`](../LICENSE)。
+由 **Sourav Chakraborty** 及[贡献者](../AUTHORS)开发。基于 Lewis Jackson 的 Quant Terminal（MIT）。图表由 [Lightweight Charts](https://github.com/tradingview/lightweight-charts)（Apache 2.0）绘制。首页的画是汉斯·博隆吉尔的《花卉静物》（1639 年，荷兰国立博物馆），属于公有领域。详情见 [`NOTICE`](../NOTICE) 和 [`LICENSE`](../LICENSE)。
 
 如果 OpenWick 对你有用，在 GitHub 上点个星能帮助更多人找到它。

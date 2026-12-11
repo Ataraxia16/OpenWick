@@ -89,6 +89,6 @@ OpenWick is one small Node.js app with no dependencies. Run it from the code wit
 
 ## Credits
 
-Made by **Sourav Chakraborty** and the [contributors](AUTHORS). Built on Quant Terminal by Lewis Jackson (MIT). Charts are drawn with [Lightweight Charts](https://github.com/tradingview/lightweight-charts) (Apache 2.0). The home page photo is by Dietmar Rabich (CC BY-SA 4.0). Details are in [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE).
+Made by **Sourav Chakraborty** and the [contributors](AUTHORS). Built on Quant Terminal by Lewis Jackson (MIT). Charts are drawn with [Lightweight Charts](https://github.com/tradingview/lightweight-charts) (Apache 2.0). The home page painting is Hans Bollongier's Floral Still Life (1639, Rijksmuseum), in the public domain. Details are in [`NOTICE`](NOTICE) and [`LICENSE`](LICENSE).
 
 If OpenWick is useful to you, a star on GitHub helps other people find it.

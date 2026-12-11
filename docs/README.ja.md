@@ -91,6 +91,6 @@ OpenWick は依存関係のない小さな Node.js アプリです。`npm start`
 
 ## クレジット
 
-**Sourav Chakraborty** と[コントリビューター](../AUTHORS)が開発しています。Lewis Jackson による Quant Terminal（MIT）をもとにしています。チャートの描画には [Lightweight Charts](https://github.com/tradingview/lightweight-charts)（Apache 2.0）を使用しています。ホームページの写真は Dietmar Rabich によるものです（CC BY-SA 4.0）。詳しくは [`NOTICE`](../NOTICE) と [`LICENSE`](../LICENSE) をご覧ください。
+**Sourav Chakraborty** と[コントリビューター](../AUTHORS)が開発しています。Lewis Jackson による Quant Terminal（MIT）をもとにしています。チャートの描画には [Lightweight Charts](https://github.com/tradingview/lightweight-charts)（Apache 2.0）を使用しています。ホームページの絵はハンス・ボロンギールの《花の静物》（1639年、アムステルダム国立美術館）で、パブリックドメインです。詳しくは [`NOTICE`](../NOTICE) と [`LICENSE`](../LICENSE) をご覧ください。
 
 OpenWick が役に立ったら、GitHub でスターを付けていただけると、ほかの人にも見つけてもらいやすくなります。

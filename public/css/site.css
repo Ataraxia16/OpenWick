@@ -451,37 +451,47 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .sa-item button[data-del]:hover { color: var(--down); }
 .sa-desc { font-size: 13px; line-height: 1.55; margin: 0; }
 
-/* home: the photo behind the hero (and the top bar), fading into the page. Dark theme: the forest at
-   dusk under a black fade, white text. Light theme: the same forest as a pale misty photo under a
-   white fade, dark text. Only the current theme's photo is downloaded (CSS background), at 3840px on
-   high-density screens and 1920px otherwise. */
-.home .cosmos { position: absolute; top: 0; left: 0; right: 0; height: 470px; z-index: 0; overflow: hidden; pointer-events: none;
-  background: #0b0b0b center 50% / cover no-repeat;
-  background-image: image-set(url("/img/hero-1920.jpg") 1x, url("/img/hero-3840.jpg") 2x); }
-[data-theme="light"] .home .cosmos { background-color: #e9ecef;
-  background-image: image-set(url("/img/hero-light-1920.jpg") 1x, url("/img/hero-light-3840.jpg") 2x); }
-.home .cosmos::after { content: ""; position: absolute; inset: 0;
-  background:
-    radial-gradient(ellipse 62% 50% at 50% 46%, rgba(0, 0, 0, 0.7), transparent 78%),
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.88) 0, rgba(0, 0, 0, 0.6) 12%, rgba(0, 0, 0, 0.38) 32%, rgba(0, 0, 0, 0.4) 60%, var(--bg) 100%); }
-[data-theme="light"] .home .cosmos::after {
-  background:
-    radial-gradient(ellipse 62% 50% at 50% 46%, rgba(255, 255, 255, 0.72), transparent 78%),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.85) 0, rgba(255, 255, 255, 0.55) 12%, rgba(255, 255, 255, 0.3) 32%, rgba(255, 255, 255, 0.35) 60%, var(--bg) 100%); }
+/* home: a 1639 painting of tulips, painted two years after tulip mania burst, beside the headline.
+   It sits on the right of the hero and fades into the page through an oval vignette, so it reads as
+   a picture in a dark room rather than a box. Behind it, a faint warm glow takes the painting's
+   brown into the black. The painting is 55 kB (1x) or 190 kB (2x); only one is downloaded. */
+.home .cosmos { position: absolute; top: 0; left: 0; right: 0; height: 540px; z-index: 0; overflow: hidden; pointer-events: none;
+  background: radial-gradient(ellipse 38% 62% at 76% 34%, rgba(150, 100, 52, 0.13), transparent 72%); }
+[data-theme="light"] .home .cosmos { background: radial-gradient(ellipse 40% 64% at 76% 34%, rgba(176, 124, 70, 0.12), transparent 72%); }
+.home .hero-art { position: absolute; z-index: -1; top: -64px; right: -36px; width: 460px; height: 548px; pointer-events: none;
+  background: center top / cover no-repeat;
+  background-image: image-set(url("/img/tulips-1x.webp") 1x, url("/img/tulips-2x.webp") 2x);
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 52% 46%, #000 52%, rgba(0, 0, 0, 0.55) 72%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 52% 46%, #000 52%, rgba(0, 0, 0, 0.55) 72%, transparent 100%); }
+[data-theme="dark"] .home .hero-art { filter: brightness(0.9) saturate(0.95); }
+/* Light theme: the dark painting would leave a brown oval on white, so it hangs as a framed print
+   instead, a little crooked. */
+[data-theme="light"] .home .hero-art { top: 6px; right: 20px; width: 330px; height: 408px; -webkit-mask-image: none; mask-image: none;
+  border: 10px solid #fbf8f1; border-radius: 4px; box-sizing: content-box; transform: rotate(2.2deg);
+  box-shadow: 0 0 0 1px rgba(60, 40, 20, 0.1), 0 24px 50px -12px rgba(60, 40, 20, 0.35), 0 6px 14px rgba(60, 40, 20, 0.12); }
+/* The label under the painting, like a museum card. */
+.art-credit { position: absolute; right: 46px; top: calc(100% - 16px); width: 340px; display: flex; flex-direction: column; gap: 3px; text-align: center; font-size: 11.5px; line-height: 1.4; color: var(--muted); text-decoration: none; }
+.art-credit b { font-weight: 600; font-style: italic; color: color-mix(in srgb, var(--text) 80%, transparent); }
+.art-credit:hover, .art-credit:hover b { color: var(--text); }
+[data-theme="light"] .art-credit { right: 15px; top: calc(100% - 24px); }
+@media (max-width: 980px) {
+  .home .hero-art { opacity: 0.32; right: -120px; }
+  .art-credit { display: none; }
+}
 .home main { position: relative; z-index: 1; }
 
-/* Over the photo the top bar has no background or border of its own; it only gets one once the
-   page scrolls past the photo (home.js adds .scrolled), fading in. */
+/* Over the hero the top bar has no background or border of its own; it only gets one once the
+   page scrolls past it (home.js adds .scrolled), fading in. */
 .home .h-nav { background: transparent; border-bottom-color: transparent; backdrop-filter: none; transition: background 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease; }
 .home .h-nav.scrolled { background: color-mix(in srgb, var(--bg) 88%, transparent); border-bottom-color: var(--border); backdrop-filter: blur(10px); }
 .home .h-nav:not(.scrolled) .h-brand, .home .h-nav:not(.scrolled) .h-links a { font-weight: 600; }
 .home .h-nav:not(.scrolled) .h-search { backdrop-filter: blur(8px); }
-/* dark theme over the photo */
+/* dark theme over the hero */
 [data-theme="dark"] .home .h-nav:not(.scrolled) .h-brand, [data-theme="dark"] .home .h-nav:not(.scrolled) .h-links a { color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.6); }
 [data-theme="dark"] .home .h-nav:not(.scrolled) .h-icon { color: #fff; filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.9)); }
 [data-theme="dark"] .home .h-nav:not(.scrolled) .h-search { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
 [data-theme="dark"] .home .h-nav:not(.scrolled) .h-search, [data-theme="dark"] .home .h-nav:not(.scrolled) .h-search input::placeholder { color: rgba(255, 255, 255, 0.6); }
-/* light theme over the photo */
+/* light theme over the hero */
 [data-theme="light"] .home .h-nav:not(.scrolled) .h-brand, [data-theme="light"] .home .h-nav:not(.scrolled) .h-links a { color: #111; text-shadow: 0 1px 10px rgba(255, 255, 255, 0.9); }
 [data-theme="light"] .home .h-nav:not(.scrolled) .h-icon { color: #111; }
 [data-theme="light"] .home .h-nav:not(.scrolled) .h-search { background: rgba(255, 255, 255, 0.55); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
@@ -489,10 +499,12 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 [data-theme="light"] .home .h-nav:not(.scrolled) .h-search input { color: #111; }
 
 /* hero text: a band short enough that the market summary shows without scrolling */
-.home .hero { min-height: 406px; display: flex; flex-direction: column; justify-content: center; padding: 24px 0 44px; box-sizing: border-box; }
-.home .hero h1 { font-size: clamp(34px, 4.6vw, 58px); }
-.home .hero .h-search.big { margin-top: 26px; }
-.home .hero .hero-ver { margin-bottom: 14px; }
+.home .hero { position: relative; min-height: 476px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; padding: 24px min(520px, 38%) 64px 0; box-sizing: border-box; }
+.home .hero h1 { font-size: clamp(36px, 5vw, 64px); }
+.home .hero .h-search.big { width: min(560px, 100%); margin: 28px 0 0; }
+.home .hero .chips { justify-content: flex-start; }
+.home .hero .hero-ver { align-self: flex-start; margin-bottom: 16px; }
+@media (max-width: 980px) { .home .hero { padding-right: 0; } }
 .home .hero h1 span { background: none; -webkit-background-clip: border-box; background-clip: border-box; }
 .home .hero .chips a { backdrop-filter: blur(6px); }
 [data-theme="dark"] .home .hero h1 { color: #fff; text-shadow: 0 2px 30px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.5); }
@@ -505,12 +517,6 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 [data-theme="light"] .home .hero .chips a:hover { border-color: rgba(0, 0, 0, 0.5); color: #000; }
 [data-theme="light"] .home .hero .h-search.big { background: rgba(255, 255, 255, 0.85); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12); }
 
-/* photo credit */
-.cosmos-credit { position: absolute; right: 0; bottom: 14px; font-size: 11px; text-decoration: none; }
-[data-theme="dark"] .cosmos-credit { color: rgba(255, 255, 255, 0.55); }
-[data-theme="dark"] .cosmos-credit:hover { color: #fff; }
-[data-theme="light"] .cosmos-credit { color: rgba(0, 0, 0, 0.5); }
-[data-theme="light"] .cosmos-credit:hover { color: #000; }
 .h-brand img { display: block; border-radius: 8px; }
 
 /* selection style without colour: grey fill, thin white outline */
