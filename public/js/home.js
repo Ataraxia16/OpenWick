@@ -20,6 +20,18 @@ $("#newsSources").textContent = H.newsSources;
 $("#calHead").textContent = loc(H.calendar);
 $("#calNote").textContent = loc(H.calendarNote);
 
+// ---------- version ----------
+// Small, above the headline: green when this is the newest release on GitHub, grey when a newer one is
+// out (or GitHub can't be asked). It opens What's new.
+api.get("/api/version").then((v) => {
+  const el = $("#heroVer");
+  if (!v?.version) return;
+  el.classList.add(v.status === "latest" ? "live" : "old");
+  el.title = v.status === "latest" ? loc("The newest version") : v.status === "old" ? loc("Version {latest} is out", { latest: v.latest }) : loc("GitHub couldn't be reached to check for a newer version");
+  el.innerHTML = `<span class="hv-dot"></span><b>v${esc(v.version)}</b><span class="hv-sep">·</span><span>${esc(v.status === "old" ? loc("Version {latest} is out", { latest: v.latest }) : loc("What's new"))}</span>`;
+  el.hidden = false;
+}).catch(() => {});
+
 // ---------- market summary tiles with sparklines ----------
 const TILES = H.tiles;
 const spark = {};

@@ -33,6 +33,7 @@ import { conditionFn, backtest, magnifierTf } from "./public/lib/backtest.js";
 import { quantChecks } from "./public/lib/quant.js";
 import { parseTf } from "./public/lib/series.js";
 import * as proxy from "./lib/proxy.js";
+import * as releases from "./lib/releases.js";
 import { indiaEvents } from "./lib/india-calendar.js";
 import { mergeCalendar, scheduledEvents } from "./lib/world-calendar.js";
 import * as logos from "./lib/logos.js";
@@ -292,6 +293,7 @@ async function handle(req, res) {
       return serveStatic(res, PUBLIC, `${p.slice(1)}.html`);
     if (p === "/markets") return serveStatic(res, PUBLIC, "movers.html");
     if (p === "/notes") return serveStatic(res, PUBLIC, "notes.html");
+    if (p === "/whats-new") return serveStatic(res, PUBLIC, "whats-new.html");
     if (p === "/journal") return serveStatic(res, PUBLIC, "journal.html");
     if (p === "/chart" || p === "/chart/" || p === "/index.html")
       return serveStatic(res, PUBLIC, "index.html");
@@ -315,6 +317,9 @@ async function handle(req, res) {
         alerts: alerts.list().filter((a) => a.active).length,
       });
     }
+    // What's new: this copy's version, the newest release on GitHub, and the release notes.
+    if (p === "/api/version") return send(res, 200, await releases.versionInfo(VERSION));
+    if (p === "/api/changelog") return send(res, 200, { version: VERSION, releases: releases.readChangelog(path.join(ROOT, "CHANGELOG.md")) });
     if (p === "/api/probe") return send(res, 200, await data.probeAll());
     // Settings → Network. A change applies to the next request; nothing restarts.
     if (p === "/api/proxy") {

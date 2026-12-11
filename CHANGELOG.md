@@ -3,6 +3,12 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
+## Unreleased
+
+### Added
+
+- **What's new.** A new page, `/whats-new`, shows the release notes of every version, newest first, with your version marked. The home page shows your version, small, above the headline: green when it's the newest release, grey when a newer one is out. It opens What's new.
+
 ## v0.5.1
 
 ### Added

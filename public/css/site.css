@@ -552,3 +552,35 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .h-nav.f3 .h-links { gap: 0; }
 .h-nav.f3 .h-links a { padding: 8px 6px; font-size: 14px; }
 .h-nav.f4 .h-links { display: none; }
+
+/* Version badge above the home page headline: green when this is the newest release, grey when not. */
+.hero-ver { display: inline-flex; align-self: center; width: fit-content; align-items: center; gap: 7px; margin: 0 0 18px; padding: 5px 12px 5px 10px; border-radius: 999px; font-size: 12.5px; line-height: 1.2; text-decoration: none; color: var(--muted); background: color-mix(in srgb, var(--panel) 78%, transparent); border: 1px solid var(--border); backdrop-filter: blur(6px); }
+.hero-ver[hidden] { display: none; }
+.hero-ver b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.hero-ver .hv-sep { opacity: 0.6; }
+.hero-ver .hv-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.hero-ver.live b, .hero-ver.live .hv-dot { color: var(--up); }
+.hero-ver.live .hv-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 22%, transparent); }
+.hero-ver.old .hv-dot { opacity: 0.7; }
+.hero-ver:hover { color: var(--text); border-color: var(--muted); }
+
+/* What's new */
+.wn { max-width: 860px; }
+.wn-status { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 22px; font-size: 14px; color: var(--muted); }
+.wn-status .wn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.wn-status.live .wn-dot { background: var(--up); box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 22%, transparent); }
+.wn-status.live { color: var(--text); }
+.wn-status a { color: var(--accent); }
+.wn-rel { padding: 18px 0 8px; border-top: 1px solid var(--border); }
+.wn-rel h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 22px; letter-spacing: -0.01em; color: var(--text); font-variant-numeric: tabular-nums; }
+.wn-rel h3 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.wn-rel ul { margin: 0; padding-left: 20px; }
+.wn-rel li { margin: 6px 0; line-height: 1.55; font-size: 14.5px; color: var(--text); }
+.wn-rel li ul { margin-top: 4px; }
+.wn-rel li li { font-size: 14px; }
+.wn-rel code { font-size: 12.5px; padding: 1px 5px; border-radius: 4px; background: var(--panel); border: 1px solid var(--border); }
+.wn-rel a { color: var(--accent); }
+.wn-tag { font-size: 11.5px; font-weight: 600; letter-spacing: 0; padding: 2px 8px; border-radius: 999px; color: var(--muted); background: var(--panel-2); }
+.wn-tag.live { color: var(--up); background: color-mix(in srgb, var(--up) 14%, transparent); }
+.wn-status .muted { color: var(--muted); }
+.wn-rel p { margin: 6px 0; line-height: 1.55; font-size: 14.5px; color: var(--text); }

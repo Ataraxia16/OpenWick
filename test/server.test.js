@@ -67,6 +67,18 @@ test('the proxy setting is checked, saved and applied without a restart', async 
   await put({ mode: 'system' });
 });
 
+test("What's new: the page, the release notes and this copy's version", async () => {
+  const page = await fetch(`${base}/whats-new`);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /whats-new-page\.js/);
+  const log = await (await fetch(`${base}/api/changelog`)).json();
+  const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(log.version, pkg.version);
+  assert.equal(log.releases[0].version, pkg.version);
+  const v = await (await fetch(`${base}/api/version`)).json();
+  assert.deepEqual([v.version, v.status, v.latest], [pkg.version, 'unknown', null], 'offline: GitHub isn\'t asked');
+});
+
 test('state round-trips', async () => {
   await fetch(`${base}/api/state`, { method: 'PUT', headers: H, body: JSON.stringify({ watchlists: { Main: ['BINANCE:BTCUSDT'] } }) });
   const s = await (await fetch(`${base}/api/state`)).json();
