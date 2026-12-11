@@ -852,6 +852,10 @@ export class ChartPane {
       this.main.setData(bars.map((b) => this.pointFor(b)));
     }
     this.chart.panes().forEach((p, i) => p.setStretchFactor(i === 0 ? 1 : 0.28));
+    // Indicators in a pane of their own are listed in that pane, not over the price chart.
+    this.paneOf = paneOf;
+    this.updatePaneLegends();
+    this.watchPaneSizes();
     const all = [...markers, ...this.extraMarkers, ...this.tradeMarkers(), ...this.eventMarkers()]
       .map((m) => ({ ...m, time: this.toChart(m.time) }))
       .filter((m) => !this.replay || m.time <= this.times.at(-1));
@@ -983,7 +987,8 @@ export class ChartPane {
     html += `</div><div class="row lg-quote"${quote ? "" : " hidden"}>${quote}</div>`;
     // The arrow under the symbol folds the indicator and compare rows away (for every chart), so
     // their names don't sit over the candles; folded, it shows how many there are.
-    const extras = this.cfg.compare.length + this.cfg.indicators.filter((x) => BY_ID[x.id]).length;
+    const onPrice = this.cfg.indicators.filter((x) => BY_ID[x.id] && !(this.paneOf?.[x.uid] > 0));
+    const extras = this.cfg.compare.length + onPrice.length;
     const folded = !!stl.legendFolded && extras > 0;
     const foldBtn = extras
       ? `<div class="row lg-fold"><button data-act="fold" title="${folded ? loc("Show the indicator list") : loc("Hide the indicator list")}"><svg viewBox="0 0 24 24"><path d="${folded ? "M7 10l5 5 5-5" : "M7 14l5-5 5 5"}"/></svg>${folded ? `<span>${extras}</span>` : ""}</button></div>`
@@ -991,37 +996,91 @@ export class ChartPane {
     if (folded) {
       this.legendEl.innerHTML = html + foldBtn;
       this.legendEl.onclick = (e) => this.legendClick(e);
-      return;
+      return this.updatePaneLegends(i);
     }
     for (const sym of this.cfg.compare) {
       html += `<div class="row ind" data-compare="${esc(sym)}"><span class="name">${esc(ticker(sym))} (${loc("compare")})</span><span class="acts"><button data-act="rmcompare" title="${loc("Remove")}">${ICON.x}</button></span></div>`;
     }
-    for (const ind of this.cfg.indicators) {
-      const def = BY_ID[ind.id];
-      if (!def) continue;
-      const res = this.indResults[ind.uid] || {};
-      const params = stl.legendIndArgs !== false ? this.indicatorParamsLabel(ind) : "";
-      const vals = stl.legendIndValues === false || ind.style?.statusValues === false ? "" : res.error
-        ? `<span class="down">${esc(loc(res.error))}</span>`
-        : res.pending
-          ? '<span class="muted">loading…</span>'
-          : def.outputs
-            .filter((o) => !o.hidden && !ind.style?.off?.[o.key])
-            .map((o) => {
-              const v = res[o.key]?.[i];
-              return Number.isFinite(v)
-                ? `<span style="color:${ind.colors?.[o.key] || o.color}">${def.fmt ? def.fmt(v, this.app.figures?.[this.cfg.symbol]) : fmtPrice(v)}</span>`
-                : "";
-            })
-            .join(" ");
-      const short =
-        def.short || /\(([^)]+)\)$/.exec(def.name)?.[1].split(" / ")[0] || def.name;
-      html += `<div class="row ind" data-uid="${ind.uid}" style="${ind.hidden ? "opacity:.45" : ""}"><span class="name">${esc(short)} ${esc(params)}</span><span class="vals">${vals}</span><span class="acts"><button data-act="settings" title="${loc("Settings")}">${ICON.gear}</button><button data-act="hide" title="${ind.hidden ? loc("Show") : loc("Hide")}">${ind.hidden ? ICON.eyeOff : ICON.eye}</button><button data-act="remove" title="${loc("Remove")}">${ICON.x}</button></span></div>`;
-    }
+    for (const ind of onPrice) html += this.indRow(ind, i);
     for (const note of this.notes || [])
       html += `<div class="row note">${esc(note)}</div>`;
     this.legendEl.innerHTML = html + foldBtn;
     this.legendEl.onclick = (e) => this.legendClick(e);
+    this.updatePaneLegends(i);
+  }
+
+  // One indicator's line in a legend: name and settings, its values at bar i, and its buttons.
+  indRow(ind, i) {
+    const def = BY_ID[ind.id];
+    const stl = this.app.settings;
+    const res = this.indResults[ind.uid] || {};
+    const params = stl.legendIndArgs !== false ? this.indicatorParamsLabel(ind) : "";
+    const vals = stl.legendIndValues === false || ind.style?.statusValues === false ? "" : res.error
+      ? `<span class="down">${esc(loc(res.error))}</span>`
+      : res.pending
+        ? '<span class="muted">loading…</span>'
+        : def.outputs
+          .filter((o) => !o.hidden && !ind.style?.off?.[o.key])
+          .map((o) => {
+            const v = res[o.key]?.[i];
+            return Number.isFinite(v)
+              ? `<span style="color:${ind.colors?.[o.key] || o.color}">${def.fmt ? def.fmt(v, this.app.figures?.[this.cfg.symbol]) : fmtPrice(v)}</span>`
+              : "";
+          })
+          .join(" ");
+    const short =
+      def.short || /\(([^)]+)\)$/.exec(def.name)?.[1].split(" / ")[0] || def.name;
+    return `<div class="row ind" data-uid="${ind.uid}" style="${ind.hidden ? "opacity:.45" : ""}"><span class="name">${esc(short)} ${esc(params)}</span><span class="vals">${vals}</span><span class="acts"><button data-act="settings" title="${loc("Settings")}">${ICON.gear}</button><button data-act="hide" title="${ind.hidden ? loc("Show") : loc("Hide")}">${ind.hidden ? ICON.eyeOff : ICON.eye}</button><button data-act="remove" title="${loc("Remove")}">${ICON.x}</button></span></div>`;
+  }
+
+  // The name of each indicator in a pane of its own, at the top left of that pane, with its
+  // values and its buttons (Remove always showing).
+  updatePaneLegends(index = null) {
+    const i = index ?? this.shown.length - 1;
+    const groups = new Map();
+    for (const ind of this.cfg.indicators) {
+      const k = this.paneOf?.[ind.uid];
+      if (k > 0 && BY_ID[ind.id]) groups.set(k, [...(groups.get(k) || []), ind]);
+    }
+    this.paneLegends ||= new Map();
+    for (const [k, box] of this.paneLegends)
+      if (!groups.has(k)) {
+        box.remove();
+        this.paneLegends.delete(k);
+      }
+    for (const [k, list] of groups) {
+      let box = this.paneLegends.get(k);
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "legend pane-legend";
+        box.onclick = (e) => this.legendClick(e);
+        this.legendEl.after(box);
+        this.paneLegends.set(k, box);
+      }
+      box.innerHTML = list.map((ind) => this.indRow(ind, i)).join("");
+    }
+    this.placePaneLegends();
+  }
+  placePaneLegends() {
+    if (!this.paneLegends?.size) return;
+    const host = this.legendEl.parentNode.getBoundingClientRect();
+    const panes = this.chart.panes();
+    for (const [k, box] of this.paneLegends) {
+      const r = panes[k]?.getHTMLElement()?.getBoundingClientRect();
+      box.hidden = !r || r.height < 24;
+      if (box.hidden) continue;
+      box.style.top = `${Math.round(r.top - host.top) + 3}px`;
+      box.style.maxHeight = `${Math.max(20, Math.round(r.height) - 6)}px`;
+    }
+  }
+  // Panes change size when the window does or a divider is dragged: the names follow.
+  watchPaneSizes() {
+    this.paneSizes ||= new ResizeObserver(() => this.placePaneLegends());
+    this.paneSizes.disconnect();
+    for (const p of this.chart.panes()) {
+      const el = p.getHTMLElement();
+      if (el) this.paneSizes.observe(el);
+    }
   }
 
   legendClick(e) {

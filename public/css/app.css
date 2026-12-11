@@ -2023,3 +2023,13 @@ kbd, .sc-keys kbd { display: inline-block; min-width: 20px; padding: 2px 6px; bo
 .fr-note { min-height: 3em; margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .fr-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .fr-btns .btn { min-width: 96px; height: 38px; }
+
+/* Indicators in a pane of their own: their name at the pane's top left, with Remove always showing
+   (settings and hide on hover). */
+.legend.pane-legend { overflow: hidden; z-index: 3; }
+.legend.pane-legend[hidden] { display: none; }
+.legend.pane-legend .ind { background: color-mix(in srgb, var(--chart-bg) 75%, transparent); }
+.legend.pane-legend .ind .name { color: var(--text); }
+.legend.pane-legend .ind .acts { display: inline-flex; }
+.legend.pane-legend .ind .acts button:not([data-act="remove"]) { display: none; }
+.legend.pane-legend .ind:hover .acts button { display: inline-grid; }
