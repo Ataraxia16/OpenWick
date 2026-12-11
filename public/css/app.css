@@ -11,6 +11,7 @@
   --chart-bg: #1a1a1a;     /* the chart area: a step lighter than the black around it */
   --chart-text: #d1d1d1;
   --chart-border: #2e2e2e;
+  --chart-pane-sep: #3d3d3d;  /* the line between the price chart and the panes under it */
   --chart-grid: rgba(255, 255, 255, 0.05);
   --accent: #e8e8e8;
   --accent-soft: rgba(255, 255, 255, 0.09);
@@ -47,6 +48,7 @@
   --chart-bg: #f4f4f4;     /* light grey against the white panels */
   --chart-text: #2a2a2a;
   --chart-border: #dcdcdc;
+  --chart-pane-sep: #c4c4c4;
   --chart-grid: rgba(0, 0, 0, 0.06);
   --accent: #161616;
   --accent-soft: rgba(0, 0, 0, 0.06);
@@ -1657,6 +1659,7 @@ kbd, .sc-keys kbd { display: inline-block; min-width: 20px; padding: 2px 6px; bo
 [data-theme="dark"] {
   --chart-bg: #111111;
   --chart-border: #262626;
+  --chart-pane-sep: #3d3d3d;
   --chart-grid: rgba(255, 255, 255, 0.05);
 }
 
@@ -1675,6 +1678,7 @@ kbd, .sc-keys kbd { display: inline-block; min-width: 20px; padding: 2px 6px; bo
   --chart-bg: #f6f6f6;
   --chart-text: #2a2a2a;
   --chart-border: #e2e2e2;
+  --chart-pane-sep: #c4c4c4;
   --chart-grid: rgba(0, 0, 0, 0.06);
   --dialog: #ffffff;
   --control: #d5d9e1;
@@ -2026,6 +2030,10 @@ kbd, .sc-keys kbd { display: inline-block; min-width: 20px; padding: 2px 6px; bo
 
 /* Indicators in a pane of their own: their name at the pane's top left, with Remove always showing
    (settings and hide on hover). */
+/* The divider between the price chart and each pane under it (chart.js placePaneDividers): a thin
+   band of the page's gutter colour, edged with lines, so each pane reads as its own panel. */
+.pane-divider { position: absolute; left: 0; right: 0; height: 6px; z-index: 2; pointer-events: none; background: var(--gutter); border-top: 1px solid var(--chart-pane-sep); border-bottom: 1px solid var(--chart-pane-sep); box-sizing: border-box; }
+.pane-divider[hidden] { display: none; }
 .legend.pane-legend { overflow: hidden; z-index: 3; }
 .legend.pane-legend[hidden] { display: none; }
 .legend.pane-legend .ind { background: color-mix(in srgb, var(--chart-bg) 75%, transparent); }

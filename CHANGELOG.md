@@ -21,6 +21,7 @@ release on GitHub.
 
 - **A neutral chart in the Dark and Light themes.** The chart area is plain charcoal in Dark and light grey in Light, without the navy tint, and the high and low labels on the price scale are grey. Indicators are gold by default, with grey for their second line, such as MACD's signal or RSI's average, and colours you picked yourself stay as they are.
 - **A painting on the home page.** The forest photo is replaced by Hans Bollongier's Floral Still Life, a vase of striped tulips painted in 1639, two years after tulip mania, the first famous market bubble, burst. It glows out of the dark beside the headline in dark themes and hangs as a framed print in light ones, with a small caption. The home page also downloads far less: 55 to 190 kB instead of up to 2.4 MB.
+- **Clearer dividers between chart panes.** RSI, MACD and other indicators in their own panes are now set apart from the price chart and from each other by a visible band, instead of a faint one-pixel line.
 - **The market summary is on the first screen of the home page.** The picture and headline above it are a shorter band, so the summary shows without scrolling.
 - **The top story on the News page no longer has an empty area** above its headline.
 - **The empty Notes page explains notes once,** beside the list instead of in both columns.

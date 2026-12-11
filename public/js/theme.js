@@ -110,6 +110,7 @@ const VARS = {
   "--chart-text": [["text"], (c) => c.text],
   "--chart-bg": [["chartBg"], (c) => c.chartBg],
   "--chart-border": [["chartBg", "text"], (c) => mix(c.chartBg, c.text, 0.1)],
+  "--chart-pane-sep": [["chartBg", "text"], (c) => mix(c.chartBg, c.text, 0.24)],
   "--chart-grid": [["grid"], (c) => c.grid],
   "--grid": [["grid"], (c) => c.grid],
   "--chart-crosshair": [["crosshair"], (c) => c.crosshair],

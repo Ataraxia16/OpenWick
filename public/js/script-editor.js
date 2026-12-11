@@ -429,7 +429,7 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     chart?.remove();
     chart = LW.createChart($("#sxChart"), {
       autoSize: true,
-      layout: { background: { type: "solid", color: css("--chart-bg") }, textColor: css("--chart-text"), fontSize: 11, attributionLogo: false, panes: { separatorColor: css("--chart-border") } },
+      layout: { background: { type: "solid", color: css("--chart-bg") }, textColor: css("--chart-text"), fontSize: 11, attributionLogo: false, panes: { separatorColor: css("--chart-pane-sep") } },
       grid: { vertLines: { color: css("--chart-grid") }, horzLines: { color: css("--chart-grid") } },
       rightPriceScale: { borderColor: css("--chart-border") },
       timeScale: { borderColor: css("--chart-border"), timeVisible: true, rightOffset: 4 },

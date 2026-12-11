@@ -196,7 +196,7 @@ export class ChartPane {
         // No logo on the chart; the library is credited in Settings and in NOTICE instead.
         attributionLogo: false,
         panes: {
-          separatorColor: css("--chart-border"),
+          separatorColor: css("--chart-pane-sep"),
           separatorHoverColor: css("--accent-soft"),
           enableResize: true,
         },
@@ -1062,6 +1062,7 @@ export class ChartPane {
     this.placePaneLegends();
   }
   placePaneLegends() {
+    this.placePaneDividers();
     if (!this.paneLegends?.size) return;
     const host = this.legendEl.parentNode.getBoundingClientRect();
     const panes = this.chart.panes();
@@ -1069,8 +1070,31 @@ export class ChartPane {
       const r = panes[k]?.getHTMLElement()?.getBoundingClientRect();
       box.hidden = !r || r.height < 24;
       if (box.hidden) continue;
-      box.style.top = `${Math.round(r.top - host.top) + 3}px`;
+      box.style.top = `${Math.round(r.top - host.top) + 6}px`;
       box.style.maxHeight = `${Math.max(20, Math.round(r.height) - 6)}px`;
+    }
+  }
+  // The library draws a one-pixel line between panes, which is easy to miss; a strip over each
+  // boundary makes it a clear divider. It lets the mouse through, so the library's line can still
+  // be dragged to resize the panes.
+  placePaneDividers() {
+    const parent = this.legendEl.parentNode;
+    const host = parent.getBoundingClientRect();
+    const panes = this.chart.panes();
+    this.paneDivs ||= [];
+    while (this.paneDivs.length > Math.max(0, panes.length - 1)) this.paneDivs.pop().remove();
+    for (let k = 1; k < panes.length; k++) {
+      const r = panes[k].getHTMLElement()?.getBoundingClientRect();
+      let div = this.paneDivs[k - 1];
+      if (!div) {
+        div = document.createElement("div");
+        div.className = "pane-divider";
+        div.setAttribute("aria-hidden", "true");
+        parent.append(div);
+        this.paneDivs.push(div);
+      }
+      div.hidden = !r;
+      if (r) div.style.top = `${Math.round(r.top - host.top) - 3}px`;
     }
   }
   // Panes change size when the window does or a divider is dragged: the names follow.
