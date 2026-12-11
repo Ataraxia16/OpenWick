@@ -1587,7 +1587,6 @@ export default {
   "Size by": "Dimensione per",
   "Your markets.": "I tuoi mercati.",
   "On your machine.": "Sul tuo computer.",
-  "An open-source charting platform for stocks, indices and crypto in the US, the UK, Germany, Japan, Hong Kong and India. Free to use, free to change, and it runs on your own computer.": "Una piattaforma di grafici open source per azioni, indici e cripto di Stati Uniti, Regno Unito, Germania, Giappone, Hong Kong e India. Gratuita, liberamente modificabile, e gira sul tuo computer.",
   "Photo: Dietmar Rabich · CC BY-SA 4.0": "Foto: Dietmar Rabich · CC BY-SA 4.0",
   "Market summary": "Riepilogo del mercato",
   "See all on the chart ›": "Vedi tutto sul grafico ›",

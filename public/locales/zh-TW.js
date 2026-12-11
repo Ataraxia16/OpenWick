@@ -792,7 +792,6 @@ export default {
   "as typed": "按輸入內容",
   "Your markets.": "你的市場。",
   "On your machine.": "在你自己的電腦上。",
-  "An open-source charting platform for stocks, indices and crypto in the US, the UK, Germany, Japan, Hong Kong and India. Free to use, free to change, and it runs on your own computer.": "開源的圖表平臺，覆蓋美國、英國、德國、日本、香港和印度的股票、指數及加密貨幣。免費使用，可自由修改，在你自己的電腦上執行。",
   "Photo: Dietmar Rabich · CC BY-SA 4.0": "照片：Dietmar Rabich · CC BY-SA 4.0",
   "Market summary": "市場概覽",
   "See all on the chart ›": "在圖表上檢視全部 ›",

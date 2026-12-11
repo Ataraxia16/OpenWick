@@ -792,7 +792,6 @@ export default {
   "as typed": "como digitado",
   "Your markets.": "Seus mercados.",
   "On your machine.": "No seu computador.",
-  "An open-source charting platform for stocks, indices and crypto in the US, the UK, Germany, Japan, Hong Kong and India. Free to use, free to change, and it runs on your own computer.": "Uma plataforma de gráficos de código aberto para ações, índices e cripto dos EUA, Reino Unido, Alemanha, Japão, Hong Kong e Índia. Grátis para usar, livre para modificar, e roda no seu próprio computador.",
   "Photo: Dietmar Rabich · CC BY-SA 4.0": "Foto: Dietmar Rabich · CC BY-SA 4.0",
   "Market summary": "Resumo do mercado",
   "See all on the chart ›": "Ver tudo no gráfico ›",

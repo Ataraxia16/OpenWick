@@ -114,6 +114,7 @@ html.page body { background: var(--bg); }
 .pg-head h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; color: var(--text); }
 .pg-head .spacer { flex: 1; }
 .seg { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); }
+.seg:empty { display: none; }
 .seg button { border: 0; background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
 .seg button:hover { color: var(--text); background: var(--hover); }
 .seg button.active { color: var(--accent-fg); background: var(--accent); }
@@ -429,7 +430,7 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
    dusk under a black fade, white text. Light theme: the same forest as a pale misty photo under a
    white fade, dark text. Only the current theme's photo is downloaded (CSS background), at 3840px on
    high-density screens and 1920px otherwise. */
-.home .cosmos { position: absolute; top: 0; left: 0; right: 0; height: min(92vh, 980px); min-height: 640px; z-index: 0; overflow: hidden; pointer-events: none;
+.home .cosmos { position: absolute; top: 0; left: 0; right: 0; height: 470px; z-index: 0; overflow: hidden; pointer-events: none;
   background: #0b0b0b center 50% / cover no-repeat;
   background-image: image-set(url("/img/hero-1920.jpg") 1x, url("/img/hero-3840.jpg") 2x); }
 [data-theme="light"] .home .cosmos { background-color: #e9ecef;
@@ -462,18 +463,19 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 [data-theme="light"] .home .h-nav:not(.scrolled) .h-search, [data-theme="light"] .home .h-nav:not(.scrolled) .h-search input::placeholder { color: rgba(0, 0, 0, 0.55); }
 [data-theme="light"] .home .h-nav:not(.scrolled) .h-search input { color: #111; }
 
-/* hero text */
-.home .hero { min-height: calc(min(92vh, 980px) - 64px); display: flex; flex-direction: column; justify-content: center; padding: 40px 0 72px; box-sizing: border-box; }
+/* hero text: a band short enough that the market summary shows without scrolling */
+.home .hero { min-height: 406px; display: flex; flex-direction: column; justify-content: center; padding: 24px 0 44px; box-sizing: border-box; }
+.home .hero h1 { font-size: clamp(34px, 4.6vw, 58px); }
+.home .hero .h-search.big { margin-top: 26px; }
+.home .hero .hero-ver { margin-bottom: 14px; }
 .home .hero h1 span { background: none; -webkit-background-clip: border-box; background-clip: border-box; }
 .home .hero .chips a { backdrop-filter: blur(6px); }
 [data-theme="dark"] .home .hero h1 { color: #fff; text-shadow: 0 2px 30px rgba(0, 0, 0, 0.75), 0 1px 3px rgba(0, 0, 0, 0.5); }
 [data-theme="dark"] .home .hero h1 span { color: rgba(255, 255, 255, 0.68); }
-[data-theme="dark"] .home .hero p { color: rgba(255, 255, 255, 0.92); font-weight: 500; text-shadow: 0 1px 14px rgba(0, 0, 0, 0.9), 0 0 2px rgba(0, 0, 0, 0.6); }
 [data-theme="dark"] .home .hero .chips a { color: #fff; border-color: rgba(255, 255, 255, 0.28); background: rgba(0, 0, 0, 0.45); }
 [data-theme="dark"] .home .hero .chips a:hover { border-color: rgba(255, 255, 255, 0.6); color: #fff; }
 [data-theme="light"] .home .hero h1 { color: #0f0f0f; text-shadow: 0 2px 30px rgba(255, 255, 255, 0.8); }
 [data-theme="light"] .home .hero h1 span { color: rgba(0, 0, 0, 0.5); }
-[data-theme="light"] .home .hero p { color: rgba(0, 0, 0, 0.78); font-weight: 500; text-shadow: 0 1px 14px rgba(255, 255, 255, 0.9); }
 [data-theme="light"] .home .hero .chips a { color: #111; border-color: rgba(0, 0, 0, 0.18); background: rgba(255, 255, 255, 0.6); }
 [data-theme="light"] .home .hero .chips a:hover { border-color: rgba(0, 0, 0, 0.5); color: #000; }
 [data-theme="light"] .home .hero .h-search.big { background: rgba(255, 255, 255, 0.85); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.12); }

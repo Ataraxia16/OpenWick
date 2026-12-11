@@ -1587,7 +1587,6 @@ export default {
   "Size by": "크기 기준",
   "Your markets.": "당신의 시장.",
   "On your machine.": "당신의 컴퓨터에서.",
-  "An open-source charting platform for stocks, indices and crypto in the US, the UK, Germany, Japan, Hong Kong and India. Free to use, free to change, and it runs on your own computer.": "미국, 영국, 독일, 일본, 홍콩, 인도의 주식, 지수, 암호화폐를 위한 오픈 소스 차트 플랫폼입니다. 무료로 쓰고 자유롭게 고칠 수 있으며, 내 컴퓨터에서 실행됩니다.",
   "Photo: Dietmar Rabich · CC BY-SA 4.0": "사진: Dietmar Rabich · CC BY-SA 4.0",
   "Market summary": "시장 요약",
   "See all on the chart ›": "차트에서 모두 보기 ›",
