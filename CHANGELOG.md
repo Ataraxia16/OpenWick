@@ -11,6 +11,7 @@ release on GitHub.
 - **Recently used indicators.** The indicator picker has a Recently used section with the last 12 indicators and strategies you added, newest first. It opens there when the list has something in it, and Clear the list empties it.
 - **Kraken trades in the journal.** The journal imports Kraken's Trades export (CSV), and the trades show on Kraken's charts.
 
+- **A Williams Vix Fix example indicator.** `docs/examples/williams-vix-fix.js` plots the Williams Vix Fix in its own pane with a Bollinger Band, and colours the spikes that reach the band. Copy it into your `custom/` folder to use it.
 - **New custom indicator files wait for your OK.** A file added to your `custom/` folder from outside OpenWick no longer runs on its own: it waits under Indicators → My scripts, where you can read the code, turn it on or delete it. It's asked once per file, and files you save in the Script editor or already had are on.
 
 ### Changed

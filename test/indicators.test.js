@@ -112,6 +112,20 @@ test('the template and the bundled example follow the custom indicator format', 
   assert.deepEqual(I.indicatorProblems(ex), []);
 });
 
+test('the Williams Vix Fix example follows the format and computes its formula', async () => {
+  const wvf = (await import('../docs/examples/williams-vix-fix.js')).default;
+  assert.deepEqual(I.indicatorProblems(wvf), []);
+  I.registerIndicator({ ...wvf, id: 'custom:williams-vix-fix' });
+  const out = I.compute('custom:williams-vix-fix', bars);
+  for (const k of ['wvf', 'upper', 'basis', 'colors']) assert.equal(out[k].length, bars.length, k);
+  // Bar 21 is the first full 22-bar window (bars 0..21).
+  const hc21 = Math.max(...bars.slice(0, 22).map((b) => b.close));
+  const expected21 = (100 * (hc21 - bars[21].low)) / hc21;
+  assert.ok(near(out.wvf[21], expected21), `expected ${expected21}, got ${out.wvf[21]}`);
+  assert.ok(Number.isNaN(out.wvf[20]));
+  assert.ok(Number.isFinite(out.upper[50]) && out.upper[50] >= out.basis[50]);
+});
+
 test('the alert example indicator follows the format and an alert on its output fires on its signal bars', async () => {
   const { conditionFn } = await import('../public/lib/backtest.js');
   const ex = (await import('../docs/examples/alert-example.js')).default;
