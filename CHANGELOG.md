@@ -11,6 +11,10 @@ release on GitHub.
 - **Recently used indicators.** The indicator picker has a Recently used section with the last 12 indicators and strategies you added, newest first. It opens there when the list has something in it, and Clear the list empties it.
 - **Kraken trades in the journal.** The journal imports Kraken's Trades export (CSV), and the trades show on Kraken's charts.
 
+### Fixed
+
+- **Company revenue is back** on stock pages, in the screener and in the financials charts. Yahoo stopped filling the revenue figures it used to send, so OpenWick now reads them where Yahoo moved them, and figures downloaded without revenue are downloaded again.
+
 ## v0.5.1
 
 ### Added

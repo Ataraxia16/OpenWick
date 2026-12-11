@@ -52,3 +52,36 @@ test('size classes follow market-cap rank: 100 large, 150 mid, the rest small', 
   assert.equal(rows[249].capClass, 'Mid cap');
   assert.equal(rows[250].capClass, 'Small cap');
 });
+
+test("revenue comes from Yahoo's OperatingRevenue when the TotalRevenue series are empty", async () => {
+  const { pickFundamentals } = await import("../lib/fund-fetch.js");
+  const row = (d, v) => ({ asOfDate: d, currencyCode: "USD", reportedValue: { raw: v } });
+  const ts = (type, rows) => ({ meta: { type: [type] }, [type]: rows });
+  const years = ["2023-09-30", "2024-09-30", "2025-09-30"];
+  const yahoo = (revType) => ({ timeseries: { result: [
+    ts("annualTotalRevenue", revType === "total" ? years.map((d, i) => row(d, 100 + i)) : []),
+    ts("annualOperatingRevenue", revType === "operating" ? years.map((d, i) => row(d, 100 + i)) : []),
+    ts("trailingTotalRevenue", []),
+    ts("trailingOperatingRevenue", [row("2025-09-30", 103)]),
+    ts("quarterlyOperatingRevenue", [row("2025-06-30", 25), row("2025-09-30", 26)]),
+    ts("annualNetIncome", years.map((d, i) => row(d, 10 + i))),
+  ] } });
+  for (const kind of ["total", "operating"]) {
+    const f = pickFundamentals(yahoo(kind));
+    assert.deepEqual(f.rev, [100, 101, 102], kind);
+    assert.equal(f.fy, "2025-09", kind);
+    assert.deepEqual(f.ann.rev, [100, 101, 102], kind);
+  }
+  const f = pickFundamentals(yahoo("operating"));
+  assert.equal(f.tRev, 103);
+  assert.deepEqual(f.qRev, [25, 26]);
+  assert.deepEqual(f.qtr.rev, [25, 26]);
+});
+
+test("saved figures without any revenue count as out of date", async () => {
+  const { lacksRevenue } = await import("../lib/fund-fetch.js");
+  assert.equal(lacksRevenue({ A: { rev: [], ni: [1] }, B: { ni: [2] } }), true);
+  assert.equal(lacksRevenue({ A: { rev: [], ni: [1] }, B: { rev: [null, 5] } }), false);
+  assert.equal(lacksRevenue({ A: { ann: { dates: ["2025-03"], rev: [9] } } }), false);
+  assert.equal(lacksRevenue({}), false, "nothing saved yet is a different case");
+});
