@@ -1,11 +1,12 @@
 // "Indicators, metrics and strategies": the picker opened from the top bar. Sections on the left
-// (Favorites and My scripts; Technicals and Fundamentals), tabs inside each, a search across all
-// of them, and a star on every row to keep it in Favorites.
+// (Favorites, Recently used and My scripts; Technicals and Fundamentals), tabs inside each, a
+// search across all of them, and a star on every row to keep it in Favorites.
 import { esc } from "./api.js";
 import { INDICATORS, BY_ID } from "../lib/indicators.js";
 import { EXAMPLE_STRATEGIES } from "../lib/backtest.js";
 import { FUND_CATEGORIES } from "../lib/fund-metrics.js";
 import { loc, locx } from "./i18n.js";
+import { recentList } from "./fav-tools.js";
 
 const PROFILES = new Set(["vpvr", "svp"]);
 const NOT_TECHNICAL = new Set(["Patterns", "Fundamentals", "Custom"]);
@@ -13,6 +14,7 @@ const STAR = '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 
 const NAV = [
   ["h", locx("Personal")],
   ["fav", locx("Favorites"), '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z"/></svg>'],
+  ["recent", locx("Recently used"), '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>'],
   ["mine", locx("My scripts"), '<svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg>'],
   ["h", locx("Built-in")],
   ["tech", locx("Technicals"), '<svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 6-8 3 3"/></svg>'],
@@ -62,7 +64,9 @@ export function openIndicatorPicker(app) {
     tabsEl = card.querySelector(".ip-tabs"),
     note = card.querySelector(".ip-note"),
     list = card.querySelector(".ip-list");
-  const view = (app.pickerView ||= { sec: "tech", tab: { tech: "Indicators", fund: "All" } });
+  const recent = () => (Array.isArray(app.state.pickerRecent) ? app.state.pickerRecent : []);
+  // The first time it opens, the picker starts on Recently used when there's something in it.
+  const view = (app.pickerView ||= { sec: recent().length ? "recent" : "tech", tab: { tech: "Indicators", fund: "All" } });
   const favs = () => new Set(app.state.pickerFavorites || []);
   let items = allItems(app);
 
@@ -94,6 +98,12 @@ export function openIndicatorPicker(app) {
       const all = flat();
       rows = [...fav].map((k) => all.get(k)).filter(Boolean);
       if (!rows.length) return (list.innerHTML = empty(loc("Star an indicator, metric or strategy and it shows here.")));
+    } else if (view.sec === "recent") {
+      const all = flat();
+      rows = recent().map((k) => all.get(k)).filter(Boolean);
+      if (!rows.length) return (list.innerHTML = empty(loc("The indicators and strategies you add show here, the most recent first.")));
+      list.innerHTML = rows.map((it) => row(it, fav)).join("") + `<div class="ip-acts ip-acts-end"><button class="ip-act" data-clear-recent><span>${loc("Clear the list")}</span></button></div>`;
+      return;
     } else if (view.sec === "mine") {
       rows = items.mine;
       const acts = `<div class="ip-acts"><button class="ip-act" data-editor="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>${loc("New indicator")}</span></button><button class="ip-act" data-editor="strategy"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 8-9"/></svg><span>${loc("New strategy")}</span></button><button class="ip-act" data-editor="open"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg><span>${loc("Script editor")}</span></button></div>`;
@@ -133,6 +143,11 @@ export function openIndicatorPicker(app) {
       const k = ed.dataset.editor;
       return app.panels.openEditor(k === "new", k === "strategy" ? { template: "strat-ema" } : {});
     }
+    if (e.target.closest("[data-clear-recent]")) {
+      app.state.pickerRecent = [];
+      app.persist();
+      return draw();
+    }
     const star = e.target.closest("[data-star]");
     if (star) {
       const f = favs();
@@ -145,6 +160,9 @@ export function openIndicatorPicker(app) {
     const r = e.target.closest("[data-key]");
     const it = r && flat().get(r.dataset.key);
     if (!it) return;
+    // Recently used: the list isn't redrawn now, so the rows don't move under the pointer.
+    app.state.pickerRecent = recentList(app.state.pickerRecent, it.key);
+    app.persist();
     if (it.kind === "strat") {
       app.closeModal();
       return app.panels.loadStrategy(it.stratKey);

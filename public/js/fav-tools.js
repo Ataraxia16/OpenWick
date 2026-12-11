@@ -33,3 +33,12 @@ export function favTfList(saved, normalize, valid) {
   }
   return out;
 }
+
+// Recently used indicators and strategies: the "Recently used" section of the indicator picker.
+// Saved in state.pickerRecent, newest first: the one just added goes to the top (moved there if it
+// was already in the list), without repeats, at most `max`.
+export const RECENT_MAX = 12;
+export function recentList(saved, key, max = RECENT_MAX) {
+  const old = (Array.isArray(saved) ? saved : []).filter((k) => typeof k === "string" && k && k !== key);
+  return [key, ...new Set(old)].slice(0, max);
+}

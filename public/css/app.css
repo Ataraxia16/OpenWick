@@ -1768,6 +1768,9 @@ kbd, .sc-keys kbd { display: inline-block; min-width: 20px; padding: 2px 6px; bo
 /* My scripts: create and edit actions above the list */
 .ip-acts { display: flex; gap: 8px; padding: 6px 4px 10px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
 .ip-act { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border: 1px solid var(--control); border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.ip-acts.ip-acts-end { border-bottom: 0; border-top: 1px solid var(--border); margin: 6px 0 0; padding: 10px 4px 4px; }
+.ip-acts-end .ip-act { height: 28px; padding: 0 10px; font-size: 12px; color: var(--muted); border-color: var(--border); }
+.ip-acts-end .ip-act:hover { color: var(--text); }
 .ip-act:hover { background: var(--hover); }
 .ip-act svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .gauge svg { height: auto; stroke: none; fill: none; aspect-ratio: 380 / 160; }

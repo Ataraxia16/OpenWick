@@ -47,3 +47,15 @@ test("starred intervals keep their order, are written one way and must be ones t
   assert.deepEqual(favs, ["4h", "45m"]);
   assert.deepEqual(favTfList(["1M", "1m", "2W", "3s"], norm, valid), ["1M", "1m", "2W", "3s"], "months and minutes stay apart");
 });
+
+test("recently used indicators: newest first, no repeats, at most twelve", async () => {
+  const { recentList, RECENT_MAX } = await import("../public/js/fav-tools.js");
+  assert.deepEqual(recentList(undefined, "rsi"), ["rsi"]);
+  assert.deepEqual(recentList(["ema", "rsi", "macd"], "rsi"), ["rsi", "ema", "macd"], "used again: back to the top");
+  assert.deepEqual(recentList(["ema", "ema", 5, "", null], "vwap"), ["vwap", "ema"], "a damaged saved list is tidied");
+  const full = Array.from({ length: RECENT_MAX }, (_, i) => `i${i}`);
+  const next = recentList(full, "strat:ex:EMA cross");
+  assert.equal(next.length, RECENT_MAX);
+  assert.equal(next[0], "strat:ex:EMA cross");
+  assert.ok(!next.includes(`i${RECENT_MAX - 1}`), "the oldest drops off");
+});
