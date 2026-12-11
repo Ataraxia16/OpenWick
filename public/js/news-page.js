@@ -1,6 +1,6 @@
 // News page: the picked country's market headlines and crypto's, or headlines for one stock or coin.
-import { api, esc } from "./api.js";
-import { $, mountSite, ago, newsNote } from "./site.js";
+import { api, esc, fmtPct } from "./api.js";
+import { $, mountSite, ago, newsNote, pageUrl, cls } from "./site.js";
 import { home, countryCode } from "./country.js";
 import { loc } from "./i18n.js";
 const C_CODE = countryCode();
@@ -9,6 +9,26 @@ const H = home();
 const MARKET = H.news; // "india", "market:US"…
 const qp = new URLSearchParams(location.search);
 let topic = qp.get("symbol") ? null : qp.get("topic") === "crypto" ? "crypto" : MARKET;
+
+// The companies and coins a headline names, as small tags; their price moves fill in once fetched.
+const tagLabel = (id) => String(id).split(":").pop().replace(/\.(NS|BO|L|T|DE|HK)$/, "").replace(/USDT$/, "");
+const tags = (n) =>
+  n.symbols?.length
+    ? `<span class="n-tags">${n.symbols.map((s) => `<span class="n-tag" data-sym="${esc(s)}" title="${esc(s)}">${esc(tagLabel(s))}<i></i></span>`).join("")}</span>`
+    : "";
+async function fillTags(items) {
+  const ids = [...new Set(items.flatMap((n) => n.symbols || []))];
+  if (!ids.length) return;
+  const q = await api.get(`/api/quotes?symbols=${encodeURIComponent(ids.join(","))}`).catch(() => ({}));
+  for (const el of document.querySelectorAll("#list .n-tag")) {
+    const r = q[el.dataset.sym];
+    if (!r) continue;
+    if (r.title) el.title = r.title;
+    if (r.changePct == null) continue;
+    el.querySelector("i").textContent = fmtPct(r.changePct);
+    el.querySelector("i").className = cls(r.changePct);
+  }
+}
 
 async function show(symbol, label) {
   document.querySelectorAll("#topics button").forEach((b) => b.classList.toggle("active", b.dataset.t === symbol));
@@ -23,12 +43,22 @@ async function show(symbol, label) {
           <span class="src">${esc(n.source || "")}${n.time ? ` · ${esc(ago(n.time))}` : ""}</span>
           <b>${esc(n.title)}</b>
           ${n.summary ? `<p>${esc(n.summary)}</p>` : ""}
+          ${tags(n)}
         </a>`).join("")
       : `<div class="empty">${loc("No headlines right now.")}</div>`;
+    fillTags(items);
   } catch (e) {
     $("#list").innerHTML = `<div class="empty">${loc("News isn't loading right now ({error}).", { error: esc(e.message) })}</div>`;
   }
 }
+
+// A tag opens that company's or coin's page instead of the article.
+$("#list").addEventListener("click", (e) => {
+  const tag = e.target.closest(".n-tag");
+  if (!tag) return;
+  e.preventDefault();
+  location.href = pageUrl(tag.dataset.sym);
+});
 
 $("#topics").onclick = (e) => {
   const t = e.target.closest("[data-t]")?.dataset.t;

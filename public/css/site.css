@@ -183,10 +183,18 @@ table.sc .skeleton { height: 300px; }
 .story .src { color: var(--muted); font-size: 12px; font-weight: 500; }
 .story b { font-size: 15.5px; line-height: 1.4; font-weight: 600; }
 .story p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.story.lead { grid-column: span 2; grid-row: span 2; justify-content: flex-end; padding: 26px; background: linear-gradient(160deg, var(--accent-soft), var(--panel) 70%); }
-.story.lead b { font-size: 26px; letter-spacing: -0.01em; }
+.story.lead { grid-column: span 2; padding: 24px 26px; background: linear-gradient(160deg, var(--accent-soft), var(--panel) 70%); }
+.story.lead b { font-size: 23px; letter-spacing: -0.01em; }
 .story.lead p { -webkit-line-clamp: 5; font-size: 14.5px; }
-@media (max-width: 1000px) { .story.lead { grid-column: auto; grid-row: auto; } }
+@media (max-width: 1000px) { .story.lead { grid-column: auto; } }
+/* the companies and coins a headline names, with today's move */
+.n-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+.n-tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.n-tag:hover { border-color: var(--muted); }
+.n-tag i { font-style: normal; font-weight: 500; font-variant-numeric: tabular-nums; }
+.n-tag i:empty { display: none; }
+.n-tag i.up { color: var(--up); }
+.n-tag i.down { color: var(--down); }
 .news-grid .skeleton { height: 160px; }
 
 /* ---------- screener ---------- */

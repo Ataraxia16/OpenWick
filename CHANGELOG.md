@@ -12,6 +12,7 @@ release on GitHub.
 - **Kraken trades in the journal.** The journal imports Kraken's Trades export (CSV), and the trades show on Kraken's charts.
 
 - **Crypto in Markets.** Markets has a Crypto view next to Movers and Breadth. It shows the size of the whole crypto market, Bitcoin's and Ethereum's share of it, a fear and greed reading, and how many coins rose over 24 hours, 7 days and 30 days. Its tables list the biggest coins with their 7- and 30-day moves and distance from their all-time high, the day's gainers and losers, crypto sectors such as Layer 1, DeFi, memecoins and AI, and futures funding rates.
+- **Companies and coins under news headlines.** On the News page, a market or crypto headline shows the companies and coins it names, such as NVDA or BTC, with today's move. Click one to open its page.
 - **A Williams Vix Fix example indicator.** `docs/examples/williams-vix-fix.js` plots the Williams Vix Fix in its own pane with a Bollinger Band, and colours the spikes that reach the band. Copy it into your `custom/` folder to use it.
 - **New custom indicator files wait for your OK.** A file added to your `custom/` folder from outside OpenWick no longer runs on its own: it waits under Indicators → My scripts, where you can read the code, turn it on or delete it. It's asked once per file, and files you save in the Script editor or already had are on.
 
@@ -19,6 +20,7 @@ release on GitHub.
 
 - **A neutral chart in the Dark and Light themes.** The chart area is plain charcoal in Dark and light grey in Light, without the navy tint, and the high and low labels on the price scale are grey. Indicators are gold by default, with grey for their second line, such as MACD's signal or RSI's average, and colours you picked yourself stay as they are.
 - **The market summary is on the first screen of the home page.** The photo and headline above it are a shorter band, so the summary shows without scrolling.
+- **The top story on the News page no longer has an empty area** above its headline.
 - **Shorter index names in lists.** Watchlists and other lists show long index names in their short form, such as Dow Jones, Nasdaq and VIX, so they fit; the full name shows when you point at the row and on the details panel.
 - **Indicators in their own pane are named in that pane.** RSI, MACD and other indicators under the chart show their name, values and a remove button at the top left of their pane, and no longer take up room in the list over the price chart.
 - **OpenWick contacts only approved services.** Every outside service it uses is listed with what it's for in `lib/hosts.js`, and the app refuses any other address, including when a service redirects. Webhooks you set up for alerts still go wherever you point them.
