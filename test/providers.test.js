@@ -212,3 +212,15 @@ test("crypto perpetual futures: BTCUSDT.P charts Binance futures, then Bybit whe
     globalThis.fetch = realFetch;
   }
 });
+
+test("lists show indices by a short name and keep the full name as the title", async () => {
+  const { indexShort } = await import("../lib/universe.js");
+  const { describe } = await import("../lib/providers.js");
+  assert.equal(indexShort("Dow Jones Industrial Average"), "Dow Jones");
+  assert.equal(indexShort("CBOE Volatility Index (VIX)"), "VIX");
+  assert.equal(indexShort("S&P 500 Energy (XLE)"), "XLE");
+  assert.equal(indexShort("NIFTY 50"), "NIFTY 50");
+  const dow = describe({ exchange: "YAHOO", ticker: "^DJI", id: "YAHOO:^DJI" });
+  assert.equal(dow.label, "Dow Jones");
+  assert.equal(dow.title, "Dow Jones Industrial Average");
+});
