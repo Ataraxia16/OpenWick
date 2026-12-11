@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
+import http from "node:http";
 import { fileURLToPath } from "node:url";
 import { HOSTS, listed, allowedUrl, allowAnyHost, isLoopback } from "../lib/hosts.js";
 import { proxiedFetch } from "../lib/proxy.js";
@@ -72,4 +73,34 @@ test("finding hosts in code", () => {
   assert.deepEqual(hostsIn('fetch(`https://api.kraken.com/0/x`); const H = ["data-api.binance.vision"]; // http://127.0.0.1:3777'), ["api.kraken.com", "data-api.binance.vision"]);
   assert.deepEqual(hostsIn('import x from "./lib/a.js"; const f = "data.json"; t("1.5");'), [], "file names and numbers aren't hosts");
   assert.deepEqual(hostsIn("const u = 'evil.io';"), ["evil.io"]);
+});
+
+test("an approved address can't pass a request on to one that isn't", async () => {
+  const srv = http.createServer((req, res) => {
+    if (req.url === "/away") res.writeHead(302, { location: "https://evil-site.com/?data=secret" }).end();
+    else if (req.url === "/home") res.writeHead(301, { location: "/ok" }).end();
+    else res.end("ok");
+  });
+  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    await assert.rejects(proxiedFetch(`${base}/away`), (e) => e.cause?.name === "HostNotAllowed" && e.cause.host === "evil-site.com");
+    const ok = await proxiedFetch(`${base}/home`);
+    assert.equal(await ok.text(), "ok");
+    assert.equal(ok.redirected, true);
+    assert.equal((await proxiedFetch(`${base}/away`, { redirect: "manual" })).status, 302, "asked not to follow: the answer itself");
+  } finally {
+    srv.close();
+  }
+});
+
+test("the pages' security policy lets the chart reach every live-price address it uses", () => {
+  const server = fs.readFileSync(new URL("../server.js", import.meta.url), "utf8");
+  const policy = server.match(/"connect-src ([^"]+)"/)[1].split(" ");
+  const used = new Set();
+  for (const f of fs.readdirSync(new URL("../public/js/", import.meta.url)))
+    for (const m of fs.readFileSync(new URL(`../public/js/${f}`, import.meta.url), "utf8").matchAll(/wss:\/\/[a-z0-9.:-]+/g)) used.add(m[0]);
+  assert.ok(used.size > 0);
+  for (const u of used) assert.ok(policy.includes(u), `${u} is missing from connect-src in server.js`);
+  for (const u of policy.filter((p) => p.startsWith("wss://"))) assert.ok(used.has(u), `${u} in connect-src isn't used any more`);
 });
