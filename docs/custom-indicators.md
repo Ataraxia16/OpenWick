@@ -4,6 +4,8 @@ A custom indicator is one JavaScript file in the `custom/` folder. Every file fo
 
 A file in `custom/` runs on your computer with the same rights as OpenWick itself, so add only code you wrote or have read. OpenWick ships with nothing in `custom/`: the examples run only when you copy them there.
 
+A file that arrives in `custom/` from outside OpenWick (copied in, downloaded, or written by an AI agent or another program) doesn't run until you turn it on once. It waits under Indicators → My scripts, in "Waiting for your OK", where you can read its code, turn it on or delete it. You're asked once per file name: editing a file you've turned on doesn't ask again. Files you save from the Script editor are turned on as you save them, and files that were already there when you updated OpenWick stay on.
+
 ## The file
 
 ```js
@@ -143,7 +145,7 @@ Saving checks the file the same way as below; a broken save never replaces a wor
 Save the file as `custom/<name>.js`. Two ways:
 
 1. **In the app.** Open the Script editor, paste the code, press Save (Ctrl+S). It's checked before it's saved.
-2. **As a file.** Put it in `custom/` (or ask your AI agent to). The app checks every file when it starts, and the editor tab lists any that failed with the reason.
+2. **As a file.** Put it in `custom/` (or ask your AI agent to), then turn it on once under Indicators → My scripts ("Waiting for your OK"). The app checks every file when it starts, and the editor tab lists any that failed with the reason. An agent that writes the file should tell you to turn it on there.
 
 Every file is checked against this format and run once on test bars. A file that breaks a rule isn't loaded, and the message names each problem, for example:
 

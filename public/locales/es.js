@@ -1849,4 +1849,12 @@ export default {
   "Your version": "Tu versión",
   "What's new · OpenWick": "Novedades · OpenWick",
   "All releases on GitHub": "Todas las versiones en GitHub",
+  "Waiting for your OK": "Esperando tu aprobación",
+  "These files were added to your custom folder from outside OpenWick. A custom indicator can do anything on your computer, so turn one on only if you trust where it came from.": "Estos archivos se añadieron a tu carpeta custom desde fuera de OpenWick. Un indicador propio puede hacer cualquier cosa en tu ordenador, así que actívalo solo si confías en su origen.",
+  "Read the code": "Leer el código",
+  "Turn on": "Activar",
+  "Turned on {name}": "{name} activado",
+  "Delete {name}? This removes the file from your custom folder.": "¿Eliminar {name}? Se borra el archivo de tu carpeta custom.",
+  "not turned on": "sin activar",
+  "Not turned on yet. Read the code first: it can do anything on your computer. Save it to turn it on.": "Aún sin activar. Lee primero el código: puede hacer cualquier cosa en tu ordenador. Guárdalo para activarlo.",
 };

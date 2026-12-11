@@ -235,6 +235,7 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
   if (root) {
     root.api.focus();
     if (template) root.api.loadTemplate(template);
+    else if (file) root.api.openFile(file);
     return;
   }
   const pane = app.active;
@@ -588,7 +589,7 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     const tpls = TEMPLATES.filter((t) => !f || `${loc(t.title)} ${loc(t.sub)}`.toLowerCase().includes(f));
     const kind = (strat) => `<span class="sx-tag ${strat ? "strategy" : ""}">${strat ? loc("Strategy") : loc("Indicator")}</span>`;
     menu.querySelector(".sx-menu-b").innerHTML =
-      `<div class="sx-menu-h">${loc("My scripts")}</div>${mine.map((c) => `<div class="sx-row ${c.file === curFile ? "cur" : ""}"><button role="menuitem" data-open="${esc(c.file)}"><span class="sx-row-t">${esc(c.file.replace(/\.js$/, ""))}${c.error ? ` <em class="sx-bad">${loc("has a problem")}</em>` : ""}</span>${kind(!!BY_ID[c.id]?.strategy)}</button><button class="sx-btn icon small" data-del="${esc(c.file)}" aria-label="${loc("Delete {name}", { name: esc(c.file) })}" title="${loc("Delete")}">${svg("x")}</button></div>`).join("") || `<p class="sx-none">${f ? loc("No match.") : loc("None saved yet.")}</p>`}` +
+      `<div class="sx-menu-h">${loc("My scripts")}</div>${mine.map((c) => `<div class="sx-row ${c.file === curFile ? "cur" : ""}"><button role="menuitem" data-open="${esc(c.file)}"><span class="sx-row-t">${esc(c.file.replace(/\.js$/, ""))}${c.trusted === false ? ` <em class="sx-bad">${loc("not turned on")}</em>` : c.error ? ` <em class="sx-bad">${loc("has a problem")}</em>` : ""}</span>${kind(!!BY_ID[c.id]?.strategy)}</button><button class="sx-btn icon small" data-del="${esc(c.file)}" aria-label="${loc("Delete {name}", { name: esc(c.file) })}" title="${loc("Delete")}">${svg("x")}</button></div>`).join("") || `<p class="sx-none">${f ? loc("No match.") : loc("None saved yet.")}</p>`}` +
       `<div class="sx-menu-h">${loc("Start new")}</div>${tpls.map((t) => `<div class="sx-row"><button role="menuitem" data-tpl="${t.id}"><span class="sx-row-t">${esc(loc(t.title))}<small>${esc(loc(t.sub))}</small></span>${kind(t.kind === "strategy")}</button></div>`).join("")}`;
   }
   async function openMenu() {
@@ -635,8 +636,11 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     params = {};
     fitted = false;
     setCode(code);
-    const bad = files.find((c) => c.file === f)?.error;
-    if (bad) showError(bad);
+    const info = files.find((c) => c.file === f);
+    // A file that came into the folder from outside the app isn't run until you turn it on: read it
+    // first. Saving it (or Turn on, in My scripts) turns it on.
+    if (info?.trusted === false) status(loc("Not turned on yet. Read the code first: it can do anything on your computer. Save it to turn it on."), "err");
+    else if (info?.error) showError(info.error);
     else run();
   }
   async function loadTemplate(id) {
@@ -779,7 +783,7 @@ export async function openScriptEditor(app, { fresh = false, file = null, templa
     e.stopPropagation();
   });
 
-  root.api = { focus: () => ta.focus(), loadTemplate };
+  root.api = { focus: () => ta.focus(), loadTemplate, openFile: async (f) => { await loadFiles(); return openFile(f); } };
   $("#sxOn").textContent = pane ? `${ticker(pane.cfg.symbol)} · ${pane.cfg.tf}` : "";
   makeChart();
   await loadFiles();

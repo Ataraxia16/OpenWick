@@ -1849,4 +1849,12 @@ export default {
   "Your version": "お使いのバージョン",
   "What's new · OpenWick": "新機能 · OpenWick",
   "All releases on GitHub": "GitHub のすべてのリリース",
+  "Waiting for your OK": "承認待ち",
+  "These files were added to your custom folder from outside OpenWick. A custom indicator can do anything on your computer, so turn one on only if you trust where it came from.": "これらのファイルは OpenWick の外から custom フォルダーに追加されました。カスタムインジケーターはこのコンピューター上で何でも実行できます。入手元を信頼できる場合にだけ有効にしてください。",
+  "Read the code": "コードを読む",
+  "Turn on": "有効にする",
+  "Turned on {name}": "{name} を有効にしました",
+  "Delete {name}? This removes the file from your custom folder.": "{name} を削除しますか？ custom フォルダーからファイルが削除されます。",
+  "not turned on": "未有効",
+  "Not turned on yet. Read the code first: it can do anything on your computer. Save it to turn it on.": "まだ有効になっていません。先にコードを読んでください。このコードはコンピューター上で何でも実行できます。保存すると有効になります。",
 };

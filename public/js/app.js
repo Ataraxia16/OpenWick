@@ -592,7 +592,9 @@ class App {
   async loadCustomIndicators() {
     try {
       const list = await api.get("/api/custom");
-      for (const c of list) await this.importCustom(c.file, c.mtime);
+      // Files that appeared in the custom folder from outside the app wait in My scripts for your OK.
+      this.customWaiting = list.filter((c) => c.trusted === false).map((c) => c.file);
+      for (const c of list) if (c.trusted !== false) await this.importCustom(c.file, c.mtime);
     } catch {
       /* none */
     }

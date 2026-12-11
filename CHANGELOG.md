@@ -11,6 +11,8 @@ release on GitHub.
 - **Recently used indicators.** The indicator picker has a Recently used section with the last 12 indicators and strategies you added, newest first. It opens there when the list has something in it, and Clear the list empties it.
 - **Kraken trades in the journal.** The journal imports Kraken's Trades export (CSV), and the trades show on Kraken's charts.
 
+- **New custom indicator files wait for your OK.** A file added to your `custom/` folder from outside OpenWick no longer runs on its own: it waits under Indicators → My scripts, where you can read the code, turn it on or delete it. It's asked once per file, and files you save in the Script editor or already had are on.
+
 ### Changed
 
 - **OpenWick contacts only approved services.** Every outside service it uses is listed with what it's for in `lib/hosts.js`, and the app refuses any other address, including when a service redirects. Webhooks you set up for alerts still go wherever you point them.

@@ -130,6 +130,33 @@ test('a malformed custom indicator is refused on save and never replaces a worki
   await fetch(`${base}/api/custom/test-format-check.js`, { method: 'DELETE', headers: H });
 });
 
+test('a custom file added from outside the app waits for one OK before it runs', async () => {
+  const dir = process.env.OW_CUSTOM_DIR || path.join(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..', 'custom');
+  const f = 'test-dropped-in.js';
+  fs.writeFileSync(path.join(dir, f), "export default { name: 'Test dropped in', calc: (bars) => ({ value: bars.map(() => 1) }) };");
+  try {
+    const entry = async () => (await (await fetch(`${base}/api/custom`)).json()).find((c) => c.file === f);
+    assert.equal((await entry()).trusted, false);
+    const raw = await fetch(`${base}/custom/${f}`);
+    assert.match(raw.headers.get('content-type'), /^text\/plain/, 'shown as text, so the browser won\'t run it');
+    assert.match(await raw.text(), /Test dropped in/);
+    const on = await (await fetch(`${base}/api/custom/${f}/trust`, { method: 'POST', headers: H, body: '{}' })).json();
+    assert.equal(on.ok, true, on.error);
+    assert.equal((await entry()).trusted, true);
+    assert.match((await fetch(`${base}/custom/${f}`)).headers.get('content-type'), /javascript/);
+    assert.equal((await fetch(`${base}/api/custom/nope.js/trust`, { method: 'POST', headers: H, body: '{}' })).status, 404);
+    await fetch(`${base}/api/custom/${f}`, { method: 'DELETE', headers: H });
+    fs.writeFileSync(path.join(dir, f), "export default { name: 'Test dropped in', calc: (bars) => ({ value: bars.map(() => 1) }) };");
+    assert.equal((await entry()).trusted, false, 'deleted and added again: asked again');
+    // Saved from the Script editor: turned on as it's saved.
+    const saved = await (await fetch(`${base}/api/custom`, { method: 'POST', headers: H, body: JSON.stringify({ name: 'Test saved here', code: "export default { name: 'Test saved here', calc: (bars) => ({ value: bars.map(() => 1) }) };" }) })).json();
+    assert.equal((await (await fetch(`${base}/api/custom`)).json()).find((c) => c.file === saved.file).trusted, true);
+    await fetch(`${base}/api/custom/${saved.file}`, { method: 'DELETE', headers: H });
+  } finally {
+    fs.rmSync(path.join(dir, f), { force: true });
+  }
+});
+
 test('POST /api/custom names Pine Script and accepts module.exports', async () => {
   const save = (code) => fetch(`${base}/api/custom`, { method: 'POST', headers: H, body: JSON.stringify({ name: 'Test paste kinds', code }) });
   const pine = await save('//@version=5\nindicator("My RSI")\nplot(ta.rsi(close, 14))');

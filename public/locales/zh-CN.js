@@ -1849,4 +1849,12 @@ export default {
   "Your version": "你的版本",
   "What's new · OpenWick": "新功能 · OpenWick",
   "All releases on GitHub": "GitHub 上的所有版本",
+  "Waiting for your OK": "等待你的确认",
+  "These files were added to your custom folder from outside OpenWick. A custom indicator can do anything on your computer, so turn one on only if you trust where it came from.": "这些文件是从 OpenWick 外部添加到你的 custom 文件夹的。自定义指标可以在你的电脑上执行任何操作，只有在你信任其来源时才启用。",
+  "Read the code": "查看代码",
+  "Turn on": "启用",
+  "Turned on {name}": "已启用 {name}",
+  "Delete {name}? This removes the file from your custom folder.": "删除 {name}？文件将从你的 custom 文件夹中移除。",
+  "not turned on": "未启用",
+  "Not turned on yet. Read the code first: it can do anything on your computer. Save it to turn it on.": "尚未启用。请先查看代码：它可以在你的电脑上执行任何操作。保存即可启用。",
 };

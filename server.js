@@ -35,6 +35,7 @@ import { quantChecks } from "./public/lib/quant.js";
 import { parseTf } from "./public/lib/series.js";
 import * as proxy from "./lib/proxy.js";
 import * as releases from "./lib/releases.js";
+import { createTrust } from "./lib/custom-trust.js";
 import { allowAnyHost } from "./lib/hosts.js";
 import { indiaEvents } from "./lib/india-calendar.js";
 import { mergeCalendar, scheduledEvents } from "./lib/world-calendar.js";
@@ -85,6 +86,8 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, "public");
 // Your own indicators. The desktop app points OW_CUSTOM_DIR at a folder it can write to.
 const CUSTOM = process.env.OW_CUSTOM_DIR || path.join(ROOT, "custom");
+// Files that appear in it from outside the app wait for your OK once (lib/custom-trust.js).
+const trust = createTrust(store.DATA_DIR, CUSTOM);
 const VERSION = JSON.parse(
   fs.readFileSync(path.join(ROOT, "package.json"), "utf8"),
 ).version;
@@ -244,6 +247,7 @@ function listCustom() {
       id: `custom:${f.replace(/\.js$/, "")}`,
       mtime: fs.statSync(path.join(CUSTOM, f)).mtimeMs,
       error: customErrors[f] || null,
+      trusted: trust.trusted(f),
     }));
 }
 
@@ -329,7 +333,17 @@ async function handle(req, res) {
     if (p === "/journal") return serveStatic(res, PUBLIC, "journal.html");
     if (p === "/chart" || p === "/chart/" || p === "/index.html")
       return serveStatic(res, PUBLIC, "index.html");
-    if (p.startsWith("/custom/")) return serveStatic(res, CUSTOM, p.slice(8));
+    if (p.startsWith("/custom/")) {
+      // A file you haven't turned on is sent as plain text: the Script editor can show it, but the
+      // browser won't run it.
+      const f = path.basename(p.slice(8));
+      if (f.endsWith(".js") && !trust.trusted(f)) {
+        const full = path.join(CUSTOM, f);
+        if (!fs.existsSync(full)) return send(res, 404, "Not found");
+        return send(res, 200, fs.readFileSync(full, "utf8"), { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" });
+      }
+      return serveStatic(res, CUSTOM, p.slice(8));
+    }
     return serveStatic(res, PUBLIC, p.slice(1));
   }
 
@@ -567,10 +581,13 @@ async function handle(req, res) {
       const full = path.join(CUSTOM, file);
       fs.mkdirSync(CUSTOM, { recursive: true });
       const before = fs.existsSync(full) ? fs.readFileSync(full, "utf8") : null;
+      const wasTrusted = trust.trusted(file);
       fs.writeFileSync(full, imports.signalIndicatorSource(name, sig, q.name));
+      trust.trust(file);
       await loadCustom(file);
       const error = customErrors[file];
       if (error) {
+        if (!wasTrusted) trust.forget(file);
         if (before == null) fs.rmSync(full, { force: true });
         else fs.writeFileSync(full, before);
         delete customErrors[file];
@@ -726,10 +743,14 @@ async function handle(req, res) {
         const full = path.join(CUSTOM, file);
         fs.mkdirSync(CUSTOM, { recursive: true });
         const before = fs.existsSync(full) ? fs.readFileSync(full, "utf8") : null;
+        const wasTrusted = trust.trusted(file);
         fs.writeFileSync(full, code);
+        // Saved from the app: you wrote or pasted it here, so it's turned on.
+        trust.trust(file);
         await loadCustom(file);
         const error = customErrors[file];
         if (error) {
+          if (!wasTrusted) trust.forget(file);
           // Refused: put back what was there (or nothing), so a broken save never replaces a working file.
           // The refused code never registered, so the working version is still the one loaded.
           if (before == null) fs.rmSync(full, { force: true });
@@ -740,9 +761,18 @@ async function handle(req, res) {
         return send(res, 200, { ok: true, file, id: `custom:${file.replace(/\.js$/, "")}` });
       }
     }
+    // Turn on a file that appeared in the custom folder from outside the app (asked once per file).
+    if (p.startsWith("/api/custom/") && p.endsWith("/trust") && req.method === "POST") {
+      const file = path.basename(p.slice(12, -6));
+      if (!file.endsWith(".js") || !fs.existsSync(path.join(CUSTOM, file))) throw httpError(404, "No such file");
+      trust.trust(file);
+      await loadCustom(file);
+      return send(res, 200, { ok: !customErrors[file], file, id: `custom:${file.replace(/\.js$/, "")}`, error: customErrors[file] || null });
+    }
     if (p.startsWith("/api/custom/") && req.method === "DELETE") {
       const file = path.basename(p.slice(12));
       fs.rmSync(path.join(CUSTOM, file), { force: true });
+      trust.forget(file);
       return send(res, 200, { ok: true });
     }
     if (p === "/api/shutdown" && req.method === "POST") {
@@ -817,7 +847,7 @@ if (isMain) {
     tell();
     proxy.primeSystem().catch(() => {});
   }
-  for (const c of listCustom()) await loadCustom(c.file);
+  for (const c of listCustom()) if (c.trusted) await loadCustom(c.file);
   const { port } = await start();
   const url = `http://localhost:${port}`;
   alerts.start();

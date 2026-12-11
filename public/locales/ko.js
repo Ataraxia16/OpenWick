@@ -1849,4 +1849,12 @@ export default {
   "Your version": "사용 중인 버전",
   "What's new · OpenWick": "새로운 기능 · OpenWick",
   "All releases on GitHub": "GitHub의 모든 릴리스",
+  "Waiting for your OK": "승인 대기 중",
+  "These files were added to your custom folder from outside OpenWick. A custom indicator can do anything on your computer, so turn one on only if you trust where it came from.": "이 파일들은 OpenWick 밖에서 custom 폴더에 추가되었습니다. 사용자 지표는 컴퓨터에서 무엇이든 할 수 있으니, 출처를 신뢰할 때만 켜세요.",
+  "Read the code": "코드 읽기",
+  "Turn on": "켜기",
+  "Turned on {name}": "{name} 켜짐",
+  "Delete {name}? This removes the file from your custom folder.": "{name}을(를) 삭제할까요? custom 폴더에서 파일이 지워집니다.",
+  "not turned on": "꺼져 있음",
+  "Not turned on yet. Read the code first: it can do anything on your computer. Save it to turn it on.": "아직 켜지지 않았습니다. 먼저 코드를 읽어 보세요. 이 코드는 컴퓨터에서 무엇이든 할 수 있습니다. 저장하면 켜집니다.",
 };

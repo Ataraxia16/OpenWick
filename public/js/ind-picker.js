@@ -1,12 +1,13 @@
 // "Indicators, metrics and strategies": the picker opened from the top bar. Sections on the left
 // (Favorites, Recently used and My scripts; Technicals and Fundamentals), tabs inside each, a
 // search across all of them, and a star on every row to keep it in Favorites.
-import { esc } from "./api.js";
+import { api, esc } from "./api.js";
 import { INDICATORS, BY_ID } from "../lib/indicators.js";
 import { EXAMPLE_STRATEGIES } from "../lib/backtest.js";
 import { FUND_CATEGORIES } from "../lib/fund-metrics.js";
 import { loc, locx } from "./i18n.js";
 import { recentList } from "./fav-tools.js";
+import { ask } from "./dialog.js";
 
 const PROFILES = new Set(["vpvr", "svp"]);
 const NOT_TECHNICAL = new Set(["Patterns", "Fundamentals", "Custom"]);
@@ -49,7 +50,7 @@ export function openIndicatorPicker(app) {
     `<div class="ip">
       <label class="ip-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="ipQ" placeholder="${loc("Search")}" autocomplete="off" spellcheck="false"></label>
       <div class="ip-main">
-        <nav class="ip-nav">${NAV.map(([k, label, icon]) => (k === "h" ? `<div class="ip-h">${loc(label)}</div>` : `<button data-sec="${k}">${icon}<span>${loc(label)}</span></button>`)).join("")}</nav>
+        <nav class="ip-nav">${NAV.map(([k, label, icon]) => (k === "h" ? `<div class="ip-h">${loc(label)}</div>` : `<button data-sec="${k}">${icon}<span>${loc(label)}</span>${k === "mine" ? '<b class="ip-count" hidden></b>' : ""}</button>`)).join("")}</nav>
         <div class="ip-body"><div class="ip-tabs"></div><div class="ip-note"></div><div class="ip-col"><span>${loc("Script name")}</span><span></span></div><div class="ip-list"></div></div>
       </div>
     </div>`,
@@ -79,8 +80,20 @@ export function openIndicatorPicker(app) {
     return seen;
   };
 
+  // Files that came into the custom folder from outside the app: they run only once you turn them on.
+  const waiting = () => (Array.isArray(app.customWaiting) ? app.customWaiting : []);
+  const waitingHtml = () =>
+    waiting().length
+      ? `<div class="ip-wait"><div class="ip-wait-h">${loc("Waiting for your OK")}</div><p>${loc("These files were added to your custom folder from outside OpenWick. A custom indicator can do anything on your computer, so turn one on only if you trust where it came from.")}</p>${waiting()
+          .map((f) => `<div class="ip-wait-row"><span class="ip-name">${esc(f.replace(/\.js$/, ""))}</span><button class="ip-act" data-wait-view="${esc(f)}"><span>${loc("Read the code")}</span></button><button class="ip-act" data-wait-on="${esc(f)}"><span>${loc("Turn on")}</span></button><button class="ip-act" data-wait-del="${esc(f)}"><span>${loc("Delete")}</span></button></div>`)
+          .join("")}</div>`
+      : "";
+
   const draw = () => {
     const fav = favs();
+    const count = nav.querySelector(".ip-count");
+    count.hidden = !waiting().length;
+    count.textContent = waiting().length || "";
     const term = q.value.trim().toLowerCase();
     nav.querySelectorAll("[data-sec]").forEach((b) => b.classList.toggle("on", !term && b.dataset.sec === view.sec));
     const tabs = term ? [] : TABS[view.sec] || [];
@@ -107,7 +120,7 @@ export function openIndicatorPicker(app) {
     } else if (view.sec === "mine") {
       rows = items.mine;
       const acts = `<div class="ip-acts"><button class="ip-act" data-editor="new"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>${loc("New indicator")}</span></button><button class="ip-act" data-editor="strategy"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 8-9"/></svg><span>${loc("New strategy")}</span></button><button class="ip-act" data-editor="open"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14"/></svg><span>${loc("Script editor")}</span></button></div>`;
-      return (list.innerHTML = acts + (rows.length ? rows.map((it) => row(it, fav)).join("") : empty(loc("Indicators and strategies you write in the Script editor, and strategies you save in the Strategy tester, show here."))));
+      return (list.innerHTML = waitingHtml() + acts + (rows.length ? rows.map((it) => row(it, fav)).join("") : empty(loc("Indicators and strategies you write in the Script editor, and strategies you save in the Strategy tester, show here."))));
     } else if (view.sec === "fund") {
       const t = view.tab.fund;
       rows = items.fund.filter((it) => t === "All" || it.meta === t);
@@ -143,6 +156,8 @@ export function openIndicatorPicker(app) {
       const k = ed.dataset.editor;
       return app.panels.openEditor(k === "new", k === "strategy" ? { template: "strat-ema" } : {});
     }
+    const wait = e.target.closest("[data-wait-view],[data-wait-on],[data-wait-del]");
+    if (wait) return decide(wait);
     if (e.target.closest("[data-clear-recent]")) {
       app.state.pickerRecent = [];
       app.persist();
@@ -178,6 +193,30 @@ export function openIndicatorPicker(app) {
       setTimeout(() => r.classList.remove("added"), 600);
     }
   };
+  async function decide(b) {
+    const { waitView: view_, waitOn: on, waitDel: del } = b.dataset;
+    if (view_) {
+      app.closeModal();
+      return app.panels.openEditor(false, { file: view_ });
+    }
+    const f = on || del;
+    try {
+      if (on) {
+        const r = await api.post(`/api/custom/${encodeURIComponent(f)}/trust`, {});
+        const loaded = r.ok && (await app.importCustom(f));
+        if (r.error) app.toast(loc("Custom indicator {file} failed to load: {error}", { file: esc(f), error: esc(r.error) }), "err");
+        else if (loaded) app.toast(loc("Turned on {name}", { name: esc(loaded.name || f) }));
+      } else {
+        if (!(await ask(loc("Delete {name}? This removes the file from your custom folder.", { name: esc(f) }), { ok: loc("Delete"), danger: true }))) return;
+        await api.del(`/api/custom/${encodeURIComponent(f)}`);
+      }
+    } catch (e) {
+      return app.toast(esc(e.message), "err");
+    }
+    app.customWaiting = waiting().filter((x) => x !== f);
+    items = allItems(app);
+    draw();
+  }
   q.onkeydown = (e) => {
     if (e.key !== "Enter") return;
     list.querySelector(".ip-row")?.click();

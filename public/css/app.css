@@ -1773,6 +1773,14 @@ kbd, .sc-keys kbd { display: inline-block; min-width: 20px; padding: 2px 6px; bo
 .ip-acts-end .ip-act:hover { color: var(--text); }
 .ip-act:hover { background: var(--hover); }
 .ip-act svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* My scripts: files added from outside the app, waiting for the user's OK */
+.ip-wait { margin: 2px 4px 10px; padding: 12px 14px; border: 1px solid var(--gold); border-radius: 8px; background: var(--gold-soft); }
+.ip-wait-h { font-weight: 600; font-size: 13px; }
+.ip-wait p { margin: 4px 0 8px; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.ip-wait-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.ip-wait-row .ip-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; }
+.ip-wait-row .ip-act { height: 28px; padding: 0 10px; font-size: 12px; }
+.ip-nav .ip-count { margin-left: auto; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--gold); color: var(--bg); font-size: 11px; line-height: 18px; text-align: center; }
 .gauge svg { height: auto; stroke: none; fill: none; aspect-ratio: 380 / 160; }
 .gauge text { stroke: none; }
 
