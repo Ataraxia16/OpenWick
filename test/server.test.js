@@ -79,6 +79,23 @@ test("What's new: the page, the release notes and this copy's version", async ()
   assert.deepEqual([v.version, v.status, v.latest], [pkg.version, 'unknown', null], 'offline: GitHub isn\'t asked');
 });
 
+test('pages carry a security policy that allows only this server, Binance live prices and the inline script', async () => {
+  const r = await fetch(`${base}/chart`);
+  const csp = r.headers.get('content-security-policy');
+  assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /connect-src 'self' blob: data: wss:\/\/stream\.binance\.com:9443/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.doesNotMatch(csp, /unsafe-eval|script-src[^;]*unsafe-inline/);
+  const crypto = await import('node:crypto');
+  const inline = (await r.text()).match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.ok(csp.includes(`'sha256-${crypto.createHash('sha256').update(inline).digest('base64')}'`), 'the inline script is allowed by its hash');
+  assert.equal(r.headers.get('x-frame-options'), 'DENY');
+  for (const pg of ['/', '/whats-new', '/journal']) assert.match((await fetch(`${base}${pg}`)).headers.get('content-security-policy') || '', /default-src 'self'/, pg);
+  const js = await fetch(`${base}/js/app.js`);
+  assert.equal(js.headers.get('content-security-policy'), null, 'only pages need it');
+  assert.equal(js.headers.get('x-content-type-options'), 'nosniff');
+});
+
 test('state round-trips', async () => {
   await fetch(`${base}/api/state`, { method: 'PUT', headers: H, body: JSON.stringify({ watchlists: { Main: ['BINANCE:BTCUSDT'] } }) });
   const s = await (await fetch(`${base}/api/state`)).json();

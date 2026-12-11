@@ -8,6 +8,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import crypto from "node:crypto";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as data from "./lib/providers.js";
@@ -179,6 +180,34 @@ function lanAddresses() {
     .map((i) => i.address);
 }
 
+// The pages' security policy: scripts, styles, pictures and requests come from this server only,
+// plus the chart's live prices from Binance. A script that got onto a page anyway (a bad custom
+// indicator, say) can't load more code from elsewhere or send anything out. The one inline script
+// (the chart page's "library didn't load" note) is allowed by its hash. blob: is for the Script
+// editor, which runs the code you write from a blob.
+const CSP_BASE = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self' data:",
+  "connect-src 'self' blob: data: wss://stream.binance.com:9443 wss://data-stream.binance.vision wss://fstream.binance.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+];
+const cspCache = new Map(); // file -> [mtimeMs, header]
+export function pageSecurityPolicy(html) {
+  const hashes = [...String(html).matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`);
+  return [`script-src 'self' blob: ${hashes.join(" ")}`.trim(), ...CSP_BASE].join("; ");
+}
+function pageHeaders(file, st) {
+  let hit = cspCache.get(file);
+  if (!hit || hit[0] !== st.mtimeMs) cspCache.set(file, (hit = [st.mtimeMs, pageSecurityPolicy(fs.readFileSync(file, "utf8"))]));
+  return { "Content-Security-Policy": hit[1], "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer" };
+}
+
 function serveStatic(res, baseDir, rel) {
   const file = path.normalize(path.join(baseDir, rel));
   if (!file.startsWith(baseDir + path.sep)) return send(res, 403, "Forbidden");
@@ -189,6 +218,8 @@ function serveStatic(res, baseDir, rel) {
       "Cache-Control": rel.startsWith("vendor/")
         ? "public, max-age=86400"
         : "no-cache",
+      "X-Content-Type-Options": "nosniff",
+      ...(path.extname(file) === ".html" ? pageHeaders(file, st) : {}),
     });
     fs.createReadStream(file).pipe(res);
   });

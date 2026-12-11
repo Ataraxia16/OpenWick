@@ -133,4 +133,16 @@ export function logoUrl(sym) {
 // The <img> part of a badge; if the file fails, the badge goes back to its letters and colour.
 const WIDE = new Set((LOGOS.w || []).map((f) => `/logos/${f}`));
 export const logoImg = (url) =>
-  `<img src="${url}"${WIDE.has(url) ? ' class="wide"' : ""} alt="" loading="lazy" decoding="async" onerror="const b=this.parentNode;b.classList.remove('logo');b.style.background=b.dataset.bg;b.textContent=b.dataset.t">`;
+  `<img src="${url}"${WIDE.has(url) ? ' class="wide"' : ""} alt="" loading="lazy" decoding="async" data-logo>`;
+// One listener for every badge's image (the pages' security policy allows no inline handlers).
+// Image errors don't bubble, so it listens in the capture phase.
+if (typeof document !== "undefined")
+  document.addEventListener("error", (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || !img.hasAttribute("data-logo")) return;
+    const b = img.parentNode;
+    if (!b) return;
+    b.classList.remove("logo");
+    b.style.background = b.dataset.bg;
+    b.textContent = b.dataset.t;
+  }, true);
