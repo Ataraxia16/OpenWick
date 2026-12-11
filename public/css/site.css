@@ -584,3 +584,14 @@ button.h-btn { border: 0; cursor: pointer; font: inherit; font-weight: 600; }
 .wn-tag.live { color: var(--up); background: color-mix(in srgb, var(--up) 14%, transparent); }
 .wn-status .muted { color: var(--muted); }
 .wn-rel p { margin: 6px 0; line-height: 1.55; font-size: 14.5px; color: var(--text); }
+
+/* ---------- Markets → Crypto ---------- */
+.cx-sum { margin-bottom: 18px; }
+.cx-sum .cx-top { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 18px; align-items: end; margin-bottom: 18px; }
+@media (max-width: 1000px) { .cx-sum .cx-top { grid-template-columns: 1fr 1fr; } }
+.cx-sum .cx-ads { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+@media (max-width: 800px) { .cx-sum .cx-ads { grid-template-columns: 1fr; } }
+.cx-ad .lbl { margin-bottom: 6px; }
+.cx-ad .b-ad-bar { height: 10px; }
+.cx-top3 a { margin-right: 8px; color: var(--text); font-weight: 600; text-decoration: none; }
+.cx-top3 a:hover { text-decoration: underline; }

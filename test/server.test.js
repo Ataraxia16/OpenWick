@@ -96,6 +96,15 @@ test('pages carry a security policy that allows only this server, Binance live p
   assert.equal(js.headers.get('x-content-type-options'), 'nosniff');
 });
 
+test('the Markets page has a Crypto view, and Movers forwards its old crypto links there', async () => {
+  const r = await fetch(`${base}/crypto`);
+  assert.equal(r.status, 200);
+  assert.match(await r.text(), /crypto-page\.js/);
+  assert.match(r.headers.get('content-security-policy'), /default-src 'self'/);
+  for (const pg of ['/movers', '/breadth']) assert.match(await (await fetch(`${base}${pg}`)).text(), /href="\/crypto"/, pg);
+  assert.doesNotMatch(await (await fetch(`${base}/`)).text(), /market=crypto/, 'the home page links to /crypto');
+});
+
 test('state round-trips', async () => {
   await fetch(`${base}/api/state`, { method: 'PUT', headers: H, body: JSON.stringify({ watchlists: { Main: ['BINANCE:BTCUSDT'] } }) });
   const s = await (await fetch(`${base}/api/state`)).json();

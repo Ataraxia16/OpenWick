@@ -21,6 +21,9 @@ The API reads data and runs research. Placing real orders isn't part of it.
 | `GET /api/candles?symbol=BTCUSDT&tf=1h&limit=500` | `{ symbol, tf, provider, candles: [{ time, open, high, low, close, volume }], notes }`, oldest first. When supplied by the feed, `quote` carries the upstream UTC Unix time in seconds (or `null`), a `mode` of `delayed` or `unknown`, and optional `delayMinutes`. `stale: true` means cached candles were served after an upstream failure. `limit` is 10 to 20000 (default 1500) |
 | `GET /api/quotes?symbols=BTCUSDT,AAPL` | `{ "BINANCE:BTCUSDT": { price, changePct, volume }, ... }`, up to 200 symbols |
 | `GET /api/screener?universe=crypto` | Screener rows for `crypto`, `stocks` or `etf` |
+| `GET /api/crypto/overview` | The crypto market: `{ marketCap, marketCapChangePct, volume, btcDominance, ethDominance, fearGreed, breadth }`, where `breadth` counts the top 500 coins up and down over 24 hours, 7 days and 30 days |
+| `GET /api/crypto/sectors` | Crypto sectors: `[{ id, name, marketCap, changePct, volume, top }]`, biggest first |
+| `GET /api/crypto/funding` | Binance perpetual futures funding for the top 500 coins: `[{ ticker, symbol, price, ratePct, hours, yearPct, next }]` |
 | `GET /api/calendar` | This week's economic events |
 | `GET /api/earnings?days=5`, `GET /api/dividends?days=5` | US earnings and dividends for the next trading days |
 | `GET /api/news?symbol=AAPL` | Headlines |

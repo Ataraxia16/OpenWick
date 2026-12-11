@@ -36,6 +36,7 @@ import { parseTf } from "./public/lib/series.js";
 import * as proxy from "./lib/proxy.js";
 import * as releases from "./lib/releases.js";
 import { createTrust } from "./lib/custom-trust.js";
+import { coinBreadth as cryptoBreadth } from "./lib/crypto-market.js";
 import { allowAnyHost } from "./lib/hosts.js";
 import { indiaEvents } from "./lib/india-calendar.js";
 import { mergeCalendar, scheduledEvents } from "./lib/world-calendar.js";
@@ -328,6 +329,7 @@ async function handle(req, res) {
     if (p === "/screener" || p === "/heatmap" || p === "/news" || p === "/movers" || p === "/breadth")
       return serveStatic(res, PUBLIC, `${p.slice(1)}.html`);
     if (p === "/markets") return serveStatic(res, PUBLIC, "movers.html");
+    if (p === "/crypto") return serveStatic(res, PUBLIC, "crypto.html");
     if (p === "/notes") return serveStatic(res, PUBLIC, "notes.html");
     if (p === "/whats-new") return serveStatic(res, PUBLIC, "whats-new.html");
     if (p === "/journal") return serveStatic(res, PUBLIC, "journal.html");
@@ -423,6 +425,14 @@ async function handle(req, res) {
     }
     // The countries outside India: when each was last opened, and its company figures' state.
     if (p === "/api/markets") return send(res, 200, markets.info());
+    // The Markets page's Crypto view: market totals and breadth, sectors, futures funding.
+    if (p === "/api/crypto/overview") {
+      const [g, coins] = await Promise.allSettled([data.cryptoGlobal(), data.cryptoTop500()]);
+      if (g.status === "rejected" && coins.status === "rejected") throw Object.assign(g.reason, { upstream: true });
+      return send(res, 200, { ...(g.status === "fulfilled" ? g.value : {}), breadth: coins.status === "fulfilled" ? cryptoBreadth(coins.value) : null });
+    }
+    if (p === "/api/crypto/sectors") return send(res, 200, await data.cryptoSectors());
+    if (p === "/api/crypto/funding") return send(res, 200, await data.fundingRates());
     if (p === "/api/quotes")
       return send(
         res,

@@ -1,7 +1,7 @@
 // Movers for the country picked in the top bar: every gainer and loser of the day in its main list
-// (NIFTY 500, S&P 500…) or any index whose members we know, every sector and index sorted by
-// today's move, and for crypto the 500 biggest
-// coins and every 24-hour gainer and loser. The home page's short lists open here with "See all".
+// (NIFTY 500, S&P 500…) or any index whose members we know, and every sector and index sorted by
+// today's move. The home page's short lists open here with "See all". Crypto has a view of its own
+// (/crypto); old links to the crypto movers go there.
 import { api, esc, fmtPrice, fmtPct } from "./api.js";
 import { $, cls, mountSite, pageUrl, badge, starButton, fmtCap } from "./site.js";
 import { indexMembers, rowsOf, slugOf, breadthStats, groupOf, indexOptions, sectorRows } from "./breadth.js";
@@ -9,11 +9,14 @@ import { country, home } from "./country.js";
 import { loc, locx } from "./i18n.js";
 import { sectorName, capName } from "./sector-names.js";
 
+{
+  const q = new URLSearchParams(location.search);
+  if (q.get("market") === "crypto") location.replace(`/crypto${q.get("tab") && q.get("tab") !== "biggest" ? `?tab=${encodeURIComponent(q.get("tab"))}` : ""}`);
+}
 await mountSite("markets");
 const C = country(), H = home(), INDIA = C.code === "IN";
 // The main list's slug in the "In" picker: NIFTY 500 is an index of its own; elsewhere "ALL".
 const MAIN = INDIA ? "NIFTY-500" : "ALL";
-$("#markets").querySelector('[data-m="india"]').textContent = loc(H.stocksHead);
 if (!INDIA) {
   // Other countries: their indices (and US sector funds) and sectors worked out from the main list.
   $("#groups").querySelector('[data-g="sector"]').textContent = loc("Sectors");
@@ -24,9 +27,8 @@ if (!INDIA) {
 const params = new URLSearchParams(location.search);
 const TABS = {
   india: [["gainers", locx("Gainers")], ["losers", locx("Losers")], ["sectors", locx("Sectors")]],
-  crypto: [["biggest", locx("Biggest coins")], ["gainers", locx("Gainers")], ["losers", locx("Losers")]],
 };
-const market = params.get("market") === "crypto" ? "crypto" : "india";
+const market = "india";
 const st = {
   market,
   tab: TABS[market].some(([t]) => t === params.get("tab")) ? params.get("tab") : TABS[market][0][0],
@@ -36,30 +38,24 @@ const st = {
   sort: null,
   dir: -1,
 };
-let stocks = [], indices = [], members = [], coins = null;
-// Coins that trade at least this much in 24 hours count as gainers and losers (as on the home
-// page), so a thinly traded token's jump doesn't top the list.
-const LIQUID = 2e6;
+let stocks = [], indices = [], members = [];
 
 const absChange = (r) => (r.price != null && r.changePct != null ? r.price - r.price / (1 + r.changePct / 100) : null);
 const fmtAbs = (v) => (v == null ? "—" : `${v >= 0 ? "+" : "−"}${fmtPrice(Math.abs(v))}`);
 
 function save() {
-  const q = new URLSearchParams(st.market === "crypto" ? { market: "crypto", tab: st.tab } : { tab: st.tab });
-  if (st.market === "india") {
-    if (st.tab === "sectors") q.set("group", st.group);
-    else if (st.sector) q.set("sector", st.sector);
-    else if (st.index !== MAIN) q.set("index", st.index);
-  }
+  const q = new URLSearchParams({ tab: st.tab });
+  if (st.tab === "sectors") q.set("group", st.group);
+  else if (st.sector) q.set("sector", st.sector);
+  else if (st.index !== MAIN) q.set("index", st.index);
   history.replaceState(null, "", `/movers?${q}`);
 }
 
 function drawControls() {
-  for (const b of $("#markets").children) b.classList.toggle("active", b.dataset.m === st.market);
   $("#tabs").innerHTML = TABS[st.market].map(([t, l]) => `<button data-t="${t}" class="${t === st.tab ? "active" : ""}">${loc(l)}</button>`).join("");
   for (const b of $("#groups").children) b.classList.toggle("active", b.dataset.g === st.group);
-  $("#indexBox").classList.toggle("hidden", st.market === "crypto" || st.tab === "sectors");
-  $("#groups").classList.toggle("hidden", st.market === "crypto" || st.tab !== "sectors");
+  $("#indexBox").classList.toggle("hidden", st.tab === "sectors");
+  $("#groups").classList.toggle("hidden", st.tab !== "sectors");
   if (members.length && !$("#index").options.length) {
     const all = members.find((m) => m.all);
     $("#index").innerHTML = (all ? `<option value="ALL">${esc(all.name)}</option>` : "") + indexOptions(members.filter((m) => !m.all));
@@ -156,50 +152,12 @@ function drawIndices() {
     : loc("Stocks up: how many of the index's stocks rose today (for the indices whose members OpenWick knows); click it for the index's breadth.");
 }
 
-function drawCoins() {
-  if (!coins) {
-    $("#table").innerHTML = `<tbody><tr><td><div class="skeleton"></div></td></tr></tbody>`;
-    return;
-  }
-  const priced = coins.filter((r) => r.price != null);
-  const biggest = st.tab === "biggest", gain = st.tab === "gainers";
-  const liquid = priced.filter((r) => r.changePct != null && (r.volume || 0) >= LIQUID);
-  const list = biggest ? priced : liquid.filter((r) => (gain ? r.changePct > 0 : r.changePct < 0));
-  if (!st.sort) (st.sort = biggest ? "rank" : "changePct"), (st.dir = biggest || !gain ? 1 : -1);
-  const getters = { rank: (r) => r.rank, ticker: (r) => r.ticker, price: (r) => r.price, changePct: (r) => r.changePct, volume: (r) => r.volume, marketCap: (r) => r.marketCap };
-  const rows = sortRows(list, getters);
-  $("#table").innerHTML = `<thead><tr><th class="l">#</th>${th("ticker", loc("Coin"), "l")}${th("rank", loc("Rank"), "opt2")}${th("price", loc("Price (USD)"))}${th("changePct", loc("24h change"))}${th("volume", loc("24h volume"))}${th("marketCap", loc("Market cap"))}</tr></thead><tbody>${rows.map((r, i) => `<tr data-href="${esc(pageUrl(r.symbol))}">
-    <td class="l muted">${i + 1}</td>
-    <td class="l"><div class="sym-cell">${starButton(r.symbol)}<a class="sym" href="${esc(pageUrl(r.symbol))}">${badge(r.symbol, r.ticker)}<span><b>${esc(r.ticker)}</b><small title="${esc(r.name || "")}">${esc(r.name || "")}</small></span></a></div></td>
-    <td class="muted opt2" title="${loc("Rank by market cap among all coins")}">${r.rank ?? "—"}</td>
-    <td>${fmtPrice(r.price)}</td>
-    <td class="${cls(r.changePct)}"><b>${fmtPct(r.changePct)}</b></td>
-    <td>${fmtCap(r.volume)}</td>
-    <td>${fmtCap(r.marketCap)}</td>
-  </tr>`).join("") || `<tr><td class="l muted" colspan="7">${priced.length ? (gain ? loc("No coin is up in the last 24 hours.") : loc("No coin is down in the last 24 hours.")) : loc("No prices yet.")}</td></tr>`}</tbody>`;
-  $("#count").textContent = biggest ? loc("{n} coins by market cap", { n: priced.length }) : gain ? loc("{n} of {of} coins up in 24 hours", { n: list.length, of: liquid.length }) : loc("{n} of {of} coins down in 24 hours", { n: list.length, of: liquid.length });
-  $("#note").textContent = biggest
-    ? loc("The 500 biggest coins by market cap (Rank counts every coin, stablecoins too; they aren't listed). Prices in US dollars from Binance, Coinbase, Kraken and CoinGecko.")
-    : loc("Coins trading at least $2M in the last 24 hours, so thinly traded tokens don't crowd the list. 24-hour change, in US dollars.");
-}
-
 const draw = () => {
   drawControls();
-  if (st.market === "crypto") drawCoins();
-  else st.tab === "sectors" ? drawIndices() : drawStocks();
+  st.tab === "sectors" ? drawIndices() : drawStocks();
 };
 
-async function loadCoins() {
-  try {
-    coins = await api.get("/api/screener?universe=crypto500");
-    draw();
-  } catch (e) {
-    $("#table").innerHTML = `<tbody><tr><td class="l muted">${loc("Crypto prices aren't loading right now ({error}).", { error: esc(e.message) })}</td></tr></tbody>`;
-  }
-}
-
 async function load() {
-  if (st.market === "crypto") return loadCoins();
   const [s, ix, m] = await Promise.allSettled([api.get(`/api/screener?universe=${H.universe}`), api.get(`/api/screener?universe=${H.indices}`), indexMembers()]);
   if (s.status === "fulfilled") stocks = s.value;
   if (ix.status === "fulfilled") indices = ix.value;
@@ -212,16 +170,6 @@ async function load() {
   draw();
 }
 
-$("#markets").onclick = (e) => {
-  const m = e.target.closest("[data-m]")?.dataset.m;
-  if (!m || m === st.market) return;
-  st.market = m;
-  st.tab = TABS[m][0][0];
-  st.sort = null;
-  save();
-  draw();
-  load();
-};
 $("#tabs").onclick = (e) => {
   const t = e.target.closest("[data-t]")?.dataset.t;
   if (!t || t === st.tab) return;
