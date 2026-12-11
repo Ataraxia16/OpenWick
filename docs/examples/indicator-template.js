@@ -17,7 +17,7 @@ export default {
     },
   ],
   outputs: [
-    { key: "basis", label: "Basis", kind: "line", color: "#2962ff" },
+    { key: "basis", label: "Basis", kind: "line", color: "#d4a514" },
     { key: "upper", label: "Upper", kind: "line", color: "#787b86" },
     { key: "lower", label: "Lower", kind: "line", color: "#787b86" },
   ],

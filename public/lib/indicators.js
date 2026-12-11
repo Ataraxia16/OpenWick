@@ -625,16 +625,16 @@ const hist = (key, label, color, extra = {}) => ({
   ...extra,
 });
 
-const MA_COLORS = "#2962ff";
+const MA_COLORS = "#d4a514";
 
-// Guppy: six fast EMAs in shades of cyan, six slow ones in shades of red.
+// Guppy: six fast EMAs in shades of gold, six slow ones in shades of red.
 const GUPPY = [
-  [3, "#80deea"],
-  [5, "#4dd0e1"],
-  [8, "#26c6da"],
-  [10, "#00bcd4"],
-  [12, "#00acc1"],
-  [15, "#0097a7"],
+  [3, "#f3d27a"],
+  [5, "#ecc55a"],
+  [8, "#e4b83c"],
+  [10, "#d4a514"],
+  [12, "#bf9312"],
+  [15, "#a8810f"],
   [30, "#ef9a9a"],
   [35, "#e57373"],
   [40, "#ef5350"],
@@ -737,7 +737,7 @@ export const INDICATORS = [
       },
       src,
     ],
-    outputs: [line("fast", "Fast", "#2962ff"), line("slow", "Slow", "#ff6d00")],
+    outputs: [line("fast", "Fast", "#d4a514"), line("slow", "Slow", "#9598a1")],
     calc: (bars, p) => {
       const s = source(bars, p.source),
         f = p.type === "SMA" ? sma : ema;
@@ -825,7 +825,7 @@ export const INDICATORS = [
     ],
     legendInputs: ["anchor"],
     outputs: [
-      line("value", "VWAP", "#2962ff", { lineWidth: 2 }),
+      line("value", "VWAP", "#d4a514", { lineWidth: 2 }),
       line("upper1", "Upper band 1", "#18a57b"),
       line("lower1", "Lower band 1", "#18a57b"),
       line("upper2", "Upper band 2", "#e5a43a", { optional: true }),
@@ -898,8 +898,8 @@ export const INDICATORS = [
       line("value", "Anchored VWAP", "#ff9800", { lineWidth: 2 }),
       line("upper1", "Upper band 1", "#26a69a"),
       line("lower1", "Lower band 1", "#26a69a"),
-      line("upper2", "Upper band 2", "#7e57c2"),
-      line("lower2", "Lower band 2", "#7e57c2"),
+      line("upper2", "Upper band 2", "#9598a1"),
+      line("lower2", "Lower band 2", "#9598a1"),
     ],
     calc: (bars, p) => {
       const s = source(bars, p.source);
@@ -1046,7 +1046,7 @@ export const INDICATORS = [
     ],
     outputs: [
       line("upper", "Upper", "#f23645"),
-      line("basis", "Basis", "#2962ff"),
+      line("basis", "Basis", "#d4a514"),
       line("lower", "Lower", "#089981"),
     ],
     calc: (bars, p) => {
@@ -1093,7 +1093,7 @@ export const INDICATORS = [
       src,
       { key: "mult", label: "StdDev", type: "float", default: 2 },
     ],
-    outputs: [line("value", "BBW", "#2962ff")],
+    outputs: [line("value", "BBW", "#d4a514")],
     calc: (bars, p) => {
       const s = source(bars, p.source),
         basis = sma(s, p.length),
@@ -1151,9 +1151,9 @@ export const INDICATORS = [
       src,
     ],
     outputs: [
-      line("upper", "Upper", "#2962ff"),
-      line("basis", "Basis", "#2962ff"),
-      line("lower", "Lower", "#2962ff"),
+      line("upper", "Upper", "#d4a514"),
+      line("basis", "Basis", "#d4a514"),
+      line("lower", "Lower", "#d4a514"),
     ],
     calc: (bars, p) => {
       const basis = ema(source(bars, p.source), p.length),
@@ -1172,9 +1172,9 @@ export const INDICATORS = [
     overlay: true,
     inputs: [len(20)],
     outputs: [
-      line("upper", "Upper", "#2962ff"),
+      line("upper", "Upper", "#d4a514"),
       line("basis", "Basis", "#ff6d00"),
-      line("lower", "Lower", "#2962ff"),
+      line("lower", "Lower", "#d4a514"),
     ],
     calc: (bars, p) => {
       const upper = highest(source(bars, "high"), p.length),
@@ -1193,9 +1193,9 @@ export const INDICATORS = [
       src,
     ],
     outputs: [
-      line("upper", "Upper", "#2962ff"),
+      line("upper", "Upper", "#d4a514"),
       line("basis", "Basis", "#ff6d00"),
-      line("lower", "Lower", "#2962ff"),
+      line("lower", "Lower", "#d4a514"),
     ],
     calc: (bars, p) => {
       const basis = sma(source(bars, p.source), p.length),
@@ -1222,7 +1222,7 @@ export const INDICATORS = [
     group: "Volatility",
     overlay: false,
     inputs: [len(20), src],
-    outputs: [line("value", "StdDev", "#2962ff")],
+    outputs: [line("value", "StdDev", "#d4a514")],
     calc: (bars, p) => ({ value: stdev(source(bars, p.source), p.length) }),
   },
   {
@@ -1234,7 +1234,7 @@ export const INDICATORS = [
       len(10),
       { key: "annual", label: "Periods per year", type: "int", default: 365 },
     ],
-    outputs: [line("value", "HV", "#2962ff")],
+    outputs: [line("value", "HV", "#d4a514")],
     calc: (bars, p) => {
       const lr = bars.map((b, i) =>
         i ? Math.log(b.close / bars[i - 1].close) : N,
@@ -1253,7 +1253,7 @@ export const INDICATORS = [
       len(10, "StdDev length"),
       { key: "smoothing", label: "Smoothing length", type: "int", default: 14 },
     ],
-    outputs: [line("value", "RVI", "#7e57c2")],
+    outputs: [line("value", "RVI", "#d4a514")],
     calc: (bars, p) => {
       // Like RSI, but the up and down halves are the bar-by-bar standard deviation instead of the price change.
       const c = source(bars, "close"),
@@ -1276,7 +1276,7 @@ export const INDICATORS = [
     group: "Volatility",
     overlay: false,
     inputs: [len(14)],
-    outputs: [line("value", "Ulcer Index", "#2962ff")],
+    outputs: [line("value", "Ulcer Index", "#d4a514")],
     calc: (bars, p) => ({ value: ulcerIndex(source(bars, "close"), p.length) }),
   },
   {
@@ -1298,8 +1298,8 @@ export const INDICATORS = [
     ],
     legendInputs: ["length", "maLength"],
     outputs: [
-      line("value", "RSI", "#7e57c2"),
-      line("ma", "RSI-based MA", "#f7c600", { lineWidth: 1 }),
+      line("value", "RSI", "#d4a514"),
+      line("ma", "RSI-based MA", "#9598a1", { lineWidth: 1 }),
       ...DIV_OUTPUTS,
     ],
     levels: [30, 50, 70],
@@ -1329,7 +1329,7 @@ export const INDICATORS = [
     ],
     outputs: [],
     calc: (bars, p) => {
-      const zones = ["#1565c0", "#26c6da", "#ef9a9a", "#a5d6a7", "#ff9800", "#d500f9"];
+      const zones = ["#5d606b", "#9598a1", "#ef9a9a", "#a5d6a7", "#ff9800", "#d4a514"];
       const cuts = [p.z1, p.z2, p.z3, p.z4, p.z5];
       return {
         barColors: rsiOf(source(bars, p.source), p.length).map((v) =>
@@ -1353,7 +1353,7 @@ export const INDICATORS = [
         default: 100,
       },
     ],
-    outputs: [line("value", "CRSI", "#2962ff")],
+    outputs: [line("value", "CRSI", "#d4a514")],
     levels: [30, 70],
     calc: (bars, p) => {
       // The average of three readings: RSI of price, RSI of the up/down streak, and where today's 1-bar ROC ranks.
@@ -1377,7 +1377,7 @@ export const INDICATORS = [
       { key: "smoothK", label: "%K smoothing", type: "int", default: 1 },
       { key: "d", label: "%D smoothing", type: "int", default: 3 },
     ],
-    outputs: [line("k", "%K", "#2962ff"), line("d", "%D", "#ff6d00")],
+    outputs: [line("k", "%K", "#d4a514"), line("d", "%D", "#9598a1")],
     levels: [20, 50, 80],
     calc: (bars, p) => {
       const k = sma(
@@ -1409,7 +1409,7 @@ export const INDICATORS = [
       },
       src,
     ],
-    outputs: [line("k", "K", "#2962ff"), line("d", "D", "#ff6d00")],
+    outputs: [line("k", "K", "#d4a514"), line("d", "D", "#9598a1")],
     levels: [20, 50, 80],
     calc: (bars, p) => {
       const r = rsiOf(source(bars, p.source), p.rsiLength);
@@ -1432,8 +1432,8 @@ export const INDICATORS = [
     legendInputs: ["fast", "slow", "signal"],
     outputs: [
       hist("hist", "Histogram", "#26a69a"),
-      line("macd", "MACD", "#2962ff"),
-      line("signal", "Signal", "#ff6d00"),
+      line("macd", "MACD", "#d4a514"),
+      line("signal", "Signal", "#9598a1"),
       ...DIV_OUTPUTS,
     ],
     calc: (bars, p) => {
@@ -1447,7 +1447,7 @@ export const INDICATORS = [
     group: "Momentum",
     overlay: false,
     inputs: [len(20), { ...src, default: "hlc3" }],
-    outputs: [line("value", "CCI", "#2962ff")],
+    outputs: [line("value", "CCI", "#d4a514")],
     levels: [-100, 0, 100],
     calc: (bars, p) => {
       const s = source(bars, p.source),
@@ -1462,7 +1462,7 @@ export const INDICATORS = [
     group: "Momentum",
     overlay: false,
     inputs: [len(14)],
-    outputs: [line("value", "%R", "#7e57c2")],
+    outputs: [line("value", "%R", "#d4a514")],
     levels: [-80, -50, -20],
     calc: (bars, p) => {
       const hh = highest(source(bars, "high"), p.length),
@@ -1479,8 +1479,8 @@ export const INDICATORS = [
     overlay: false,
     inputs: [len(9)],
     outputs: [
-      line("fisher", "Fisher", "#2962ff"),
-      line("trigger", "Trigger", "#ff6d00"),
+      line("fisher", "Fisher", "#d4a514"),
+      line("trigger", "Trigger", "#9598a1"),
     ],
     levels: [-1.5, -0.75, 0, 0.75, 1.5],
     calc: (bars, p) => {
@@ -1508,7 +1508,7 @@ export const INDICATORS = [
     group: "Momentum",
     overlay: false,
     inputs: [len(9), src],
-    outputs: [line("value", "ROC", "#2962ff")],
+    outputs: [line("value", "ROC", "#d4a514")],
     levels: [0],
     calc: (bars, p) => {
       const s = source(bars, p.source);
@@ -1525,7 +1525,7 @@ export const INDICATORS = [
     group: "Momentum",
     overlay: false,
     inputs: [len(10), src],
-    outputs: [line("value", "Momentum", "#2962ff")],
+    outputs: [line("value", "Momentum", "#d4a514")],
     levels: [0],
     calc: (bars, p) => ({ value: change(source(bars, p.source), p.length) }),
   },
@@ -1535,7 +1535,7 @@ export const INDICATORS = [
     group: "Volume",
     overlay: false,
     inputs: [len(14)],
-    outputs: [line("value", "MFI", "#7e57c2")],
+    outputs: [line("value", "MFI", "#d4a514")],
     levels: [20, 50, 80],
     calc: (bars, p) => {
       const tp = source(bars, "hlc3"),
@@ -1565,7 +1565,7 @@ export const INDICATORS = [
     group: "Momentum",
     overlay: false,
     inputs: [len(9), src],
-    outputs: [line("value", "CMO", "#2962ff")],
+    outputs: [line("value", "CMO", "#d4a514")],
     levels: [-50, 0, 50],
     calc: (bars, p) => {
       const ch = change(source(bars, p.source));
@@ -1586,7 +1586,7 @@ export const INDICATORS = [
     group: "Momentum",
     overlay: false,
     inputs: [len(9)],
-    outputs: [line("value", "RCI", "#2962ff")],
+    outputs: [line("value", "RCI", "#d4a514")],
     levels: [0],
     calc: (bars, p) => {
       // Spearman correlation of time order against price order over the window, x100. Ties share an average rank.
@@ -1678,7 +1678,7 @@ export const INDICATORS = [
       { key: "signal", label: "Signal length", type: "int", default: 13 },
     ],
     outputs: [
-      line("value", "TSI", "#2962ff"),
+      line("value", "TSI", "#d4a514"),
       line("signal", "Signal", "#f23645"),
     ],
     levels: [0],
@@ -1702,8 +1702,8 @@ export const INDICATORS = [
     ],
     outputs: [
       hist("osc", "Oscillator", "#26a69a"),
-      line("smi", "SMI", "#2962ff"),
-      line("signal", "Signal", "#ff6d00"),
+      line("smi", "SMI", "#d4a514"),
+      line("signal", "Signal", "#9598a1"),
     ],
     levels: [0],
     calc: (bars, p) => {
@@ -1728,8 +1728,8 @@ export const INDICATORS = [
       src,
     ],
     outputs: [
-      line("value", "PPO", "#2962ff"),
-      line("signal", "Signal", "#ff6d00"),
+      line("value", "PPO", "#d4a514"),
+      line("signal", "Signal", "#9598a1"),
     ],
     levels: [0],
     calc: (bars, p) => {
@@ -1750,7 +1750,7 @@ export const INDICATORS = [
       { key: "long", label: "Long ROC", type: "int", default: 14 },
       { key: "short", label: "Short ROC", type: "int", default: 11 },
     ],
-    outputs: [line("value", "Coppock", "#2962ff")],
+    outputs: [line("value", "Coppock", "#d4a514")],
     levels: [0],
     calc: (bars, p) => {
       const c = source(bars, "close"),
@@ -1899,8 +1899,8 @@ export const INDICATORS = [
     ],
     outputs: [
       line("adx", "ADX", "#f23645"),
-      line("plus", "+DI", "#2962ff"),
-      line("minus", "-DI", "#ff6d00"),
+      line("plus", "+DI", "#d4a514"),
+      line("minus", "-DI", "#9598a1"),
     ],
     calc: (bars, p) => dmiOf(bars, p.diLength, p.adxSmoothing),
   },
@@ -1924,8 +1924,8 @@ export const INDICATORS = [
     overlay: false,
     inputs: [len(14)],
     outputs: [
-      line("up", "Aroon up", "#ff6d00"),
-      line("down", "Aroon down", "#2962ff"),
+      line("up", "Aroon up", "#9598a1"),
+      line("down", "Aroon down", "#d4a514"),
     ],
     calc: (bars, p) => {
       const hb = extremeBars(
@@ -1951,7 +1951,7 @@ export const INDICATORS = [
     overlay: false,
     inputs: [len(14)],
     outputs: [
-      line("plus", "VI +", "#2962ff"),
+      line("plus", "VI +", "#d4a514"),
       line("minus", "VI -", "#e91e63"),
     ],
     calc: (bars, p) => {
@@ -1979,7 +1979,7 @@ export const INDICATORS = [
     group: "Trend",
     overlay: false,
     inputs: [len(14)],
-    outputs: [line("value", "CHOP", "#2962ff")],
+    outputs: [line("value", "CHOP", "#d4a514")],
     levels: [38.2, 61.8],
     calc: (bars, p) => {
       const s = sum(tr(bars), p.length),
@@ -2045,7 +2045,7 @@ export const INDICATORS = [
     group: "Trend",
     overlay: false,
     inputs: [len(14)],
-    outputs: [line("value", "Trend strength", "#2962ff")],
+    outputs: [line("value", "Trend strength", "#d4a514")],
     levels: [0],
     calc: (bars, p) => {
       // Correlation of price with the bar count: +1 a straight climb, -1 a straight fall, 0 no trend.
@@ -2066,7 +2066,7 @@ export const INDICATORS = [
     group: "Trend",
     overlay: false,
     inputs: [len(10)],
-    outputs: [line("value", "Mass", "#2962ff")],
+    outputs: [line("value", "Mass", "#d4a514")],
     calc: (bars, p) => {
       const span = bars.map((b) => b.high - b.low),
         e1 = ema(span, 9),
@@ -2089,7 +2089,7 @@ export const INDICATORS = [
       { key: "inc", label: "Increment", type: "float", default: 0.02 },
       { key: "max", label: "Max value", type: "float", default: 0.2 },
     ],
-    outputs: [line("value", "SAR", "#2962ff", { dots: true })],
+    outputs: [line("value", "SAR", "#d4a514", { dots: true })],
     calc: (bars, p) => ({ value: psarOf(bars, p.start, p.inc, p.max) }),
   },
   {
@@ -2167,7 +2167,7 @@ export const INDICATORS = [
       { key: "displacement", label: "Lagging span", type: "int", default: 26 },
     ],
     outputs: [
-      line("conversion", "Conversion", "#2962ff"),
+      line("conversion", "Conversion", "#d4a514"),
       line("base", "Base", "#b71c1c"),
       line("lagging", "Lagging span", "#43a047"),
       line("spanA", "Leading span A", "#a5d6a7"),
@@ -2209,7 +2209,7 @@ export const INDICATORS = [
       { key: "lipsOffset", label: "Lips offset", type: "int", default: 3 },
     ],
     outputs: [
-      line("jaw", "Jaw", "#2962ff"),
+      line("jaw", "Jaw", "#d4a514"),
       line("teeth", "Teeth", "#e91e63"),
       line("lips", "Lips", "#66bb6a"),
     ],
@@ -2317,7 +2317,7 @@ export const INDICATORS = [
       { key: "deviation", label: "Deviation (%)", type: "float", default: 5 },
       { key: "depth", label: "Depth", type: "int", default: 10 },
     ],
-    outputs: [line("value", "Zig Zag", "#2962ff", { lineWidth: 2 })],
+    outputs: [line("value", "Zig Zag", "#d4a514", { lineWidth: 2 })],
     calc: (bars, p) => ({ value: zigzagOf(bars, p.deviation, p.depth) }),
   },
   {
@@ -2423,7 +2423,7 @@ export const INDICATORS = [
     ],
     outputs: [
       hist("value", "Volume", "#26a69a"),
-      line("ma", "Volume MA", "#2962ff", { lineWidth: 1 }),
+      line("ma", "Volume MA", "#d4a514", { lineWidth: 1 }),
     ],
     calc: (bars, p) => {
       const v = source(bars, "volume");
@@ -2443,7 +2443,7 @@ export const INDICATORS = [
     group: "Volume",
     overlay: false,
     inputs: [],
-    outputs: [line("value", "OBV", "#2962ff")],
+    outputs: [line("value", "OBV", "#d4a514")],
     calc: (bars) => ({
       value: cum(
         bars.map((b, i) =>
@@ -2502,7 +2502,7 @@ export const INDICATORS = [
       { key: "fast", label: "Fast length", type: "int", default: 3 },
       { key: "slow", label: "Slow length", type: "int", default: 10 },
     ],
-    outputs: [line("value", "Chaikin Osc", "#2962ff")],
+    outputs: [line("value", "Chaikin Osc", "#d4a514")],
     levels: [0],
     calc: (bars, p) => {
       const ad = compute("ad", bars).value,
@@ -2518,7 +2518,7 @@ export const INDICATORS = [
     group: "Volume",
     overlay: false,
     inputs: [],
-    outputs: [line("value", "PVT", "#2962ff")],
+    outputs: [line("value", "PVT", "#d4a514")],
     calc: (bars) => ({
       value: cum(
         bars.map((b, i) =>
@@ -2586,7 +2586,7 @@ export const INDICATORS = [
       { key: "signal", label: "Signal length", type: "int", default: 13 },
     ],
     outputs: [
-      line("kvo", "KVO", "#2962ff"),
+      line("kvo", "KVO", "#d4a514"),
       line("signal", "Signal", "#43a047"),
     ],
     levels: [0],
@@ -3209,7 +3209,7 @@ export function indicatorProblems(def, { run = true } = {}) {
       if (o.kind !== undefined && !["line", "histogram"].includes(o.kind))
         problems.push(`${at}: \`kind\` must be "line" or "histogram"`);
       if (o.color !== undefined && (typeof o.color !== "string" || !o.color.trim()))
-        problems.push(`${at}: \`color\` must be a colour like #2962ff`);
+        problems.push(`${at}: \`color\` must be a colour like #d4a514`);
       if (
         o.lineWidth !== undefined &&
         !(Number.isInteger(o.lineWidth) && o.lineWidth >= 1 && o.lineWidth <= 4)

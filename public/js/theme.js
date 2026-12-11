@@ -20,9 +20,9 @@ export const TOKEN_GROUPS = [
 // white candle body doesn't turn every rising number white. Light and Dark match app.css exactly.
 export const PRESETS = [
   { id: "dark", name: locx("Dark"), base: "dark", up: "#18a57b", down: "#ef4f5e",
-    colors: { accent: "#e8e8e8", bg: "#050505", panel: "#0b0b0b", text: "#dbdbdb", chartBg: "#10151f", grid: "rgba(120, 140, 190, 0.07)", crosshair: "#758696", line: "#e8e8e8", upBody: "#18a57b", downBody: "#ef4f5e", upWick: "#18a57b", downWick: "#ef4f5e" } },
+    colors: { accent: "#e8e8e8", bg: "#050505", panel: "#0b0b0b", text: "#dbdbdb", chartBg: "#111111", grid: "rgba(255, 255, 255, 0.05)", crosshair: "#8a8a8a", line: "#e8e8e8", upBody: "#18a57b", downBody: "#ef4f5e", upWick: "#18a57b", downWick: "#ef4f5e" } },
   { id: "light", name: locx("Light"), base: "light", up: "#0f9d6f", down: "#e5414f",
-    colors: { accent: "#161616", bg: "#ffffff", panel: "#f8f9fb", text: "#131722", chartBg: "#f6f8fc", grid: "rgba(40, 60, 110, 0.07)", crosshair: "#758696", line: "#161616", upBody: "#0f9d6f", downBody: "#e5414f", upWick: "#0f9d6f", downWick: "#e5414f" } },
+    colors: { accent: "#161616", bg: "#ffffff", panel: "#f8f9fb", text: "#131722", chartBg: "#f6f6f6", grid: "rgba(0, 0, 0, 0.06)", crosshair: "#8a8a8a", line: "#161616", upBody: "#0f9d6f", downBody: "#e5414f", upWick: "#0f9d6f", downWick: "#e5414f" } },
   { id: "graphite", name: locx("Graphite"), base: "dark", up: "#3fae7c", down: "#e2574c",
     colors: { accent: "#e0a43a", bg: "#0d0d0c", panel: "#141413", text: "#e4e1da", chartBg: "#181816", grid: "rgba(255, 244, 220, 0.06)", crosshair: "#8f897c", line: "#e0a43a", upBody: "#3fae7c", downBody: "#e2574c", upWick: "#3fae7c", downWick: "#e2574c" } },
   { id: "ember", name: locx("Ember"), base: "dark", up: "#2fb39a", down: "#e5484d",

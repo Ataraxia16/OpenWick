@@ -675,7 +675,7 @@ export class ChartPane {
   renderCompare() {
     for (const s of this.compareSeries.values()) this.chart.removeSeries(s);
     this.compareSeries.clear();
-    const palette = ["#ff9800", "#e91e63", "#00bcd4", "#8bc34a", "#9c27b0"];
+    const palette = ["#ff9800", "#e91e63", "#d4a514", "#9598a1", "#a1887f"];
     this.cfg.compare.forEach((sym, k) => {
       const data = (this.compareData?.[sym] || []).filter(
         (b) => !this.replay || b.time <= this.shown.at(-1)?.time,

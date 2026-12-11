@@ -174,7 +174,7 @@ test('a malformed custom indicator is refused, with each problem named', () => {
 test('RSI Candle Colours: each candle takes the colour of the RSI zone it closed in', () => {
   const { barColors } = I.compute('rsibars', bars);
   const rsi = I.compute('rsi', bars, { maLength: 0 }).value;
-  const zones = ['#1565c0', '#26c6da', '#ef9a9a', '#a5d6a7', '#ff9800', '#d500f9'];
+  const zones = ['#5d606b', '#9598a1', '#ef9a9a', '#a5d6a7', '#ff9800', '#d4a514'];
   assert.equal(barColors.length, bars.length);
   assert.equal(barColors[0], null);
   rsi.forEach((v, i) => {

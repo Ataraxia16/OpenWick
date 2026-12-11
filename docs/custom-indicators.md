@@ -58,7 +58,7 @@ Each output is one plot. `calc` must return an array for it under the same key.
 | `key` | Yes | Same rules as an input key. Unique in the file |
 | `kind` | No | `line` (default) or `histogram` |
 | `label` | No | The name in the legend and colour settings. Defaults to the key |
-| `color` | No | A colour. Use hex, like `#2962ff`, so the colour picker in the settings box can show it |
+| `color` | No | A colour. Use hex, like `#d4a514`, so the colour picker in the settings box can show it |
 | `lineWidth` | No | 1 to 4, for lines |
 | `hidden` | No | `true`: not drawn and not in the legend, but there for alerts and the strategy tester (a signal such as 1 buy, -1 sell) |
 | `scaleLabel` | No | `true`: the line's label is shown on the price scale next to its value (as Auto Fib does with "0.618") |

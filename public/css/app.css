@@ -26,11 +26,11 @@
   --gold-soft: rgba(212, 165, 20, 0.16);
   --scroll: #3a3a3a;
   /* Chart colours a theme can change (theme.js); these are Dark's and Light's own. */
-  --chart-crosshair: #758696;
-  --chart-crosshair-label: #4c525e;
+  --chart-crosshair: #8a8a8a;
+  --chart-crosshair-label: #4a4a4a;
   --chart-line: #e8e8e8;
-  --chart-hilo: #1f3266;      /* the H and L labels on the price scale */
-  --chart-hilo-fg: #ffffff;
+  --chart-hilo: #3a3a3a;      /* the H and L labels on the price scale */
+  --chart-hilo-fg: #f2f2f2;
   --candle-up: #18a57b;
   --candle-down: #ef4f5e;
   --wick-up: #18a57b;
@@ -61,10 +61,10 @@
   --gold: #b8860b;
   --gold-soft: rgba(184, 134, 11, 0.14);
   --scroll: #c9cdd6;
-  --chart-crosshair: #758696;
-  --chart-crosshair-label: #4c525e;
+  --chart-crosshair: #8a8a8a;
+  --chart-crosshair-label: #4a4a4a;
   --chart-line: #161616;
-  --chart-hilo: #1f3266;      /* the H and L labels on the price scale */
+  --chart-hilo: #5a5a5a;      /* the H and L labels on the price scale */
   --chart-hilo-fg: #ffffff;
   --candle-up: #0f9d6f;
   --candle-down: #e5414f;
@@ -1653,15 +1653,15 @@ kbd, .sc-keys kbd { display: inline-block; min-width: 20px; padding: 2px 6px; bo
   --gutter: #151515;
 }
 
-/* Dark theme: the chart and its price scale have a dark navy tint over the black. */
+/* Dark theme: the chart and its price scale are a neutral charcoal, a step lighter than the black. */
 [data-theme="dark"] {
-  --chart-bg: #10151f;
-  --chart-border: #232b3b;
-  --chart-grid: rgba(120, 140, 190, 0.07);
+  --chart-bg: #111111;
+  --chart-border: #262626;
+  --chart-grid: rgba(255, 255, 255, 0.05);
 }
 
 /* ===== Light theme, mirroring the dark one: white panels where dark has deep black, light grey
-   gaps between them, and a faint light-navy tint on the chart and its price scale. ===== */
+   gaps between them, and a light neutral grey on the chart and its price scale. ===== */
 [data-theme="light"] {
   --bg: #ffffff;
   --panel: #f8f9fb;
@@ -1672,10 +1672,10 @@ kbd, .sc-keys kbd { display: inline-block; min-width: 20px; padding: 2px 6px; bo
   --text: #131722;
   --muted: #6a6f7c;
   --gutter: #e4e7ed;
-  --chart-bg: #f6f8fc;
-  --chart-text: #2b3140;
-  --chart-border: #dfe4ee;
-  --chart-grid: rgba(40, 60, 110, 0.07);
+  --chart-bg: #f6f6f6;
+  --chart-text: #2a2a2a;
+  --chart-border: #e2e2e2;
+  --chart-grid: rgba(0, 0, 0, 0.06);
   --dialog: #ffffff;
   --control: #d5d9e1;
   --control-hover: #f0f2f6;
