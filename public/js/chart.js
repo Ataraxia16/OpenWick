@@ -746,6 +746,15 @@ export class ChartPane {
   }
 
   renderIndicators() {
+    // The chart library stores divider drags as stretch factors. Capture them before removing panes.
+    const panes = this.chart.panes();
+    // With no indicator pane to preserve, use the normal price-to-indicator ratio.
+    const priceStretch = panes.length > 1 ? panes[0].getStretchFactor() : 1;
+    const indicatorStretch = new Map();
+    for (const [uid, series] of this.indSeries) {
+      const pane = series[0]?.getPane();
+      if (pane && pane.paneIndex() > 0) indicatorStretch.set(uid, pane.getStretchFactor());
+    }
     for (const list of this.indSeries.values())
       for (const s of list) {
         try { this.chart.removeSeries(s); } catch { /* already gone */ }
@@ -851,7 +860,12 @@ export class ChartPane {
       this.barColorAt = recolor;
       this.main.setData(bars.map((b) => this.pointFor(b)));
     }
-    this.chart.panes().forEach((p, i) => p.setStretchFactor(i === 0 ? 1 : 0.28));
+    const stretchByPane = new Map([[0, priceStretch]]);
+    for (const [uid, index] of Object.entries(paneOf)) {
+      if (!stretchByPane.has(index) && indicatorStretch.has(uid))
+        stretchByPane.set(index, indicatorStretch.get(uid));
+    }
+    this.chart.panes().forEach((pane, index) => pane.setStretchFactor(stretchByPane.get(index) ?? 0.28));
     // Indicators in a pane of their own are listed in that pane, not over the price chart.
     this.paneOf = paneOf;
     this.updatePaneLegends();
