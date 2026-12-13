@@ -755,16 +755,19 @@ async function importFile(file) {
     if (await loadFx()) draw();
     const made = trades.length - before;
     const fo = res.fills.filter((f) => f.kind).length;
+    const duplicates = m.dupes ? loc("{n} were already in the journal.", { n: m.dupes }) : "";
+    const skipped = summarise(res.skipped);
     const notes = [
-      m.dupes ? loc("{n} were already in the journal.", { n: m.dupes }) : "",
-      summarise(res.skipped),
+      duplicates,
+      skipped,
       res.broker === "ibkr" ? loc("Times were read as {tz} time (Settings, if your account uses another zone).", { tz: doc.settings.ibkrTz }) : "",
       res.broker === "zerodha" && doc.settings.indiaCharges !== false ? loc("Charges aren't in the tradebook, so estimated ones were added (Settings).") : "",
       fo ? loc("{n} futures and options fills count in the stats, without a chart.", { n: fo }) : "",
     ].filter(Boolean).join(" ");
     msg(m.added
       ? `${loc("Added {fills} from {broker}, making {trades}.", { fills: m.added === 1 ? loc("1 fill") : loc("{n} fills", { n: m.added }), broker: esc(BROKERS[res.broker]), trades: made === 1 ? loc("1 new trade") : loc("{n} new trades", { n: made }) })} ${esc(notes)}`
-      : loc("Everything in {file} is already in the journal.", { file: esc(file.name) }), m.added ? "ok" : "info");
+      : skipped ? esc(`${duplicates} ${skipped}`)
+        : loc("Everything in {file} is already in the journal.", { file: esc(file.name) }), m.added ? "ok" : "info");
     fillExcursions();
   } catch (e) {
     msg(esc(e.message), "bad");
