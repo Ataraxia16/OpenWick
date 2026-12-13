@@ -10,8 +10,8 @@ installProxy();
 const major = Number(process.versions.node.split('.')[0]);
 const lines = [];
 let ok = true;
-lines.push(`Node.js ${process.version} on ${process.platform} (${process.arch})  ${major >= 18 ? 'OK' : 'TOO OLD: install Node 18 or newer from https://nodejs.org'}`);
-if (major < 18) ok = false;
+lines.push(`Node.js ${process.version} on ${process.platform} (${process.arch})  ${major >= 20 ? 'OK' : 'TOO OLD: install Node 20 or newer from https://nodejs.org'}`);
+if (major < 20) ok = false;
 if (proxyNote()) lines.push(proxyNote());
 
 const res = await probeAll();

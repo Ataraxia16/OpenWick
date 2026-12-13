@@ -4,7 +4,7 @@ Thanks for helping. OpenWick is an open-source charting platform for stocks, ind
 
 ## Get it running
 
-1. Install [Node.js](https://nodejs.org) 18 or newer. There is no `npm install`: the app has no dependencies.
+1. Install [Node.js](https://nodejs.org) 20 or newer. There is no `npm install`: the app has no dependencies.
 2. Fork this repository, clone your fork, and in its folder run `npm start`. It opens at `http://localhost:3777`.
 3. The desktop app: `npm run desktop` (downloads Electron the first time).
 

@@ -63,7 +63,7 @@ After that:
 
 Prefer to read a script before running it? Download [`install.sh`](../install.sh) or [`install.ps1`](../install.ps1), read it, then run it with `sh install.sh` or `.\install.ps1`.
 
-**By hand, from the code.** Install Node.js 18 or newer from [nodejs.org](https://nodejs.org), download this repository, and in its folder run `npm start`. There's no `npm install` step: the app has no dependencies. Always open it at the localhost address it prints; double-clicking `public/index.html` shows a page with no chart.
+**By hand, from the code.** Install Node.js 20 or newer from [nodejs.org](https://nodejs.org), download this repository, and in its folder run `npm start`. There's no `npm install` step: the app has no dependencies. Always open it at the localhost address it prints; double-clicking `public/index.html` shows a page with no chart.
 
 ## Your own data feed (optional)
 

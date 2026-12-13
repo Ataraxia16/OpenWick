@@ -14,7 +14,7 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "desktop": {
     "electron": 45

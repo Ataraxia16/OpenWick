@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/openwickhq/OpenWick/main/install.sh | sh
 #
 # What it does, all inside your home folder (no sudo, no admin rights):
-#   1. Uses your Node.js 18+ if you have it; otherwise downloads Node.js from nodejs.org into
+#   1. Uses your Node.js 20+ if you have it; otherwise downloads Node.js from nodejs.org into
 #      ~/.openwick/node (checksum-verified). Nothing is installed system-wide.
 #   2. Downloads the latest OpenWick release into ~/.openwick/app.
 #   3. Adds a `openwick` command (~/.local/bin) and an app-menu entry, then starts it.
@@ -54,7 +54,7 @@ echo "$APP_NAME install folder. Remove with: $APP_ID uninstall" > "$HOME_DIR/.op
 # ---------- 1. Node.js ----------
 step "1/4  Node.js"
 NODE=""
-node_ok() { "$1" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 18 ? 0 : 1)' >/dev/null 2>&1; }
+node_ok() { "$1" -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)' >/dev/null 2>&1; }
 if [ -x "$HOME_DIR/node/bin/node" ] && node_ok "$HOME_DIR/node/bin/node"; then
   NODE="$HOME_DIR/node/bin/node"; say "Using $APP_NAME's own Node.js $("$NODE" -v)."
 elif have node && node_ok "$(command -v node)"; then
@@ -68,9 +68,9 @@ else
   case "$(uname -m)" in
     x86_64|amd64) ARCH=x64 ;;
     arm64|aarch64) ARCH=arm64 ;;
-    *) die "No ready-made Node.js for this processor ($(uname -m)). Install Node.js 18+ yourself, then run this again." ;;
+    *) die "No ready-made Node.js for this processor ($(uname -m)). Install Node.js 20+ yourself, then run this again." ;;
   esac
-  say "Node.js 18+ not found. Downloading it from nodejs.org into $HOME_DIR/node (only $APP_NAME uses it)."
+  say "Node.js 20+ not found. Downloading it from nodejs.org into $HOME_DIR/node (only $APP_NAME uses it)."
   BASE="https://nodejs.org/dist/$NODE_LINE"
   fetch "$BASE/SHASUMS256.txt" "$TMP/SHASUMS256.txt"
   FILE="$(grep -E " node-v[0-9.]+-$OS-$ARCH\.tar\.gz\$" "$TMP/SHASUMS256.txt" | head -n1 | awk '{print $2}')"

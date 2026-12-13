@@ -5,6 +5,10 @@ release on GitHub.
 
 ## Unreleased
 
+### Changed
+
+- **Running from the code needs Node.js 20 or newer.** Node.js 18 no longer gets security updates. The desktop apps bring their own Node.js, and the one-command install downloads a current one when it finds an older version, so neither needs anything from you.
+
 ### Fixed
 
 - **Hourly charts of recently listed stocks load again.** Yahoo refuses a two-year hourly history for some stocks that listed about two years ago (Swiggy, for one), so their 1h, 2h and 4h charts failed. The chart now asks for a shorter history instead.

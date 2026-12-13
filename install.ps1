@@ -3,7 +3,7 @@
 #   irm https://raw.githubusercontent.com/openwickhq/OpenWick/main/install.ps1 | iex
 #
 # What it does, all inside your user folder (no admin rights):
-#   1. Uses your Node.js 18+ if you have it; otherwise downloads Node.js from nodejs.org into
+#   1. Uses your Node.js 20+ if you have it; otherwise downloads Node.js from nodejs.org into
 #      %LOCALAPPDATA%\OpenWick\node (checksum-verified). Nothing is installed system-wide.
 #   2. Downloads the latest OpenWick release into %LOCALAPPDATA%\OpenWick\app.
 #   3. Adds a `openwick` command, Start menu and desktop shortcuts, then starts it.
@@ -25,7 +25,7 @@ function Step($t) { Write-Host ""; Write-Host $t -ForegroundColor White }
 # throw, not exit: run through "irm | iex", exit would close the person's PowerShell window.
 function Fail($t) { throw "$AppName install stopped: $t" }
 function NodeOk($exe) {
-  try { & $exe -e "process.exit(Number(process.versions.node.split('.')[0]) >= 18 ? 0 : 1)" 2>$null; return $LASTEXITCODE -eq 0 } catch { return $false }
+  try { & $exe -e "process.exit(Number(process.versions.node.split('.')[0]) >= 20 ? 0 : 1)" 2>$null; return $LASTEXITCODE -eq 0 } catch { return $false }
 }
 
 Write-Host ""
@@ -46,7 +46,7 @@ try {
   elseif ($sys -and (NodeOk $sys)) { $Node = $sys; Write-Host "Using your Node.js $(& $Node -v)." }
   else {
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x64" }
-    Write-Host "Node.js 18+ not found. Downloading it from nodejs.org into $HomeDir\node (only $AppName uses it)."
+    Write-Host "Node.js 20+ not found. Downloading it from nodejs.org into $HomeDir\node (only $AppName uses it)."
     $base = "https://nodejs.org/dist/$NodeLine"
     $sums = (Invoke-WebRequest -UseBasicParsing "$base/SHASUMS256.txt").Content -split "`n"
     $line = $sums | Where-Object { $_ -match " node-v[0-9.]+-win-$arch\.zip$" } | Select-Object -First 1
