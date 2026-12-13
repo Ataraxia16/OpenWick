@@ -764,7 +764,9 @@ async function importFile(file) {
     ].filter(Boolean).join(" ");
     msg(m.added
       ? `${loc("Added {fills} from {broker}, making {trades}.", { fills: m.added === 1 ? loc("1 fill") : loc("{n} fills", { n: m.added }), broker: esc(BROKERS[res.broker]), trades: made === 1 ? loc("1 new trade") : loc("{n} new trades", { n: made }) })} ${esc(notes)}`
-      : loc("Everything in {file} is already in the journal.", { file: esc(file.name) }), m.added ? "ok" : "info");
+      // Nothing new: rows that couldn't be read are reported, so "everything" isn't claimed.
+      : res.skipped.length ? esc(notes)
+        : loc("Everything in {file} is already in the journal.", { file: esc(file.name) }), m.added ? "ok" : "info");
     fillExcursions();
   } catch (e) {
     msg(esc(e.message), "bad");

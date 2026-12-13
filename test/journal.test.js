@@ -1,15 +1,56 @@
 // Trade journal: broker files -> fills -> trades, R, MAE/MFE and stats.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCsv } from "../public/js/holdings-import.js";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import { parseCsv, readRowsFile } from "../public/js/holdings-import.js";
+import { loc } from "../public/js/i18n.js";
 import {
   indiaCharges, applyCharges, dailyPnl, streaks, holdTimes, rHistogram, dayKey, tzOf,
   readFills, detectBroker, parseWhen, zonedToUnix, symbolId, mergeFills, matchTrades, riskOf, rOf,
-  excursion, candlePlan, tradeStats, equityCurve, breakdown,
+  excursion, candlePlan, tradeStats, equityCurve, breakdown, BROKERS, summarise,
 } from "../public/lib/journal.js";
 import { demoJournal, demoCandles } from "../public/js/journal-demo.js";
 
 const csv = (s) => parseCsv(s.trim().split("\n").map((l) => l.trim()).join("\n"));
+
+test("Journal import shows success, duplicate-only, and skipped-row messages", async () => {
+  const page = readFileSync(new URL("../public/js/journal-page.js", import.meta.url), "utf8");
+  const elements = { "#file": {}, "#msg": {} };
+  const doc = { fills: [], settings: {} };
+  const context = {
+    $: (selector) => elements[selector],
+    doc, loc, readRowsFile, detectBroker, readFills, matchTrades, mergeFills, BROKERS, summarise,
+    save: async () => {},
+    draw: () => { context.trades = matchTrades(doc.fills); },
+    loadFx: async () => false,
+    fillExcursions: () => {},
+  };
+  // Run the page's import handler and message renderer with a minimal DOM and in-memory journal.
+  const importFile = runInNewContext([
+    page.match(/^const esc = .+$/m)[0],
+    page.match(/^const msg = .+$/m)[0],
+    page.match(/^async function importFile\(file\) \{[\s\S]+?^\}/m)[0],
+    "importFile",
+  ].join("\n"), context);
+  const header = "Date,Time,Symbol,Side,Quantity,Price\n";
+  const valid = "2025-03-14,09:20,NASDAQ:TEST,Buy,10,100\n";
+  const invalid = "2025-03-14,09:21,NASDAQ:TEST,Buy,0,101\n";
+  const importCsv = async (name, rows) => {
+    await importFile(Object.assign(new Blob([header, rows]), { name }));
+    const [, kind, message] = elements["#msg"].innerHTML.match(/^<div class="pf-msg (\w+)">(.*?)<button/);
+    return [kind, message.trimEnd()];
+  };
+
+  assert.deepEqual(await importCsv("valid.csv", valid),
+    ["ok", "Added 1 fill from CSV, making 1 new trade."]);
+  assert.deepEqual(await importCsv("valid.csv", valid),
+    ["info", "Everything in valid.csv is already in the journal."]);
+  assert.deepEqual(await importCsv("mixed.csv", valid + invalid),
+    ["info", "1 were already in the journal. Left out: 1 unreadable rows."]);
+  assert.deepEqual(await importCsv("invalid.csv", invalid),
+    ["bad", "No trades found in this CSV file. Left out: 1 unreadable rows."]);
+});
 
 // Zerodha Console → Reports → Tradebook → Equity, as downloaded.
 const ZERODHA = `symbol,isin,trade_date,exchange,segment,series,trade_type,auction,quantity,price,trade_id,order_id,order_execution_time
