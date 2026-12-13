@@ -117,6 +117,32 @@ test("exchange-prefixed tickers chart that exchange's own listing", async () => 
   for (const [s, id] of Object.entries(want)) assert.equal((await P.resolve(s)).id, id, s);
 });
 
+test("Yahoo hourly charts retry a shorter history when the long range returns 422", async (t) => {
+  const timestamp = Array.from({ length: 8 }, (_, i) => Date.UTC(2025, 0, 6, i) / 1000);
+  const quote = Object.fromEntries(
+    Object.entries({ open: 100, high: 102, low: 99, close: 101, volume: 1000 })
+      .map(([key, value]) => [key, timestamp.map(() => value)]),
+  );
+  const requests = t.mock.method(globalThis, "fetch", async (url) => {
+    const { hostname, pathname, searchParams } = new URL(url);
+    assert.match(hostname, /^query[12]\.finance\.yahoo\.com$/);
+    assert.equal(pathname, "/v8/finance/chart/SWIGGY.NS");
+    assert.equal(searchParams.get("interval"), "60m");
+    if (searchParams.get("range") === "730d") return new Response(null, { status: 422 });
+    assert.equal(searchParams.get("range"), "180d");
+    return Response.json({ chart: { result: [{ timestamp, indicators: { quote: [quote] } }] } });
+  });
+
+  for (const [tf, count] of [["1h", 8], ["2h", 4], ["4h", 2]]) {
+    requests.mock.resetCalls();
+    const result = await P.getCandles("YAHOO:SWIGGY.NS", tf, 1500);
+    assert.equal(result.provider, "Yahoo");
+    assert.equal(result.candles.length, count);
+    const ranges = requests.mock.calls.map(({ arguments: [url] }) => new URL(url).searchParams.get("range"));
+    assert.deepEqual([...new Set(ranges)], ["730d", "180d"]);
+  }
+});
+
 test("XAUUSD charts gold, and falls back to PAXG when Yahoo is down", async () => {
   mode = { "query1.finance.yahoo.com": 429, "query2.finance.yahoo.com": 429 };
   for (const s of ["XAUUSD", "xau/usd", "FX:XAUUSD"])
