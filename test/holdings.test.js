@@ -95,3 +95,24 @@ test('a plain CSV can hold any country: exchange prefixes and Yahoo suffixes bec
     ['RELIANCE', 10, 2500], ['US:AAPL', 5, 190.5], ['YAHOO:SHEL.L', 100, 2650], ['YAHOO:7203.T', 200, 2800], ['YAHOO:SAP.DE', 3, 180], ['YAHOO:0700.HK', 100, 320],
   ]);
 });
+
+test('symbols without an exchange go to the market picked, then to whichever market lists them', () => {
+  const known = new Set(['YAHOO:RELIANCE.NS', 'YAHOO:INFY.NS', 'US:AAPL', 'YAHOO:SHEL.L', 'YAHOO:7203.T', 'YAHOO:SAP.DE', 'YAHOO:0700.HK']);
+  const rows = parseCsv('Symbol,Quantity,Average price\nAAPL,1,1\nINFY,1,1\nSHEL,1,1\nRELIANCE,1,1\n7203,1,1\nGOLDBEES-BE,1,1');
+  const syms = (home) => rowsToHoldings(rows, { home, known }).holdings.map((h) => h.symbol);
+  assert.deepEqual(syms('IN'), ['US:AAPL', 'INFY', 'YAHOO:SHEL.L', 'RELIANCE', 'YAHOO:7203.T', 'GOLDBEES']);
+  // In the US a ticker-shaped symbol stays American (INFY and SHEL trade there too).
+  assert.deepEqual(syms('US'), ['US:AAPL', 'US:INFY', 'US:SHEL', 'RELIANCE', 'YAHOO:7203.T', 'GOLDBEES']);
+  assert.deepEqual(syms('GB'), ['US:AAPL', 'INFY', 'YAHOO:SHEL.L', 'RELIANCE', 'YAHOO:7203.T', 'GOLDBEES']);
+  // Not on any list: the market picked.
+  const one = (sym, home) => rowsToHoldings(parseCsv(`Symbol,Quantity\n${sym},1`), { home, known }).holdings[0].symbol;
+  assert.deepEqual([one('BARC', 'GB'), one('BMW', 'DE'), one('6501', 'JP'), one('5', 'HK'), one('PLTR', 'US'), one('IRFC', 'IN')],
+    ['YAHOO:BARC.L', 'YAHOO:BMW.DE', 'YAHOO:6501.T', 'YAHOO:0005.HK', 'US:PLTR', 'IRFC']);
+});
+
+test("Zerodha's files are NSE whatever the market picked; an Exchange column decides each row", () => {
+  const kite = parseCsv('"Instrument","Qty.","Avg. cost","LTP"\n"INFY",5,1500,1600\n"SHEL",2,100,110');
+  assert.deepEqual(rowsToHoldings(kite, { home: 'US' }).holdings.map((h) => h.symbol), ['INFY', 'SHEL']);
+  const mixed = parseCsv('Symbol,Exchange,Quantity,Average price\nINFY,NYSE,10,18\nINFY,NSE,4,1500\nSHEL,LSE,50,2700\nSAP,XETR,3,200');
+  assert.deepEqual(rowsToHoldings(mixed, { home: 'IN' }).holdings.map((h) => h.symbol), ['US:INFY', 'INFY', 'YAHOO:SHEL.L', 'YAHOO:SAP.DE']);
+});

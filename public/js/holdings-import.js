@@ -93,16 +93,43 @@ const num = (v) => {
   const n = parseFloat(String(v ?? "").replace(/[₹$£€¥,\s]|HK\$|p$/g, ""));
   return Number.isFinite(n) ? n : 0;
 };
-// NSE symbol from Kite/Console names: "RELIANCE", "RELIANCE-BE", "NSE:TCS". Other countries' shares
-// need their exchange: NASDAQ:AAPL or US:AAPL, LSE:SHEL or SHEL.L, TSE:7203 or 7203.T, XETR:SAP or
-// SAP.DE, HKEX:700 or 0700.HK; they're saved as the app's own symbol (US:AAPL, YAHOO:SHEL.L).
-export const cleanSym = (s) => {
+// A symbol written without its exchange ("AAPL", "SHEL", "7203") belongs to the market picked in the
+// top bar (`home`), unless it isn't one of that market's listed stocks and is another market's
+// (`known`: the app's symbols). NSE symbols are kept plain, as Kite writes them.
+const PREFIX = { IN: "NSE", US: "NASDAQ", GB: "LSE", JP: "TSE", DE: "XETR", HK: "HKEX" };
+const nseSym = (t) => t.replace(/-(EQ|BE|BZ|SM|ST)$/, "");
+const formIn = (code, t) => (code === "IN" ? nseSym(t) : fromExchangeTicker(`${PREFIX[code]}:${t}`));
+const listedAs = (code, sym) => (code === "IN" ? `YAHOO:${sym}.NS` : sym);
+export function plainSymbol(t, { home = "IN", known = null } = {}) {
+  const at = PREFIX[home] ? home : "IN";
+  // The app lists only the S&P 500 and a few more of the US market's thousands of stocks, and
+  // American listings of foreign companies share their home ticker (INFY, SHEL, SAP), so in the US a
+  // ticker-shaped symbol (1 to 5 letters, maybe a class: BRK.B) stays American.
+  if (at === "US" && /^[A-Z]{1,5}([.\-][A-Z])?$/.test(t)) return formIn("US", t);
+  if (known)
+    for (const code of [at, ...Object.keys(PREFIX).filter((c) => c !== at)]) {
+      const sym = formIn(code, t);
+      if (sym && known.has(listedAs(code, sym))) return sym;
+    }
+  return formIn(at, t) || nseSym(t);
+}
+
+// File or typed symbol -> the app's symbol. With an exchange it's that exchange's: NASDAQ:AAPL or
+// US:AAPL, LSE:SHEL or SHEL.L, TSE:7203 or 7203.T, XETR:SAP or SAP.DE, HKEX:700 or 0700.HK, NSE:TCS or
+// TCS.NS (saved plain, "TCS"). `ex` is the row's Exchange column, when the file has one.
+export const cleanSym = (s, { home = "IN", known = null, ex = "" } = {}) => {
   const t = String(s || "").trim().toUpperCase();
   if (/^(US|YAHOO):/.test(t) && !/\.(NS|BO)$/.test(t)) return t;
   if (/^[A-Z0-9&.\-]+\.(L|T|DE|HK)$/.test(t)) return `YAHOO:${t}`;
-  const ex = /^([A-Z_]+):(.+)$/.exec(t);
-  if (ex && !["NSE", "BSE"].includes(ex[1])) return fromExchangeTicker(t) || t;
-  return t.replace(/^(NSE|BSE):/, "").replace(/-(EQ|BE|BZ|SM|ST)$/, "");
+  if (/^[A-Z0-9&\-]+\.NS$/.test(t)) return nseSym(t.slice(0, -3));
+  if (/^[A-Z0-9&]+-(EQ|BE|BZ|SM|ST)$/.test(t)) return nseSym(t); // an NSE series, as Kite writes it
+  const pre = /^([A-Z_]+):(.+)$/.exec(t);
+  if (pre && !["NSE", "BSE"].includes(pre[1])) return fromExchangeTicker(t) || t;
+  if (pre || !t) return nseSym(t.replace(/^(NSE|BSE):/, ""));
+  const rowEx = String(ex || "").trim().toUpperCase();
+  if (["NSE", "BSE"].includes(rowEx)) return nseSym(t);
+  if (rowEx) return fromExchangeTicker(`${rowEx}:${t}`) || plainSymbol(t, { home, known });
+  return plainSymbol(t, { home, known });
 };
 
 function findHeader(rows) {
@@ -115,7 +142,9 @@ function findHeader(rows) {
   return null;
 }
 
-export function rowsToHoldings(rows) {
+// `opts`: { home, known } for symbols written without their exchange (see cleanSym). Zerodha's own
+// files (Kite holdings, Console holdings and tradebook) are NSE whatever the market picked.
+export function rowsToHoldings(rows, opts = {}) {
   const found = findHeader(rows);
   if (!found) throw new Error(loc("Couldn't find a symbol and quantity column. Use Kite's holdings download, Console's holdings or tradebook, or a sheet with Symbol, Quantity and Average price columns."));
   const { i, h } = found;
@@ -123,6 +152,9 @@ export function rowsToHoldings(rows) {
   const body = rows.slice(i + 1);
   const cSym = col("symbol", "instrument", "tradingsymbol", "trading symbol", "stock", "scrip", "stock name");
   const cType = col("trade type", "trade_type", "type", "buy sell", "side");
+  const zerodha = h.includes("isin") || (h.includes("instrument") && h.includes("ltp"));
+  const cEx = col("exchange", "market");
+  const sym = (r) => cleanSym(r[cSym], { ...(zerodha ? { home: "IN" } : opts), ex: cEx >= 0 ? r[cEx] : "" });
   // Tradebook: work out holdings from the trades.
   if (cType >= 0 && col("price", "trade price") >= 0) {
     const cQty = col("quantity", "qty"), cPx = col("price", "trade price");
@@ -130,7 +162,7 @@ export function rowsToHoldings(rows) {
     const cSeg = col("segment");
     const trades = body
       .filter((r) => r[cSym] && (cSeg < 0 || !r[cSeg] || /^eq$/i.test(String(r[cSeg]).trim())))
-      .map((r, k) => ({ s: cleanSym(r[cSym]), buy: /^b/i.test(String(r[cType]).trim()), q: num(r[cQty]), p: num(r[cPx]), t: `${r[cDate] || ""} ${r[cTime] || ""}`, k }))
+      .map((r, k) => ({ s: sym(r), buy: /^b/i.test(String(r[cType]).trim()), q: num(r[cQty]), p: num(r[cPx]), t: `${r[cDate] || ""} ${r[cTime] || ""}`, k }))
       .filter((t) => t.q > 0)
       .sort((a, b) => a.t.localeCompare(b.t) || a.k - b.k);
     const pos = {};
@@ -159,7 +191,7 @@ export function rowsToHoldings(rows) {
   const cSector = col("sector", "industry");
   const holdings = [];
   for (const r of body) {
-    const symbol = cleanSym(r[cSym]);
+    const symbol = sym(r);
     if (!symbol || /^total/i.test(symbol)) continue;
     const qty = cAvail >= 0 ? num(r[cAvail]) + extraQty.reduce((a, c) => a + num(r[c]), 0) : num(r[cQty]);
     if (!(qty > 0)) continue;
@@ -179,6 +211,6 @@ export async function readRowsFile(file) {
 }
 
 // A File (or {name, arrayBuffer()}) -> { kind, holdings, realised, notes }
-export async function readHoldingsFile(file) {
-  return rowsToHoldings(await readRowsFile(file));
+export async function readHoldingsFile(file, opts = {}) {
+  return rowsToHoldings(await readRowsFile(file), opts);
 }

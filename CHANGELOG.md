@@ -11,6 +11,7 @@ release on GitHub.
 
 ### Fixed
 
+- **Portfolio imports outside India.** A symbol written without its exchange, such as AAPL or SHEL, was always taken as an NSE stock. It now counts as a stock of the market picked at the top of the page, unless only another market lists it, and a file with an Exchange column uses it for each row. Zerodha's files are NSE as before.
 - **Hourly charts of recently listed stocks load again.** Yahoo refuses a two-year hourly history for some stocks that listed about two years ago (Swiggy, for one), so their 1h, 2h and 4h charts failed. The chart now asks for a shorter history instead.
 - **Journal imports report unreadable rows.** Importing a file that added nothing said everything in it was already in the journal, even when some of its rows couldn't be read. It now says how many were already there and how many were left out.
 - **Indicator panes keep their height.** A pane such as RSI or MACD dragged to a new height went back to the default within a second or two on a live chart, and on any change of symbol or timeframe. It now keeps its height, which is saved with the layout.

@@ -44,14 +44,12 @@ async function loadFx() {
   } catch { /* converted once the rate loads */ }
 }
 const label = (s) => (s.includes(":") ? s.split(":")[1].replace(/\.(L|T|DE|HK)$/, "") : s);
-// What was typed in the Add box: RELIANCE (NSE), AAPL (a US list stock), SHEL.L, NASDAQ:AAPL, LSE:SHEL…
+// Symbols without their exchange, typed in the Add box or in a file, go to the market picked in the
+// top bar first, then to whichever market lists them: AAPL, SHEL, 7203, RELIANCE; SHEL.L and
+// NASDAQ:AAPL say it themselves.
 const LISTED = new Set(SYMBOLS.filter((r) => r[2] === "stock").map((r) => r[0]));
-function holdingSymbol(typed) {
-  const t = cleanSym(typed).replace(/\.NS$/, "");
-  if (t.includes(":")) return t;
-  if (!LISTED.has(`YAHOO:${t}.NS`) && LISTED.has(`US:${t}`)) return `US:${t}`;
-  return t;
-}
+const SYMBOL_OPTS = { home: C.code, known: LISTED };
+const holdingSymbol = (typed) => cleanSym(typed, SYMBOL_OPTS);
 
 // ---------- load and save ----------
 async function save(next) {
@@ -80,7 +78,7 @@ async function importFile(f) {
   if (!f) return;
   msg(loc("Reading {file}…", { file: esc(f.name) }));
   try {
-    const r = await readHoldingsFile(f);
+    const r = await readHoldingsFile(f, SYMBOL_OPTS);
     if (!r.holdings.length) return msg(loc("No holdings found in {file}.", { file: esc(f.name) }), "bad");
     if (pf.holdings.length && !sample && !(await ask(loc("Replace your {n} saved holdings with the {m} in {file}?", { n: pf.holdings.length, m: r.holdings.length, file: f.name }), { ok: loc("Replace") }))) return msg("");
     await save({ holdings: r.holdings, realised: r.realised, source: `${f.name} · ${r.kind === "tradebook" ? "tradebook" : "holdings"}` });
