@@ -110,3 +110,23 @@ test('closed markets name the weekday as before when no closure lies ahead', () 
   assert.equal(sessionNow('US', Date.parse('2026-12-08T22:00:00Z')).opensDay, null); // Tuesday night
   assert.equal(sessionNow('US', Date.parse('2026-12-05T12:00:00Z'), true).opens, '04:00');
 });
+
+test('US closes for an observed holiday and opens on the next trading day', () => {
+  const holiday = Date.parse('2027-07-05T12:00:00-04:00');
+  const st = sessionNow('US', holiday);
+  assert.equal(st.open, false);
+  assert.equal(st.holiday, 'Independence Day');
+  assert.equal(st.opensDate, '2027-07-06');
+  assert.equal(st.opens, '09:30');
+  assert.equal(barCloseIn('US', 300, holiday / 1000), null);
+});
+
+test('US published early closes end the core session at 13:00 New York time', () => {
+  for (const date of ['2026-11-27', '2026-12-24', '2027-11-26']) {
+    const early = Date.parse(date + 'T13:00:00-05:00');
+    assert.equal(sessionNow('US', early - 1000).closes, '13:00');
+    assert.equal(sessionNow('US', early - 1000).open, true);
+    assert.equal(sessionNow('US', early).open, false);
+  }
+  assert.equal(sessionNow('US', Date.parse('2027-12-23T15:00:00-05:00')).open, true);
+});
