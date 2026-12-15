@@ -213,3 +213,15 @@ test('Ulcer Index matches the hand-worked drawdown RMS and stays 0 on a rising s
   assert.equal(risingUi[4], 0);
   assert.equal(risingUi[5], 0);
 });
+
+test('KAMA seeds after n moves and adapts to efficient and choppy windows', () => {
+  const prices = [1, 2, 3, 4, 3, 3];
+  const result = I.compute('kama', prices.map(close => ({ close })), { length: 2, fast: 2, slow: 3 }).value;
+  assert.deepEqual(result.slice(0, 2), [NaN, NaN]);
+  assert.equal(result[2], 3);
+  assert.ok(near(result[3], 31 / 9)); // ER=1, smoothing=4/9.
+  assert.ok(near(result[4], 10 / 3)); // ER=0, smoothing=1/4.
+  assert.ok(near(result[5], 86 / 27));
+  assert.deepEqual(I.kama([5, 5, 5, 5], 2), [NaN, NaN, 5, 5]);
+  assert.deepEqual(I.kama([1, 2, 3, NaN, 5, 6, 7], 2), [NaN, NaN, 3, NaN, NaN, NaN, 7]);
+});
