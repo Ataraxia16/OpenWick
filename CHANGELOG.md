@@ -3,7 +3,13 @@
 What changed in each version of OpenWick. The section for a version is also the text of its
 release on GitHub.
 
-## Unreleased
+## v0.6.1
+
+### Added
+
+- **The Kaufman Adaptive Moving Average (KAMA),** under Moving averages. It follows price closely in a steady trend and flattens when the market chops.
+- **The Schaff Trend Cycle (STC),** under Momentum. It shows trend turns in its own pane from 0 to 100, with lines at 25 and 75. OpenWick now has 95 built-in indicators.
+- **US market holidays and early closes.** The market status knows the NYSE and Nasdaq holidays for 2026 and 2027 and the 13:00 closes on the day after Thanksgiving and on Christmas Eve, when after-hours runs from 13:00 to 17:00.
 
 ### Changed
 
@@ -11,7 +17,7 @@ release on GitHub.
 
 ### Fixed
 
-- **Portfolio imports outside India.** A symbol written without its exchange, such as AAPL or SHEL, was always taken as an NSE stock. It now counts as a stock of the market picked at the top of the page, unless only another market lists it, and a file with an Exchange column uses it for each row. Zerodha's files are NSE as before.
+- **Portfolio symbols without an exchange.** A symbol written without its exchange, such as AAPL or SHEL, was always taken as an NSE stock. It now counts as a stock of the market picked at the top of the page, unless only another market lists it, and a file with an Exchange column uses it for each row. Zerodha's files are NSE as before.
 - **Hourly charts of recently listed stocks load again.** Yahoo refuses a two-year hourly history for some stocks that listed about two years ago (Swiggy, for one), so their 1h, 2h and 4h charts failed. The chart now asks for a shorter history instead.
 - **Journal imports report unreadable rows.** Importing a file that added nothing said everything in it was already in the journal, even when some of its rows couldn't be read. It now says how many were already there and how many were left out.
 - **Indicator panes keep their height.** A pane such as RSI or MACD dragged to a new height went back to the default within a second or two on a live chart, and on any change of symbol or timeframe. It now keeps its height, which is saved with the layout.
