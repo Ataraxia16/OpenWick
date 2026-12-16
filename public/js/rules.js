@@ -44,7 +44,7 @@ function operandHtml(o) {
     o.kind === "line" ? `<option value="l" selected>${esc(o.label && o.label !== "Drawn line" ? o.label : loc("Drawn line"))}</option>` : "",
     `<optgroup label="${loc("Price")}">${PRICE.map((f) => `<option value="p:${f}" ${val === `p:${f}` ? "selected" : ""}>${f === "close" ? loc("Price (close)") : f}</option>`).join("")}</optgroup>`,
     `<option value="v" ${val === "v" ? "selected" : ""}>${loc("Value")}</option>`,
-    `<optgroup label="${loc("Indicators")}">${INDICATORS.filter((d) => d.outputs.length)
+    `<optgroup label="${loc("Indicators")}">${INDICATORS.filter((d) => d.outputs.length && !d.chartOnly)
       .map(
         (d) =>
           `<option value="i:${esc(d.id)}" ${val === `i:${d.id}` ? "selected" : ""}>${esc(d.name)}</option>`,

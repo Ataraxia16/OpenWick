@@ -50,6 +50,9 @@ test("Journal import shows success, duplicate-only, and skipped-row messages", a
     ["info", "1 were already in the journal. Left out: 1 unreadable rows."]);
   assert.deepEqual(await importCsv("invalid.csv", invalid),
     ["bad", "No trades found in this CSV file. Left out: 1 unreadable rows."]);
+  assert.deepEqual(await importCsv("bad-time.csv", valid.replace("09:20", "27:81")),
+    ["bad", "No trades found in this CSV file. Left out: 1 unreadable rows."]);
+  assert.equal(doc.fills.length, 1);
 });
 
 // Zerodha Console → Reports → Tradebook → Equity, as downloaded.
@@ -137,6 +140,41 @@ test("Generic CSV: day-first dates, exchange-local time, shorts", () => {
   assert.equal(r.fills[4].cur, "INR");
 });
 
+test("invalid CSV dates and times are skipped, never rolled over or treated as midnight", () => {
+  const r = readFills(csv(`Date,Time,Symbol,Side,Quantity,Price
+    2026-02-30,10:00,NASDAQ:AAPL,Buy,1,100
+    2026-12-02,27:81,NASDAQ:AAPL,Buy,1,100
+    2026-12-02,bogus,NASDAQ:AAPL,Buy,1,100
+    2026-12-02,09:45,NASDAQ:AAPL,Buy,1,110`));
+  assert.deepEqual(r.skipped, Array(3).fill("unreadable rows"));
+  assert.deepEqual(r.fills.map((f) => f.t), [Date.UTC(2026, 11, 2, 14, 45) / 1000]);
+  const mixed = readFills(csv(`Date,Symbol,Side,Quantity,Price
+    02/30/2026,NASDAQ:AAPL,Buy,1,100
+    04/06/2026,NASDAQ:AAPL,Buy,1,110`), { tz: "UTC" });
+  assert.equal(mixed.fills[0].t, Date.UTC(2026, 5, 4) / 1000); // invalid month-first row cannot change date order
+  assert.throws(() => readFills(csv(`Date,Symbol,Side,Quantity,Price
+    2025-02-29,NASDAQ:AAPL,Buy,1,100`)), /No trades found.*1 unreadable/);
+});
+
+test("validate the whole timestamp before timezone conversion", () => {
+  for (const raw of [
+    "31/04/2026", "29-Feb-2100", "20260230;093512", "2026-02-30T12:00Z", "2026-02-29T10:00:00+05:30",
+    "2026-12-02 24:00", "2026-12-02T24:00Z", "2026-12-02 10:60", "2026-12-02 10:15:60",
+    "2026-12-02 0:30 PM", "2026-12-02 13:30 AM", "2026-12-02 10:00 trailing", "2026-12-02 09:3",
+    "2026-12-02T10:00+05:60", "2026-12-02T10:00+25:00", "2026-12-02T10:00-08:",
+  ]) assert.equal(parseWhen(raw), null, raw);
+  const midnight = Date.UTC(2024, 1, 29) / 1000;
+  assert.deepEqual(parseWhen("29-Feb-2024"), { t: midnight, dateOnly: true });
+  assert.deepEqual(parseWhen("29/02/24 12:00 AM"), { t: midnight, dateOnly: false });
+  assert.equal(parseWhen("2024-02-29 12:00 PM").t, midnight + 43200);
+  assert.equal(parseWhen("2024-02-29T00:15:00+05:30", "America/New_York").t, midnight - 18900);
+  assert.equal(parseWhen("2024-02-29T00:00:00.750-0400").t, midnight + 14401);
+  assert.equal(parseWhen("2024-02-29T00:00Z", "Asia/Kolkata").t, midnight);
+  assert.equal(parseWhen("2024-02-29 00:00 UTC", "America/New_York").t, midnight);
+  assert.equal(parseWhen("20240229;000000").t, midnight);
+  assert.equal(parseWhen("45351.5").t, midnight + 43200);
+});
+
 test("dates and symbols in the forms files use", () => {
   assert.equal(parseWhen("2025-03-14T09:20:11+05:30").t, Date.UTC(2025, 2, 14, 3, 50, 11) / 1000);
   assert.equal(parseWhen("03/14/2025 3:30 PM", "America/New_York", "mdy").t, Date.UTC(2025, 2, 14, 19, 30) / 1000);
@@ -164,6 +202,35 @@ test("importing the same file twice adds nothing; equal fills without ids both c
 });
 
 const fill = (sym, t, side, qty, price, fee = 0) => ({ sym, t, side, qty, price, fee, cur: "USD", src: "generic" });
+
+test("a sale at another broker cannot close a position in the same symbol", () => {
+  const buy = readFills(csv(`Activity Date,Trans Code,Instrument,Quantity,Price
+    12/01/2026,Buy,AAPL,1,100`)).fills;
+  const sell = readFills(csv(`Name,Symbol,Side,Status,Filled,Avg Price,Filled Time
+    Apple,AAPL,Sell,Filled,1,120,12/02/2026 10:00:00`)).fills;
+  const both = mergeFills(buy, sell).fills;
+  const trades = matchTrades(both);
+  assert.deepEqual(trades.map((t) => [t.src, t.side, t.open, t.net]), [
+    ["robinhood", 1, true, 0], ["webull", -1, true, 0],
+  ]);
+  assert.equal(trades[0].id, matchTrades(buy)[0].id); // a saved note still belongs to the first buy
+  const closed = matchTrades([...both, { ...buy[0], t: sell[0].t + 1, side: -1, price: 104 }]);
+  assert.deepEqual(closed.map((t) => [t.src, t.open, t.net]), [["robinhood", false, 4], ["webull", true, 0]]);
+});
+
+test("matching and deduplication separate brokers and currencies, with or without execution IDs", () => {
+  for (const id of [undefined, "123"]) {
+    const a = { ...fill("US:A", 100, 1, 1, 50), src: "ibkr", id };
+    const b = { ...a, src: "generic" }, c = { ...a, cur: "EUR" };
+    const merged = mergeFills([a], [a, b, c]);
+    assert.equal(merged.added, 2);
+    assert.equal(mergeFills(merged.fills, [c, b, a]).added, 0);
+    const trades = matchTrades(merged.fills);
+    assert.equal(new Set(trades.map((t) => t.id)).size, 3);
+    assert.equal(trades[0].id, "US:A@100@L");
+    assert.ok(matchTrades([a, { ...c, t: 200, side: -1 }]).every((t) => t.open));
+  }
+});
 
 test("fills match into flat-to-flat trades: scale in, scale out, flip, still open", () => {
   const trades = matchTrades([

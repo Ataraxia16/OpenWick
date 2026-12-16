@@ -51,7 +51,7 @@ Open the file and you're done. It needs no admin rights, and **it updates itself
 
 ## What you can do
 
-**Chart anything.** Stocks, indices, crypto and forex, on any timeframe. 95 indicators with no limit per chart, 25 drawing tools, up to 16 charts at once, and bar replay to practise.
+**Chart anything.** Stocks, indices, crypto and forex, on any timeframe. 96 indicators with no limit per chart, 25 drawing tools, up to 16 charts at once, and bar replay to practise.
 
 **Find opportunities.** A screener with ready-made screens, a heatmap of each market, today's biggest movers, and a page for every company with its financials.
 
@@ -79,7 +79,7 @@ There's no OpenWick account and no OpenWick server. Prices and news come from fr
 ## Good to know
 
 - Alerts only run while OpenWick is open.
-- Market holidays aren't known yet, so on a holiday a market shows as open.
+- Market status and bar countdowns account for exchange holidays and special sessions in India (2026), the US and London (2026–2027). On 24 and 31 December in both years, London's regular session ends when the closing process starts at 12:30 local time. Other exchanges and years use regular weekday hours.
 - No phone app or cloud sync, yet.
 - Nothing in OpenWick is investment advice.
 

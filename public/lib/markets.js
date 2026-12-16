@@ -145,6 +145,20 @@ const localSecs = (tz, t) => {
   const v = (t + offsetOn(tz, t)) % 86400;
   return v < 0 ? v + 86400 : v;
 };
+
+// UTC starts of the trading day and the current regular session. The two differ after lunch.
+// Use the exchange's calendar (including special opens), never the chart display time zone.
+export function regularSessionAt(key, t) {
+  const e = EXCHANGES[key];
+  if (!e) return null;
+  const local = t + offsetOn(e.tz, t);
+  const date = new Date(local * 1000);
+  const sessions = sessionsOn(key, { date: date.toISOString().slice(0, 10), day: date.getUTCDay() });
+  const secs = local - Math.floor(local / 86400) * 86400;
+  const seg = sessions.find(([a, b]) => secs >= a * 60 && secs < b * 60);
+  return seg ? { open: t - secs + sessions[0][0] * 60, start: t - secs + seg[0] * 60 } : null;
+}
+
 // Which part of the day a US bar falls in: "pre", "regular", "post", or null outside them.
 export function sessionPhase(key, t) {
   let x = EXTENDED[key];

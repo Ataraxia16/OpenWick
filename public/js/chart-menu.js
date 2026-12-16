@@ -55,7 +55,8 @@ export function openChartMenu(pane, e) {
 
   if (item) {
     head(loc(TOOL_BY_ID[item.type]?.label || "Drawing"));
-    if (LINE_TYPES.includes(item.type)) row("d-alert", "alert", loc("Add alert on this line"), "Alt+A");
+    if (item.type === "rect") row("d-alert", "alert", loc("Add price zone alert"), "Alt+A");
+    else if (LINE_TYPES.includes(item.type)) row("d-alert", "alert", loc("Add alert on this line"), "Alt+A");
     row("d-clone", "clone", loc("Clone"), "Ctrl+D");
     row("d-copy", "copy", loc("Copy"), "Ctrl+C");
     sep();
@@ -142,7 +143,7 @@ async function run(pane, act, { item, price }) {
   };
   switch (act) {
     // ----- on a drawing -----
-    case "d-alert": return app.alertOnSelectedDrawing();
+    case "d-alert": return app.alertOnSelectedDrawing(pane);
     case "d-clone": return pane.cloneDrawing(item);
     case "d-copy": app.drawingClipboard = structuredClone(item); return app.toast(loc("Drawing copied. Right-click a chart (or press Ctrl+V) to paste it."));
     case "d-lock": item.locked = !item.locked; return save();

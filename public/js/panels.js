@@ -32,6 +32,7 @@ import {
   EXAMPLE_STRATEGIES,
   magnifierTf,
 } from "../lib/backtest.js";
+import { placePaperOrder, matchReplayOrders } from "../lib/paper-orders.js";
 import { parseTf, isIntraday } from "../lib/series.js";
 import { PRICE, OP_LABEL, outputsOf, ruleHtml, bindRules, readRules, compileRules, toOperand, defaultRule } from "./rules.js";
 import { ask, askText } from "./dialog.js";
@@ -653,6 +654,7 @@ export function initPanels(app) {
 
   function describeAlert(a) {
     if (a.message) return a.message;
+    if (a.op === "entersZone") return loc("Close enters fixed zone {low}–{high}", a.right);
     const name = (x) => {
       if (typeof x === "number") return fmtPrice(x);
       if (PRICE.includes(x)) return x === "close" ? loc("Price") : x;
@@ -1035,7 +1037,7 @@ export function initPanels(app) {
 
   async function runTester() {
     const p = app.active;
-    if (!p?.bars.length)
+    if (!p?.bars.length || p.replay?.index < 0)
       return app.toast(loc("The active chart has no data yet."), "err");
     let strat;
     try {
@@ -1184,6 +1186,8 @@ export function initPanels(app) {
     if (rp && s === rp.cfg.symbol) return rp.bars[rp.replay.index]?.close;
     return rp ? null : app.prices[s];
   };
+  // A synced chart can be waiting for its first close. Never fall back to a live bar in replay.
+  const ticketPrice = (sym) => price(sym) ?? (replayPane() ? null : app.active?.bars.at(-1)?.close);
   function paperSymbols() {
     const p = app.state.paper;
     return p
@@ -1300,7 +1304,7 @@ export function initPanels(app) {
   function renderPaper() {
     const p = paper();
     const sym = app.active?.cfg.symbol || "";
-    const px = price(sym) ?? app.active?.bars.at(-1)?.close;
+    const px = ticketPrice(sym);
     paperEl.innerHTML = `<div class="tester paper"><div class="left">
       <h4 style="margin-top:0">${loc("Order ticket")} · ${esc(ticker(sym))} ${px ? `<span class="muted">${fmtPrice(px)}</span>` : ""}</h4>
       <div class="row-flex"><label class="field">${loc("Type")}<select id="ppType"><option value="market">${loc("Market")}</option><option value="limit">${loc("Limit")}</option><option value="stop">${loc("Stop")}</option></select></label><label class="field">${loc("Price")}<input id="ppPrice" type="number" step="any" value="${px ? Number(px.toPrecision(6)) : ""}" style="width:110px"></label><label class="field">${loc("Amount")}<input id="ppAmt" type="number" step="any" value="1000" style="width:100px"></label></div>
@@ -1323,61 +1327,26 @@ export function initPanels(app) {
     const place = async (side) => {
       const type = $("#ppType").value,
         amt = Number($("#ppAmt").value);
-      let cur = price(sym) ?? app.active?.bars.at(-1)?.close;
+      let cur = ticketPrice(sym);
       if (!cur) {
+        if (replayPane()) return app.toast(loc("No prices yet."), "err");
         try {
           cur = (await api.quotes([sym]))[sym]?.price;
+          if (replayPane()) return; // replay began while the live quote was in flight
         } catch {
           /* none */
         }
       }
       if (!cur || !(amt > 0))
         return app.toast(loc("Need a live price and an amount."), "err");
-      const qty = amt / cur;
       const sl = Number($("#ppSl").value),
         tp = Number($("#ppTp").value);
       const entry = type === "market" ? cur : Number($("#ppPrice").value);
-      const exitSide = side === "buy" ? "sell" : "buy",
-        dir = side === "buy" ? 1 : -1;
-      const addBracket = () => {
-        const oco = sl > 0 && tp > 0 ? `oco${Date.now()}` : null;
-        if (sl > 0)
-          paper().orders.push({
-            id: `o${Date.now()}s`,
-            symbol: sym,
-            side: exitSide,
-            type: "stop",
-            price: entry * (1 - (dir * sl) / 100),
-            qty,
-            oco,
-            note: "stop loss",
-          });
-        if (tp > 0)
-          paper().orders.push({
-            id: `o${Date.now()}t`,
-            symbol: sym,
-            side: exitSide,
-            type: "limit",
-            price: entry * (1 + (dir * tp) / 100),
-            qty,
-            oco,
-            note: "take profit",
-          });
-      };
-      if (type === "market") {
-        fill(sym, side, qty, cur);
-        addBracket();
-      } else {
-        if (!(entry > 0)) return app.toast(loc("Set a price for the order."), "err");
-        paper().orders.push({
-          id: `o${Date.now()}`,
-          symbol: sym,
-          side,
-          type,
-          price: entry,
-          qty: amt / entry,
-        });
-        addBracket();
+      if (!(entry > 0)) return app.toast(loc("Set a price for the order."), "err");
+      const rp = replayPane();
+      placePaperOrder(paper(), { symbol: sym, side, type, amount: amt, price: entry, sl, tp, current: cur },
+        fill, rp ? rp.bars[rp.replay.index].time : null);
+      if (type !== "market") {
         app.toast(loc("{type} {side} order placed.", { type: typeText(type), side: sideText(side) }));
       }
       app.persist();
@@ -1407,7 +1376,9 @@ export function initPanels(app) {
       const close = e.target.closest("[data-close]")?.dataset.close;
       if (close) {
         const pos = paper().positions[close];
-        const px2 = price(close) ?? pos.avg;
+        const last = price(close);
+        if (replayPane() && last == null) return app.toast(loc("No prices yet."), "err");
+        const px2 = last ?? pos.avg;
         fill(
           close,
           pos.qty > 0 ? "sell" : "buy",
@@ -1430,22 +1401,11 @@ export function initPanels(app) {
 
   // Limit and stop orders in the replay account fill when a replayed bar's range reaches them.
   function checkReplayOrders(pane, bar) {
-    const p = app.state.replayPaper;
-    if (!p?.orders.length) return;
-    for (const o of [...p.orders]) {
-      if (o.symbol !== pane.cfg.symbol) continue;
-      let px = null;
-      if (o.type === "limit" && o.side === "buy" && bar.low <= o.price) px = Math.min(o.price, bar.open);
-      if (o.type === "limit" && o.side === "sell" && bar.high >= o.price) px = Math.max(o.price, bar.open);
-      if (o.type === "stop" && o.side === "buy" && bar.high >= o.price) px = Math.max(o.price, bar.open);
-      if (o.type === "stop" && o.side === "sell" && bar.low <= o.price) px = Math.min(o.price, bar.open);
-      if (px == null) continue;
-      p.orders = p.orders.filter((x) => x !== o && (!o.oco || x.oco !== o.oco));
-      fill(o.symbol, o.side, o.qty, px, o.note || `${o.type} order`);
-    }
+    matchReplayOrders(app.state.replayPaper, pane.cfg.symbol, bar, fill);
   }
   let paperRenderAt = 0;
   P.onReplayBar = (pane, bar) => {
+    if (pane !== app.active && app.active?.replay?.follower) return P.onReplayChange();
     if (pane !== app.active || !bar) return;
     checkReplayOrders(pane, bar);
     if (paperOpen() && Date.now() - paperRenderAt > 250) { paperRenderAt = Date.now(); renderPaper(); }

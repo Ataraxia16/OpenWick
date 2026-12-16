@@ -30,7 +30,7 @@ export function shortcutSections(drawKeys, toolLabel) {
         ["Ctrl + Y  /  Ctrl + Shift + Z", locx("Redo")],
         ["Ctrl + S", locx("Save layout")],
         ["Alt + R", locx("Reset chart view")],
-        ["Alt + A", locx("Add an alert (on the selected line, if any)")],
+        ["Alt + A", locx("Add an alert (on the selected line or rectangle, if any)")],
         ["/", locx("Add an indicator")],
         ["Alt + Shift + S", locx("Save a chart image")],
         [locx("Right-click the chart"), locx("Chart menu: price actions, drawings, indicators, image, settings")],

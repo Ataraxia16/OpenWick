@@ -454,3 +454,45 @@ test('notes: saved, cleaned, listed newest first and deleted', async () => {
   const noHeader = await fetch(`${base}/api/notes/n9`, { method: 'PUT', body: '{}' });
   assert.notEqual(noHeader.status, 200);
 });
+
+test('rectangle alerts use only new confirmed outside-to-inside closes, inclusive of both edges', async (t) => {
+  const { importBars } = await import('../lib/imports.js');
+  const post = (body) => fetch(base + '/api/alerts', { method: 'POST', headers: H, body: JSON.stringify(body) });
+  const zone = { symbol: 'CSV:ZONE', tf: '1m', left: 'close', op: 'entersZone',
+    right: { low: 100, high: 110 }, trigger: 'oncePerBarClose' };
+  for (const patch of [{ left: 'high' }, { watchlist: 'Main' }, { trigger: 'oncePerBar' },
+    { right: { low: '100', high: 110 } }, { right: { low: 100, high: 100 } },
+    { right: { low: 110, high: 100 } }, { right: { low: 100 } }, { conditions: [zone] }])
+    assert.equal((await post({ ...zone, ...patch })).status, 400);
+
+  // The final bar is forming. Every candle has a wick reaching into the zone.
+  const prices = Array(8).fill(90).concat(105, 98);
+  const load = () => importBars('ZONE', prices.map((p, i) =>
+    [1704067200 + 60 * i, p, 120, 80, p, 1].join(',')).join('\n'));
+  load();
+  const a = await (await post(zone)).json();
+  assert.ok(a.id);
+  const url = base + '/api/alerts/' + a.id;
+  t.after(() => fetch(url, { method: 'DELETE', headers: H }));
+  const check = () => fetch(base + '/api/alerts/check', { method: 'POST', headers: H });
+  const expect = async (next, fired) => {
+    if (next != null) { prices.push(next); load(); }
+    await Promise.all([check(), check()]);
+    const events = (await (await fetch(base + '/api/alerts/log')).json()).filter((e) => e.alertId === a.id);
+    assert.deepEqual(events.map((e) => e.price).reverse(), fired);
+    if (events.length) assert.match(events[0].text, /CSV:ZONE 1m: close enters fixed zone 100–110/);
+  };
+  await expect(null, []); // initial close already inside; don't notify on old crossings
+  await expect(110, []); // wick and forming close only
+  await expect(101, [110]); // from below, onto upper edge
+  await expect(null, [110]); // no repeat on the same bar
+  await expect(116, [110]); // remains inside
+  await expect(95, [110]); // leaves
+  await expect(115, [110]); // gaps across the zone
+  await expect(100, [110]);
+  await expect(90, [110, 100]); // from above, onto lower edge
+  for (const active of [false, true]) await fetch(url, { method: 'PATCH', headers: H, body: JSON.stringify({ active }) });
+  await expect(null, [110, 100]); // restart is not a fresh entry
+  await expect(104, [110, 100]);
+  await expect(99, [110, 100, 104]);
+});

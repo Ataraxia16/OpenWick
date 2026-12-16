@@ -70,7 +70,7 @@ test('NSE and BSE status skips a Friday holiday and its weekend', () => {
   assert.equal(barCloseIn('NSE', 300, holiday / 1000), null);
   // BSE publishes the same calendar; exchanges without one keep their weekday hours.
   assert.equal(sessionNow('BSE', holiday).holiday, 'Christmas');
-  assert.equal(sessionNow('LSE', Date.parse('2026-12-24T17:00:00Z')).afterClosure, undefined);
+  assert.equal(sessionNow('TSE', Date.parse('2026-12-24T08:00:00Z')).afterClosure, undefined);
   assert.equal(sessionNow('NSE', Date.parse('2026-01-15T12:00:00+05:30')).open, false);
 });
 
@@ -147,4 +147,57 @@ test('US early-close days keep pre-market and run after-hours from 13:00 to 17:0
   assert.equal(sessionBucket('US', at('12:50') / 1000, 3600, true), at('12:30') / 1000);
   // An ordinary day keeps its 16:00 close.
   assert.equal(sessionPhase('US', Date.parse('2026-11-30T15:30:00-05:00') / 1000), 'regular');
+});
+
+test('LSE skips published holidays, including substitute days and the long Easter weekend', () => {
+  const holidays = [
+    '2026-01-01', '2026-04-03', '2026-04-06', '2026-05-04', '2026-05-25', '2026-08-31', '2026-12-25', '2026-12-28',
+    '2027-01-01', '2027-03-26', '2027-03-29', '2027-05-03', '2027-05-31', '2027-08-30', '2027-12-27', '2027-12-28',
+  ];
+  for (const date of holidays) {
+    const t = Date.parse(date + 'T10:00:00Z');
+    const st = sessionNow('LSE', t);
+    assert.equal(st.open, false, date);
+    assert.ok(st.holiday, date);
+    assert.equal(barCloseIn('LSE', 300, t / 1000), null, date);
+  }
+  const easter = sessionNow('LSE', Date.parse('2027-03-26T10:00:00Z'));
+  assert.equal(easter.holiday, 'Good Friday');
+  assert.equal(easter.opensDate, '2027-03-30');
+  assert.equal(easter.opens, '08:00');
+  assert.equal(easter.afterClosure, true);
+  assert.equal(easter.opensDay, null);
+});
+
+test('LSE half days end continuous trading at 12:30 London time', () => {
+  for (const date of ['2026-12-24', '2026-12-31', '2027-12-24', '2027-12-31']) {
+    const start = Date.parse(date + 'T08:00:00Z');
+    const end = Date.parse(date + 'T12:30:00Z');
+    assert.equal(sessionNow('LSE', start - 1000).open, false);
+    assert.equal(sessionNow('LSE', start).closes, '12:30');
+    assert.equal(sessionNow('LSE', end - 1000).closesIn, 1);
+    assert.equal(sessionNow('LSE', end).open, false);
+    for (const tf of [3600, 86400]) {
+      assert.equal(barCloseIn('LSE', tf, end / 1000 - 1), 1);
+      assert.equal(barCloseIn('LSE', tf, end / 1000), null);
+    }
+    assert.equal(sessionBucket('LSE', end / 1000, 1800), end / 1000 - 1800);
+  }
+  const next = (date) => sessionNow('LSE', Date.parse(date + 'T12:30:00Z'));
+  assert.equal(next('2026-12-24').opensDate, '2026-12-29');
+  assert.equal(next('2026-12-31').opensDate, '2027-01-04');
+  assert.equal(next('2027-12-24').opensDate, '2027-12-29');
+  assert.equal(next('2027-12-31').unverifiedYear, 2028);
+});
+
+test('LSE follows British Summer Time and falls back to weekdays outside covered years', () => {
+  // The clocks advance over Easter 2027. The next trading day still opens at 08:00 local.
+  const open = Date.parse('2027-03-30T07:00:00Z');
+  assert.equal(sessionNow('LSE', open - 1000).open, false);
+  assert.equal(sessionNow('LSE', open).closes, '16:30');
+  assert.equal(sessionNow('LSE', Date.parse('2027-03-30T15:30:00Z')).open, false);
+  const outside = sessionNow('LSE', Date.parse('2028-01-04T10:00:00Z'));
+  assert.equal(outside.unverifiedYear, 2028);
+  assert.equal(outside.open, true);
+  assert.equal(outside.closes, '16:30');
 });

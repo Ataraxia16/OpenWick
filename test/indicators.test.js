@@ -313,3 +313,72 @@ test('KAMA seeds after n moves and adapts to efficient and choppy windows', () =
   assert.deepEqual(I.kama([5, 5, 5, 5], 2), [NaN, NaN, 5, 5]);
   assert.deepEqual(I.kama([1, 2, 3, NaN, 5, 6, 7], 2), [NaN, NaN, 3, NaN, NaN, NaN, 7]);
 });
+
+const openingBars = (start, offsets) => offsets.map((m, i) => ({
+  time: Date.parse(start) / 1000 + m * 60, high: 101 + i, low: 99 - i,
+}));
+const opening = (sample, params) => I.compute('openingrange', sample, { _exchange: 'NSE', _tf: '5m', ...params });
+
+test('Opening Range: 15 or 30 minutes from NSE 09:15, never backfilled in replay', () => {
+  assert.equal(I.BY_ID.openingrange.overlay, true);
+  assert.deepEqual(I.BY_ID.openingrange.inputs[0].options, ['15', '30']);
+  const sample = openingBars('2026-12-16T09:15+05:30', [0, 5, 10, 15, 20, 25, 30, 35]);
+  sample[1].high = 110;
+  sample[0].low = 80;
+  sample[3].low = 70;
+  sample[6].high = 300;
+  const a = opening(sample);
+  assert.deepEqual(a.high, [NaN, NaN, NaN, 110, 110, 110, 110, 110]);
+  assert.deepEqual(a.low, [NaN, NaN, NaN, 80, 80, 80, 80, 80]);
+  const b = opening(sample, { minutes: '30' });
+  assert.deepEqual(b.high, [NaN, NaN, NaN, NaN, NaN, NaN, 110, 110]);
+  assert.deepEqual(b.low, [NaN, NaN, NaN, NaN, NaN, NaN, 70, 70]);
+  for (let i = 1; i <= sample.length; i++) {
+    for (const [minutes, full] of [['15', a], ['30', b]]) {
+      const prefix = opening(sample.slice(0, i), { minutes });
+      for (const k of ['high', 'low']) assert.deepEqual(prefix[k], full[k].slice(0, i));
+    }
+  }
+});
+
+test('Opening Range: missing, duplicate, misaligned or invalid opening bars void only that day', () => {
+  const tomorrow = openingBars('2026-12-17T09:15+05:30', [0, 5, 10, 15]);
+  const start = '2026-12-16T09:15+05:30';
+  const invalid = openingBars(start, [0, 5, 10, 15]);
+  invalid[1].high = NaN;
+  for (const broken of [invalid, ...[[5, 10, 15], [0, 10, 15], [0, 5, 15], [0, 5, 5, 10, 15], [0, 6, 10, 15]].map(m => openingBars(start, m))]) {
+    const range = opening([...broken, ...tomorrow]);
+    assert.ok(range.high.slice(0, -1).every(Number.isNaN));
+    assert.ok(range.low.slice(0, -1).every(Number.isNaN));
+    assert.equal(range.high.at(-1), 103);
+    assert.equal(range.low.at(-1), 97);
+  }
+});
+
+test('Opening Range: exchange calendar, special open, DST, pre/post-market and early close', () => {
+  const day = (at) => openingBars(at, [0, 15]);
+  const india = [...day('2026-01-26T09:15+05:30'), ...day('2026-11-08T09:15+05:30'), ...day('2026-11-08T14:20+05:30')];
+  assert.deepEqual(opening(india, { _tf: '15m' }).high, [NaN, NaN, NaN, NaN, NaN, 101]);
+  const us = [...openingBars('2026-07-15T13:30Z', [-15, 0, 15, 390]), ...openingBars('2026-11-27T14:30Z', [0, 15, 195, 210])];
+  us[0].high = 900;
+  assert.deepEqual(opening(us, { _tf: '15m', _exchange: 'US' }).high, [NaN, NaN, 102, NaN, NaN, 101, 101, NaN]);
+  const tokyo = openingBars('2026-11-27T09:00+09:00', [0, 15, 135, 150, 210, 225]);
+  assert.deepEqual(opening(tokyo, { _tf: '15m', _exchange: 'TSE' }).low, [NaN, 99, 99, NaN, 99, 99]);
+});
+
+test('Opening Range: only aligned exchange minute charts, no guessed 24-hour sessions', () => {
+  const start = '2026-12-16T09:15+05:30';
+  for (const minutes of [15, 30]) {
+    for (const step of minutes === 15 ? [1, 3, 5, 15] : [1, 2, 3, 5, 10, 15, 30]) {
+      const sample = openingBars(start, Array.from({ length: minutes / step + 1 }, (_, i) => step * i));
+      const out = opening(sample, { minutes, _tf: step + 'm' });
+      assert.equal(out.high.at(-1), 100 + minutes / step);
+      assert.ok(out.high.slice(0, -1).every(Number.isNaN));
+    }
+  }
+  for (const params of [{ _exchange: null }, { _tf: '1D' }, { _tf: '1h' }, { _tf: '30m' }, { _tf: '2m' }, { _tf: '45s' }, { minutes: '60' }]) {
+    const out = opening(openingBars(start, [0, 5, 10, 15]), params);
+    assert.ok(out.error);
+    assert.ok(out.high.every(Number.isNaN));
+  }
+});

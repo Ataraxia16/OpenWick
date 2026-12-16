@@ -1,5 +1,5 @@
 // The small toolbar that floats above a selected drawing: colour, line thickness, line style,
-// Fibonacci levels, style templates (draw-styles.js), edit text (notes), alert (lines), lock, clone
+// Fibonacci levels, style templates (draw-styles.js), edit text (notes), alert (lines and rectangles), lock, clone
 // and delete. One per chart; it follows the drawing
 // as the chart scrolls and hides while a drawing is being made or dragged.
 import { colorOf, DASHES, TOOL_BY_ID, levelColorOf, cleanLevelColors } from "./drawings.js";
@@ -98,7 +98,8 @@ export class DrawToolbar {
         `<button data-act="${key}" class="${d[key] === true ? "on" : ""}" title="${esc(label)}" aria-label="${esc(label)}" aria-pressed="${d[key] === true}">${ICONS[key]}</button>`).join("") : "") +
       btn("style", ICONS.style, loc("Style templates")) +
       (d.type === "text" ? btn("text", ICONS.text, loc("Edit text")) : "") +
-      (LINE_TYPES.has(d.type) ? btn("alert", ICONS.alert, loc("Add alert on this line")) : "") +
+      (d.type === "rect" ? btn("alert", ICONS.alert, loc("Add price zone alert")) :
+        LINE_TYPES.has(d.type) ? btn("alert", ICONS.alert, loc("Add alert on this line")) : "") +
       '<span class="dtb-sep"></span>' +
       btn("lock", d.locked ? ICONS.lock : ICONS.unlock, d.locked ? loc("Unlock (allow moving)") : loc("Lock (stop it moving)"), d.locked ? "on" : "") +
       btn("clone", ICONS.clone, loc("Clone")) +
@@ -141,7 +142,7 @@ export class DrawToolbar {
         this.save();
       }
     }
-    if (act === "alert") p.app.alertOnSelectedDrawing();
+    if (act === "alert") return p.app.alertOnSelectedDrawing(p);
     if (act === "lock") {
       d.locked = !d.locked;
       this.save();

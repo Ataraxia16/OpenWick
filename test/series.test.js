@@ -97,3 +97,74 @@ test('seasonals: each year chains from the last close of the year before', () =>
   assert.ok(Math.abs(compounded - y.total) < 1e-6);
   assert.equal(s.average.length, 366);
 });
+
+// Exercise the browser's actual methods without importing its server-generated assets.
+const browserMethods = (file, from, to) => {
+  const src = readFileSync(new URL('../public/js/' + file, import.meta.url), 'utf8');
+  return src.slice(src.indexOf(from), src.indexOf(to, src.indexOf(from)));
+};
+
+test('All charts: wait for the first completed follower bar, including when stepping back', () => {
+  const App = Function('parseTf', 'return class {' +
+    browserMethods('app.js', '  syncReplayFrom(', '  // ---------- prices,') + '}')(parseTf);
+  const Pane = Function('parseTf', 'document', 'loc', 'return class {' +
+    browserMethods('chart.js', '  visibleBars()', '  pointFor(') +
+    browserMethods('chart.js', '  replayTo(', '  // ---------- export') + '}')(
+      parseTf, { createElement: () => ({}) }, (s) => s);
+  const app = new App();
+  const pane = (tf, bars) => Object.assign(new Pane(), {
+    cfg: { tf }, bars, app, el: { querySelector() {}, appendChild() {} },
+    stopLive() { this.live = false; }, startLive() { this.live = true; },
+    showMsg(s) { this.message = s; }, render() { this.shown = this.visibleBars(); },
+  });
+  const leader = pane('1h', [-3600, 0, 86400, 90000, 97200].map(time => ({ time })));
+  const follower = pane('2h', [{ time: 86400, close: 600 }, { time: 93600, close: 800 }]);
+  app.panes = [leader, follower];
+  app.settings = { syncReplay: true };
+  app.syncToolbar = () => {};
+  leader.replay = { index: 1 };
+  app.onReplayStart(leader);
+  assert.deepEqual(follower.shown, []);
+  assert.equal(follower.replay.index, -1);
+  assert.ok(follower.message);
+  assert.equal(follower.live, false);
+  leader.replayStep(1); // The first two-hour bar has opened but not finished.
+  assert.deepEqual(follower.shown, []);
+  leader.replayStep(1);
+  assert.deepEqual(follower.shown, [follower.bars[0]]);
+  assert.equal(follower.message, '');
+  leader.replayStep(-1);
+  assert.deepEqual(follower.shown, []);
+  leader.stopReplay();
+  assert.equal(follower.replay, null);
+  assert.equal(follower.message, '');
+  assert.equal(follower.live, true);
+  assert.deepEqual(follower.shown, follower.bars);
+});
+
+test('empty replay: paper ticket never shows or fills the latest live price', async () => {
+  const pane = { cfg: { symbol: 'NEW' }, bars: [{ close: 600 }, { close: 800 }], replay: { follower: true, index: -1 } };
+  const app = { active: pane, prices: { NEW: 999 }, state: {}, priceListeners: new Set(), toast() {} };
+  const paperEl = {}, controls = {}, P = {};
+  const $ = (s) => controls[s] ??= { value: s === '#ppType' ? 'market' : '1000' };
+  const id = (v) => v;
+  let requested = 0;
+  const bindings = { app, paperEl, $, P, paperOpen: () => true, loc: id, esc: id, ticker: id,
+    fmtPrice: id, fmtPct: id, fmtNum: id, api: { quotes() { requested++; } } };
+  Function(...Object.keys(bindings), browserMethods('panels.js', '  const replayPane =', '  // ---------- hooks for the app'))(...Object.values(bindings));
+  P.onReplayChange();
+  assert.doesNotMatch(paperEl.innerHTML, /600|800|999/);
+  await $('#ppBuy').onclick();
+  const account = app.state.replayPaper;
+  assert.equal(requested, 0);
+  assert.deepEqual(account.history, []);
+  account.positions.NEW = { qty: 1, avg: 100 };
+  paperEl.onclick({ target: { closest: () => ({ dataset: { close: 'NEW' } }) } });
+  assert.equal(account.positions.NEW.qty, 1);
+  pane.replay.index = 0;
+  P.onReplayBar({}, { time: 1 });
+  assert.match(paperEl.innerHTML, /value="600"/);
+  pane.replay.index = -1;
+  P.onReplayBar({}, { time: 0 });
+  assert.doesNotMatch(paperEl.innerHTML, /600|800|999/);
+});

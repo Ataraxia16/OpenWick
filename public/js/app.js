@@ -890,7 +890,7 @@ class App {
       svgBtn("zoomin", loc("Zoom in"), '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6M10.5 7.5v6"/>') +
       svgBtn("zoomout", loc("Zoom out"), '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M7.5 10.5h6"/>') +
       `<button data-act="magnet" class="magnet-btn"><svg viewBox="0 0 24 24">${MAGNET_ICON}</svg></button>` +
-      `<hr><button data-act="alert" title="${loc("Alert when price crosses the selected line")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20h4"/></svg></button>` +
+      `<hr><button data-act="alert" title="${loc("Add alert on the selected line or rectangle")}"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4zM10 20h4"/></svg></button>` +
       `<button data-act="delete" title="${loc("Delete selected drawing (Delete key)")}"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>` +
       `<button data-act="clear" title="${loc("Remove all drawings on this symbol")}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>` +
       `<div class="spacer"></div><button data-act="paper" title="${loc("Paper trading: practise orders at live prices")}"><svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="13" rx="2"/><path d="M3.5 10h17M15 14.5h2.5M7 3.5h10"/></svg></button>`;
@@ -1352,7 +1352,7 @@ class App {
       // on a 15-minute chart). Not for company figures or volume profiles, which have their own.
       const chartSec = parseTf(pane.cfg.tf).seconds;
       const tfs = MTF_CHOICES.filter((t) => parseTf(t).seconds > chartSec || t === ind.tf);
-      const tfRow = def.fundamental || NO_MTF.has(def.id)
+      const tfRow = def.fundamental || def.chartOnly || NO_MTF.has(def.id)
         ? ""
         : row(loc("Timeframe"), `<select class="st-select" data-tf><option value="">${loc("Same as chart ({tf})", { tf: esc(pane.cfg.tf) })}</option>${tfs.map((t) => `<option value="${t}" ${ind.tf === t ? "selected" : ""}>${esc(tfName(t))}</option>`).join("")}</select>`) +
           `<p class="st-note">${loc("On a higher timeframe each value shows once that timeframe's bar has closed, so history never peeks ahead; the newest bar updates live.")}</p>`;
@@ -1845,11 +1845,11 @@ class App {
         return this.resetView();
       }
       const modalOpen = !$("#modal").classList.contains("hidden");
-      // Alt+A: an alert (on the selected line, or a new one).
+      // Alt+A: an alert on the selected line or rectangle, or a new one.
       if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyA" && !typing && !modalOpen) {
         e.preventDefault();
         const d = this.active?.drawings.selected;
-        return d && this.lineOperandFor(d) ? this.alertOnSelectedDrawing() : this.panels.openAlertDialog();
+        return d && (d.type === "rect" || this.lineOperandFor(d)) ? this.alertOnSelectedDrawing() : this.panels.openAlertDialog();
       }
       // Alt+Shift+H hides or shows every drawing, Alt+Shift+L locks or unlocks them, Alt+Shift+S saves an image.
       if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !typing && !modalOpen) {
@@ -1997,11 +1997,32 @@ class App {
     }
   }
 
-  alertOnSelectedDrawing() {
-    const d = this.active?.drawings.selected;
-    if (!d) return this.toast(loc("Click a line on the chart first to select it."));
+  async alertOnRectangle(pane, d) {
+    if (pane.replay) return this.toast(loc("Exit replay before creating a zone alert."));
+    const x = d.points?.[0]?.price, y = d.points?.[1]?.price;
+    if (!Number.isFinite(x) || !Number.isFinite(y) || x === y)
+      return this.toast(loc("Draw a rectangle with two different prices."), "err");
+    const { symbol, tf } = pane.cfg;
+    const ext = pane.extOn();
+    const right = { low: Math.min(x, y), high: Math.max(x, y) };
+    const title = `${symbol} · ${tf} · ${loc("Close enters fixed zone {low}–{high}", right)}`;
+    const note = loc("Alert when one bar closes outside and the next closes inside. Only the prices are saved. Moving or deleting the rectangle won’t change the alert.");
+    if (!(await ask(note, { title, ok: loc("Create alert") })) || pane.replay) return;
+    try {
+      await api.post("/api/alerts", { symbol, tf, ext, left: "close", op: "entersZone", right, trigger: "oncePerBarClose" });
+      this.toast(loc("Alert created."));
+      this.panels.showSide("alerts");
+    } catch (e) {
+      this.toast(e.message, "err");
+    }
+  }
+
+  alertOnSelectedDrawing(pane = this.active) {
+    const d = pane?.drawings.selected;
+    if (!d) return this.toast(loc("Select a line or rectangle first."));
+    if (d.type === "rect") return this.alertOnRectangle(pane, d);
     const right = this.lineOperandFor(d);
-    if (!right) return this.toast(loc("Alerts work on trend lines, rays, extended and horizontal lines."));
+    if (!right) return this.toast(loc("Select a line or rectangle first."));
     this.panels.openAlertDialog({ rules: [{ left: { kind: "price", field: "close" }, op: "crosses", right }] });
   }
 

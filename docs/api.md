@@ -100,6 +100,7 @@ Alerts run inside the app every 15 seconds, as long as it's running.
 ```
 
 - `op`: `>`, `<`, `>=`, `<=`, `crossesAbove`, `crossesBelow`, `crosses`. Up to 5 conditions; `match` is `all` or `any`.
+- Rectangle entry is a standalone alert: `{"symbol":"NASDAQ:AAPL","tf":"15m","left":"close","op":"entersZone","right":{"low":200,"high":205},"trigger":"oncePerBarClose"}`. Use one symbol and finite numbers with `low < high`; omit `watchlist` and `conditions`. The first successful check after creation, restart or a bounds change sets the baseline. Later checks compare the last two completed bars (a bar is confirmed when the next appears). A close outside followed by one inside or on either edge fires once for that bar. The drawing is not linked; replace both bounds with `PATCH` to update them.
 - `trigger`: `once` (then it switches off), `oncePerBar` or `oncePerBarClose`.
 - `watchlist`: send the name of one of your watchlists instead of `symbol` and the alert checks every symbol on it. `once` then means once per symbol, and each event's `symbol` says which one fired.
 - `webhook`: when it fires, the app POSTs JSON to this URL. Discord, Slack and Telegram URLs get their own message format; any other URL gets `{ text, alert, event }`, where `event` is `{ alertId, symbol, tf, text, price, barTime, at }`. That's the hook for your own code: point it at a small server of yours and act on the alert there.

@@ -55,8 +55,8 @@ export function slashOrder(texts, tz = "UTC") {
   for (const s of texts) {
     const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/.exec(String(s).trim());
     if (!m) continue;
-    if (+m[1] > 12) return "dmy";
-    if (+m[2] > 12) return "mdy";
+    const order = +m[1] > 12 ? "dmy" : +m[2] > 12 ? "mdy" : null;
+    if (order && parseWhen(s, "UTC", order)) return order; // invalid rows must not set the file's date order
   }
   return tz.startsWith("America/") ? "mdy" : "dmy";
 }
@@ -78,12 +78,8 @@ export function parseWhen(raw, tz = "UTC", order = "dmy") {
     const d = new Date(Date.UTC(1899, 11, 30) + days * 864e5);
     return { t: zonedToUnix(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 0, 0, secs, tz), dateOnly: secs === 0 };
   }
-  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(s) && /\d{4}-\d{2}-\d{2}[T ]\d/.test(s)) {
-    const ms = Date.parse(s.replace(" ", "T"));
-    if (Number.isFinite(ms)) return { t: Math.round(ms / 1000), dateOnly: false };
-  }
-  s = s.replace(/^(\d{8});(\d{4,6})$/, (_, d, t) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)} ${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4, 6) || "00"}`);
-  s = s.replace(/^(\d{4})(\d{2})(\d{2})(?=$|[ T;])/, "$1-$2-$3").replace(/[;,]\s*/, " ").replace("T", " ");
+  s = s.replace(/^(\d{8})[; ](\d{4}(?:\d{2})?)$/, (_, d, t) => `${d} ${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4) || "00"}`);
+  s = s.replace(/^(\d{4})(\d{2})(\d{2})(?=$|[ T;])/i, "$1-$2-$3").replace(/[;,]\s*/, " ").replace(/(\d)T(?=\d)/i, "$1 ");
   let y, mo, d, rest;
   let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(.*)$/.exec(s);
   if (m) [, y, mo, d, rest] = m;
@@ -94,15 +90,29 @@ export function parseWhen(raw, tz = "UTC", order = "dmy") {
     [, d, mo, y, rest] = m;
     if (order === "mdy") [d, mo] = [mo, d];
   } else return null;
-  y = +y < 100 ? 2000 + +y : +y;
+  if (y.length === 3 || (y.length === 4 && +y < 100)) return null;
+  y = y.length === 2 ? 2000 + +y : +y;
   mo = +mo;
   d = +d;
-  if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31)) return null;
-  const tm = /(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*([AaPp][Mm])?/.exec(rest || "");
-  if (!tm) return { t: zonedToUnix(y, mo, d, 0, 0, 0, tz), dateOnly: true };
+  // Date.UTC and Date.parse can silently roll an impossible day into the next month.
+  if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= new Date(Date.UTC(y, mo, 0)).getUTCDate())) return null;
+  if (!rest) return { t: zonedToUnix(y, mo, d, 0, 0, 0, tz), dateOnly: true };
+  const tm = /^ (\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?\s*([AP]M)?\s*(Z|UTC|GMT|EST|EDT|[+-]\d{2}:?\d{2})?$/i.exec(rest);
+  if (!tm) return null;
   let h = +tm[1];
-  if (tm[4]) h = (h % 12) + (/p/i.test(tm[4]) ? 12 : 0);
-  return { t: zonedToUnix(y, mo, d, h, +tm[2], +(tm[3] || 0), tz), dateOnly: false };
+  const mi = +tm[2], sec = +(tm[3] || 0), zone = tm[6]?.toUpperCase();
+  if (mi > 59 || sec > 59 || (tm[5] ? h < 1 || h > 12 : h > 23)) return null;
+  if (tm[5]) h = (h % 12) + (/p/i.test(tm[5]) ? 12 : 0);
+  if (!zone) return { t: zonedToUnix(y, mo, d, h, mi, sec, tz), dateOnly: false };
+  // An explicit zone overrides the import default. Never retry a bad offset as local time.
+  let offset = { Z: 0, UTC: 0, GMT: 0, EST: -300, EDT: -240 }[zone];
+  if (offset == null) {
+    const hours = +zone.slice(1, 3), minutes = +zone.slice(-2);
+    if (hours > 23 || minutes > 59) return null;
+    offset = (hours * 60 + minutes) * (zone[0] === "-" ? -1 : 1);
+  }
+  const t = Date.UTC(y, mo - 1, d, h, mi, sec) / 1000 - offset * 60;
+  return { t: t + Math.round(+(tm[4] || 0)), dateOnly: false };
 }
 
 // ---------- symbols ----------
@@ -299,7 +309,7 @@ function generic(rows, { tz } = {}) {
   if (c.when < 0) throw bad("This file needs a Date (or Date/Time) column.");
   const body = rows.slice(i + 1).filter((r) => r[c.sym]);
   const sepTime = h[c.when] === "time" && c.date >= 0 && c.date !== c.when;
-  const whenText = (r) => (sepTime ? `${r[c.date]} ${r[c.when]}` : r[c.when]);
+  const whenText = (r) => (sepTime ? `${r[c.date] ?? ""} ${r[c.when] ?? ""}` : r[c.when]);
   const order = slashOrder(body.map(whenText), tz || "UTC");
   const fills = [], skipped = [];
   for (const r of body) {
@@ -474,12 +484,18 @@ export const FILES = {
 };
 
 // ---------- merging an import into what's saved ----------
-const fillKey = (f) => (f.id ? `${f.src}|${f.id}` : `${f.sym}|${f.t}|${f.side}|${f.qty}|${f.price}`);
+// Match and deduplicate within the same broker, symbol and currency. Source identifies
+// the importer, not an account: generic CSVs all share one source.
+const bookKey = (f) => JSON.stringify([f.src || "generic", f.sym, f.cur || "USD"]);
+const fillKey = (f) => bookKey(f) + (f.id ? `#${f.id}` : `|${f.t}|${f.side}|${f.qty}|${f.price}`);
 // New fills not already saved. Identical fills without a broker id count as a multiset, so a file
 // with two equal executions keeps both, and importing the same file twice adds nothing.
 export function mergeFills(saved, incoming) {
   const have = new Map();
-  for (const f of saved) have.set(fillKey(f), (have.get(fillKey(f)) || 0) + 1);
+  for (const f of saved) {
+    const k = fillKey(f);
+    have.set(k, (have.get(k) || 0) + 1);
+  }
   const added = [];
   for (const f of incoming) {
     const k = fillKey(f), n = have.get(k) || 0;
@@ -491,17 +507,18 @@ export function mergeFills(saved, incoming) {
 
 // ---------- fills -> trades ----------
 export function matchTrades(fills) {
-  const bySym = new Map();
+  const books = new Map();
   fills.forEach((f, k) => {
-    if (!bySym.has(f.sym)) bySym.set(f.sym, []);
-    bySym.get(f.sym).push({ ...f, k });
+    const key = bookKey(f);
+    if (!books.has(key)) books.set(key, []);
+    books.get(key).push({ ...f, k });
   });
   const trades = [];
-  for (const [sym, list] of bySym) {
+  for (const list of books.values()) {
     list.sort((a, b) => a.t - b.t || a.k - b.k);
     let pos = 0, cur = null;
     const open = (f, qty) => {
-      cur = { sym, side: f.side, cur: f.cur, src: f.src, ...(f.kind ? { kind: f.kind } : {}), entries: [], exits: [], dateOnly: false };
+      cur = { sym: f.sym, side: f.side, cur: f.cur, src: f.src, ...(f.kind ? { kind: f.kind } : {}), entries: [], exits: [], dateOnly: false };
       add(f, qty, "entries");
     };
     const add = (f, qty, kind) => {

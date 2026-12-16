@@ -699,6 +699,11 @@ export class ChartPane {
     const src = String(ind.params?.source || "");
     // Indicators that start again each day read a US intraday bar's day in New York.
     const shift = (tf) => dayShift(this.cfg.symbol, isIntraday(tf));
+    if (ind.id === "openingrange") {
+      if (!this.isIntradayChart() || this.cfg.type === "heikin" || (ind.tf && ind.tf !== this.cfg.tf))
+        return { error: "Use regular minute bars on the chart timeframe" };
+      return compute(ind.id, bars, { ...ind.params, _exchange: exchangeOf(this.cfg.symbol), _tf: this.cfg.tf });
+    }
     if (BY_ID[ind.id]?.fundamental) {
       // Company figures (Fundamentals): fetched once per symbol, then drawn.
       const f = this.app.companyFigures(this.cfg.symbol, () => this.render(false));
@@ -2080,8 +2085,8 @@ export class ChartPane {
   // Follow another chart's replay: show only the bars that had finished by `endTime`.
   replayTo(endTime) {
     const sec = parseTf(this.cfg.tf).seconds;
-    let i = this.bars.length - 1;
-    while (i > 0 && this.bars[i].time + sec > endTime) i--;
+    // -1 means even the first bar hasn't closed: visibleBars() must slice to zero.
+    const i = this.bars.findLastIndex((b) => b.time + sec <= endTime);
     if (!this.replay) {
       this.stopLive();
       this.replay = { index: i, playing: false, speed: 2, follower: true };
@@ -2091,6 +2096,7 @@ export class ChartPane {
       tag.innerHTML = `<span class="hint">${loc("Synced replay")}</span>`;
       this.el.appendChild(tag);
     } else this.replay.index = i;
+    this.showMsg(i < 0 ? loc("No prices yet.") : "");
     this.render(false);
   }
 
@@ -2123,6 +2129,7 @@ export class ChartPane {
   stopReplay() {
     clearInterval(this.replayTimer);
     const wasFollower = this.replay?.follower;
+    if (wasFollower) this.showMsg("");
     this.replay = null;
     this.el.querySelector(".replay-bar")?.remove();
     this.render(true);

@@ -310,3 +310,39 @@ test("the magnet: off leaves the point, weak snaps only when close on screen, st
   // A price off the screen can't be measured, so weak leaves it.
   assert.equal(magnetPrice(bar, 108, "weak", () => null), null);
 });
+
+test("Rectangle bell saves a fixed price snapshot on its own pane, not on cancel or replay", async () => {
+  const source = readFileSync(new URL("../public/js/app.js", import.meta.url), "utf8");
+  const methods = source.slice(source.indexOf("  async alertOnRectangle("), source.indexOf("  // ---------- replay across charts"));
+  const posts = [], dialogs = [];
+  let confirm = true;
+  const App = Function("ask", "api", "loc", `return class { ${methods} }`)(
+    (note, options) => { dialogs.push({ note, ...options }); return confirm; },
+    { post(url, body) { posts.push({ url, body }); } },
+    (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => vars[k]),
+  );
+  const d = { type: "rect", points: [{ price: 110, time: 50 }, { price: 100, time: 10 }], extendLeft: true };
+  const app = Object.assign(new App(), { toast() {}, panels: { showSide() {} } });
+  const pane = { app, drawings: { selected: d }, cfg: { symbol: "TEST", tf: "15m" }, extOn: () => true };
+  const toolbar = Object.assign(Object.create(DrawToolbar.prototype), { item: d, pane, bar: {}, closePop() {} });
+  toolbar.render(d);
+  assert.match(toolbar.bar.innerHTML, /data-act="alert".*Add price zone alert/);
+  const click = () => toolbar.onClick({ target: { closest: (q) => q === "[data-act],[data-set]" ? { dataset: { act: "alert" } } : null } });
+  pane.replay = { index: 5 };
+  await click();
+  pane.replay = null;
+  d.points[0].price = 100;
+  await click();
+  assert.equal(dialogs.length, 0);
+  d.points[0].price = 110;
+  confirm = false;
+  await click();
+  assert.equal(posts.length, 0);
+  confirm = true;
+  await click();
+  assert.match(dialogs.at(-1).title, /TEST · 15m · Close enters fixed zone 100–110/);
+  assert.match(dialogs.at(-1).note, /Moving or deleting the rectangle won’t change the alert/);
+  d.points[1].price = 90;
+  assert.deepEqual(posts, [{ url: "/api/alerts", body: { symbol: "TEST", tf: "15m", ext: true,
+    left: "close", op: "entersZone", right: { low: 100, high: 110 }, trigger: "oncePerBarClose" } }]);
+});

@@ -4,6 +4,7 @@
 // Every series is a plain array the same length as the bars; missing values are NaN.
 
 import { divergences, relativeVolume, autoFib, autoTrendlines, FIB_LEVELS, FIB_EXT } from "./auto-tools.js";
+import { EXCHANGES, regularSessionAt } from "./markets.js";
 
 const N = NaN;
 const isNum = (v) => typeof v === "number" && !Number.isNaN(v);
@@ -460,6 +461,44 @@ function swma(src) {
   return src.map((_, i) =>
     i >= 3 ? (src[i - 3] + 2 * src[i - 2] + 2 * src[i - 1] + src[i]) / 6 : N,
   );
+}
+
+// Use only the opening bars actually visible on the chart. A later bar confirms the last
+// opening bar is closed, even in replay. A missing or invalid opening bar voids that day.
+function openingRange(bars, { minutes, _exchange, _tf }) {
+  const high = bars.map(() => N), low = bars.map(() => N), breaks = bars.map(() => false);
+  const out = { high, low, breaks };
+  if (!EXCHANGES[_exchange]) return { ...out, error: "Choose a symbol with exchange hours" };
+  const duration = Number(minutes) * 60;
+  const step = { "1m": 60, "2m": 120, "3m": 180, "5m": 300, "10m": 600, "15m": 900, "30m": 1800 }[_tf];
+  if (![900, 1800].includes(duration) || !step || duration % step)
+    return { ...out, error: "Use minute bars that divide the opening range exactly" };
+
+  let open, next, hi, lo;
+  bars.forEach(({ time, high: h, low: l }, i) => {
+    if (!Number.isInteger(time)) return;
+    const session = regularSessionAt(_exchange, time);
+    if (!session) return;
+    if (session.open !== open) {
+      open = next = session.open;
+      hi = -Infinity;
+      lo = Infinity;
+    }
+    if (time < open + duration) {
+      if (time !== next || !Number.isFinite(h) || !Number.isFinite(l) || h < l) {
+        next = N;
+        return;
+      }
+      hi = Math.max(hi, h);
+      lo = Math.min(lo, l);
+      next += step;
+    } else if (next === open + duration && (time - session.start) % step === 0) {
+      high[i] = hi;
+      low[i] = lo;
+      breaks[i] = time !== bars[i - 1].time + step;
+    }
+  });
+  return out;
 }
 
 // Period key used by VWAP resets and pivot points. Times are UTC seconds, moved by `shift` first:
@@ -2300,6 +2339,19 @@ export const INDICATORS = [
         extendBars: Math.max(p.jawOffset, p.teethOffset, p.lipsOffset),
       };
     },
+  },
+  {
+    id: "openingrange",
+    name: "Opening Range",
+    group: "Trend",
+    overlay: true,
+    chartOnly: true,
+    inputs: [{ key: "minutes", label: "Opening minutes", type: "select", options: ["15", "30"], default: "15" }],
+    outputs: [
+      line("high", "Opening high", "#18a57b", { optional: true, lineWidth: 2 }),
+      line("low", "Opening low", "#ef4f5e", { optional: true, lineWidth: 2 }),
+    ],
+    calc: openingRange,
   },
   {
     id: "pivots",
