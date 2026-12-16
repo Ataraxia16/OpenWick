@@ -178,6 +178,18 @@ const REF = {
       }),
     };
   },
+  kama: () => {
+    const value = new Array(C.length).fill(NaN);
+    value[10] = C[10];
+    for (let i = 11; i < C.length; i++) {
+      const window = C.slice(i - 10, i + 1);
+      const distance = window.slice(1).reduce((sum, c, j) => sum + Math.abs(c - window[j]), 0);
+      const er = distance ? Math.abs(window.at(-1) - window[0]) / distance : 0;
+      const smooth = (er * (2 / 3 - 2 / 31) + 2 / 31) ** 2;
+      value[i] = value[i - 1] * (1 - smooth) + C[i] * smooth;
+    }
+    return { value };
+  },
   lsma: () => ({
     value: C.map((_, i) => {
       const w = win(C, i, 20);

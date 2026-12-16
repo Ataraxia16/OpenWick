@@ -138,6 +138,39 @@ export function tema(src, n) {
   return e1.map((v, i) => 3 * (v - e2[i]) + e3[i]);
 }
 
+// Kaufman's adaptive moving average: seed on the first complete price window.
+export function kama(src, n, fast = 2, slow = 30) {
+  const out = new Array(src.length).fill(N);
+  const period = (value, fallback) =>
+    Number.isFinite(value) ? Math.max(1, Math.trunc(value)) : fallback;
+  n = period(n, 10);
+  const slowSC = 2 / (period(slow, 30) + 1);
+  const deltaSC = 2 / (period(fast, 2) + 1) - slowSC;
+  const move = (i) => Number.isFinite(src[i]) && Number.isFinite(src[i - 1])
+    ? Math.abs(src[i] - src[i - 1]) : N;
+  let volatility = 0, gaps = 0, previous = N;
+  for (let i = 1; i < src.length; i++) {
+    const added = move(i);
+    if (Number.isFinite(added)) volatility += added;
+    else gaps++;
+    if (i > n) {
+      const removed = move(i - n);
+      if (Number.isFinite(removed)) volatility -= removed;
+      else gaps--;
+    }
+    if (i < n) continue;
+    if (gaps) {
+      previous = N;
+      continue;
+    }
+    const er = volatility > 0 ? Math.min(1, Math.abs(src[i] - src[i - n]) / volatility) : 0;
+    const sc = (slowSC + er * deltaSC) ** 2;
+    previous = Number.isFinite(previous) ? previous + sc * (src[i] - previous) : src[i];
+    out[i] = previous;
+  }
+  return out;
+}
+
 export function alma(src, n, offset = 0.85, sigma = 6) {
   const m = offset * (n - 1),
     s = n / sigma;
@@ -695,6 +728,19 @@ export const INDICATORS = [
       { key: "sigma", label: "Sigma", type: "float", default: 6 },
     ],
   ),
+  {
+    id: "kama",
+    name: "Kaufman Adaptive Moving Average (KAMA)",
+    group: "Moving averages",
+    overlay: true,
+    inputs: [
+      len(10),
+      { key: "fast", label: "Fast period", type: "int", default: 2, min: 1 },
+      { key: "slow", label: "Slow period", type: "int", default: 30, min: 1 },
+    ],
+    outputs: [line("value", "KAMA", MA_COLORS)],
+    calc: (bars, p) => ({ value: kama(source(bars, "close"), p.length, p.fast, p.slow) }),
+  },
   maDef("lsma", "Least Squares Moving Average (LSMA)", (s, n) =>
     linreg(s, n, 0),
   ),
