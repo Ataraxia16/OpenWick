@@ -107,7 +107,7 @@ export const sessionsOf = (key, ext = false) => (ext && EXTENDED[key]?.sessions)
 // calendar's special session or closure first, then the regular weekday hours.
 function sessionsOn(key, { date, day }, ext = false) {
   const cal = CALENDARS[key];
-  if (cal?.special[date]) return cal.special[date];
+  if (cal?.special[date]) return (ext && cal.extended?.[date]) || cal.special[date];
   if (cal?.holidays[date]) return [];
   return day >= 1 && day <= 5 ? sessionsOf(key, ext) : [];
 }
@@ -147,9 +147,16 @@ const localSecs = (tz, t) => {
 };
 // Which part of the day a US bar falls in: "pre", "regular", "post", or null outside them.
 export function sessionPhase(key, t) {
-  const x = EXTENDED[key];
+  let x = EXTENDED[key];
   if (!x) return null;
-  const m = localSecs(EXCHANGES[key].tz, t) / 60;
+  const tz = EXCHANGES[key].tz, cal = CALENDARS[key];
+  const m = localSecs(tz, t) / 60;
+  // An early-close day has a shorter regular session and its own extended hours.
+  if (cal) {
+    const date = new Date((t + offsetOn(tz, t)) * 1000).toISOString().slice(0, 10);
+    const special = cal.special[date], ext = cal.extended?.[date];
+    if (special && ext) x = { sessions: ext, regular: [special[0][0], special.at(-1)[1]] };
+  }
   if (m >= x.regular[0] && m < x.regular[1]) return "regular";
   if (m >= x.sessions[0][0] && m < x.regular[0]) return "pre";
   if (m >= x.regular[1] && m < x.sessions.at(-1)[1]) return "post";

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exchangeOf, countryOf, sessionNow, barCloseIn, sessionBucket, bigMoney, stockId, plainTicker } from '../public/lib/markets.js';
+import { exchangeOf, countryOf, sessionNow, barCloseIn, sessionBucket, sessionPhase, bigMoney, stockId, plainTicker } from '../public/lib/markets.js';
 
 test('symbols map to their exchange and country', () => {
   const cases = { 'YAHOO:RELIANCE.NS': 'NSE', 'YAHOO:^NSEI': 'NSE', 'YAHOO:RELIANCE.BO': 'BSE', 'YAHOO:^BSESN': 'BSE', 'US:AAPL': 'US', 'YAHOO:^GSPC': 'US', 'YAHOO:SHEL.L': 'LSE',
@@ -109,4 +109,42 @@ test('closed markets name the weekday as before when no closure lies ahead', () 
   assert.equal(sessionNow('US', Date.parse('2026-12-06T12:00:00Z')).opensDay, null); // Sunday: tomorrow
   assert.equal(sessionNow('US', Date.parse('2026-12-08T22:00:00Z')).opensDay, null); // Tuesday night
   assert.equal(sessionNow('US', Date.parse('2026-12-05T12:00:00Z'), true).opens, '04:00');
+});
+
+test('US closes for an observed holiday and opens on the next trading day', () => {
+  const holiday = Date.parse('2027-07-05T12:00:00-04:00');
+  const st = sessionNow('US', holiday);
+  assert.equal(st.open, false);
+  assert.equal(st.holiday, 'Independence Day');
+  assert.equal(st.opensDate, '2027-07-06');
+  assert.equal(st.opens, '09:30');
+  assert.equal(barCloseIn('US', 300, holiday / 1000), null);
+});
+
+test('US published early closes end the core session at 13:00 New York time', () => {
+  for (const date of ['2026-11-27', '2026-12-24', '2027-11-26']) {
+    const early = Date.parse(date + 'T13:00:00-05:00');
+    assert.equal(sessionNow('US', early - 1000).closes, '13:00');
+    assert.equal(sessionNow('US', early - 1000).open, true);
+    assert.equal(sessionNow('US', early).open, false);
+  }
+  assert.equal(sessionNow('US', Date.parse('2027-12-23T15:00:00-05:00')).open, true);
+});
+
+test('US early-close days keep pre-market and run after-hours from 13:00 to 17:00', () => {
+  const at = (hm) => Date.parse('2026-11-27T' + hm + ':00-05:00');
+  assert.equal(sessionNow('US', at('08:00')).open, false);
+  assert.equal(sessionNow('US', at('08:00'), true).open, true);
+  assert.equal(sessionNow('US', at('14:00'), true).open, true);
+  assert.equal(sessionNow('US', at('14:00'), true).closes, '17:00');
+  assert.equal(sessionNow('US', at('17:00'), true).open, false);
+  assert.equal(sessionPhase('US', at('08:00') / 1000), 'pre');
+  assert.equal(sessionPhase('US', at('12:30') / 1000), 'regular');
+  assert.equal(sessionPhase('US', at('13:30') / 1000), 'post');
+  assert.equal(sessionPhase('US', at('17:30') / 1000), null);
+  // An hourly after-hours bar starts at 13:00, 14:00 …, not inside the last regular bar.
+  assert.equal(sessionBucket('US', at('14:20') / 1000, 3600, true), at('14:00') / 1000);
+  assert.equal(sessionBucket('US', at('12:50') / 1000, 3600, true), at('12:30') / 1000);
+  // An ordinary day keeps its 16:00 close.
+  assert.equal(sessionPhase('US', Date.parse('2026-11-30T15:30:00-05:00') / 1000), 'regular');
 });
