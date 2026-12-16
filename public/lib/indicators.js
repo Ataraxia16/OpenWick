@@ -1488,6 +1488,37 @@ export const INDICATORS = [
     },
   },
   {
+    id: "stc",
+    name: "Schaff Trend Cycle",
+    group: "Momentum",
+    overlay: false,
+    scaleRange: [0, 100],
+    inputs: [
+      { key: "fastLength", label: "Fast EMA length", type: "int", default: 23, min: 1 },
+      { key: "slowLength", label: "Slow EMA length", type: "int", default: 50, min: 1 },
+      { key: "cycleLength", label: "Cycle length", type: "int", default: 10, min: 1 },
+      { key: "factor", label: "Smoothing factor", type: "float", default: 0.5, min: 0, max: 1 },
+    ],
+    outputs: [line("value", "STC", "#d4a514")],
+    levels: [25, 75],
+    calc: (bars, p) => {
+      const length = (value, fallback) =>
+        Number.isFinite(value) ? Math.max(1, Math.floor(value)) : fallback;
+      const factor = Number.isFinite(p.factor)
+        ? Math.max(0, Math.min(1, p.factor))
+        : 0.5;
+      return {
+        value: schaffTrendCycle(
+          source(bars, "close"),
+          length(p.fastLength, 23),
+          length(p.slowLength, 50),
+          length(p.cycleLength, 10),
+          factor,
+        ),
+      };
+    },
+  },
+  {
     id: "cci",
     name: "Commodity Channel Index (CCI)",
     group: "Momentum",
@@ -2853,6 +2884,51 @@ function macdFrom(s, p) {
     return v <= prev ? "#ef5350" : "#ffcdd2";
   });
   return { macd, signal, hist: histv, colors };
+}
+
+function schaffTrendCycle(src, fastLength, slowLength, cycleLength, factor) {
+  const fast = ema(src, fastLength),
+    slow = ema(src, slowLength);
+  const macd = fast.map((v, i) => {
+    if (!isNum(v) || !isNum(slow[i])) return N;
+    const difference = v - slow[i];
+    return isNum(difference) ? difference : N;
+  });
+  const stochastic = (values) => {
+    const high = whole(highest(values, cycleLength), values, cycleLength);
+    const low = whole(lowest(values, cycleLength), values, cycleLength);
+    const out = new Array(values.length).fill(N);
+    let previous = N;
+    for (let i = 0; i < values.length; i++) {
+      if (!isNum(high[i]) || !isNum(low[i]) || !isNum(values[i])) continue;
+      if (high[i] === low[i]) {
+        out[i] = isNum(previous) ? previous : 0;
+      } else {
+        const range = high[i] - low[i];
+        const ratio = Number.isFinite(range)
+          ? (values[i] - low[i]) / range
+          : (values[i] / 2 - low[i] / 2) / (high[i] / 2 - low[i] / 2);
+        out[i] = Number.isFinite(ratio)
+          ? Math.max(0, Math.min(100, 100 * ratio))
+          : isNum(previous) ? previous : 0;
+      }
+      previous = out[i];
+    }
+    return out;
+  };
+  const smooth = (values) => {
+    const out = new Array(values.length).fill(N);
+    let previous = N;
+    for (let i = 0; i < values.length; i++) {
+      if (!isNum(values[i])) continue;
+      previous = isNum(previous)
+        ? previous + factor * (values[i] - previous)
+        : values[i];
+      if (isNum(previous)) out[i] = previous;
+    }
+    return out;
+  };
+  return smooth(stochastic(smooth(stochastic(macd))));
 }
 
 function dmiOf(bars, diLen, adxLen) {

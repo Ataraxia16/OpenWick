@@ -819,6 +819,8 @@ export class ChartPane {
       for (const out of outs) {
         const color = ind.colors?.[out.key] || out.color;
         const opts = {
+          // A fixed range (an oscillator's 0–100) gives way to the price chart's own scale.
+          ...(def.scaleRange ? { autoscaleInfoProvider: () => ({ priceRange: { minValue: def.scaleRange[0], maxValue: def.scaleRange[1] } }) } : {}),
           // "Scale price chart only" (on by default): lines on the price chart don't stretch its scale.
           ...(def.noAutoscale || (pane === 0 && !bottom && this.app.settings.scalePriceOnly !== false) ? { autoscaleInfoProvider: () => null } : {}),
           ...(def.volumeFormat ? { priceFormat: { type: "volume" } } : {}),

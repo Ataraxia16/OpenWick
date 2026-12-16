@@ -94,6 +94,30 @@ function smooth(s, n, alpha) {
 }
 const EMA = (s, n) => smooth(s, n, 2 / (n + 1));
 const RMA = (s, n) => smooth(s, n, 1 / n);
+const STC = (s, fastLength = 23, slowLength = 50, cycleLength = 10, factor = 0.5) => {
+  const macd = sub(EMA(s, fastLength), EMA(s, slowLength));
+  const stochastic = (values) => {
+    let previous = NaN;
+    return values.map((value, i) => {
+      const w = win(values, i, cycleLength);
+      if (!allOk(w)) return NaN;
+      const low = Math.min(...w), high = Math.max(...w);
+      previous = high === low
+        ? (ok(previous) ? previous : 0)
+        : (100 * (value - low)) / (high - low);
+      return previous;
+    });
+  };
+  const smoothFactor = (values) => {
+    let previous = NaN;
+    return values.map((value) => {
+      if (!ok(value)) return NaN;
+      previous = ok(previous) ? previous + factor * (value - previous) : value;
+      return previous;
+    });
+  };
+  return smoothFactor(stochastic(smoothFactor(stochastic(macd))));
+};
 const CHANGE = (s, n = 1) => s.map((v, i) => (i >= n ? v - s[i - n] : NaN));
 const TR = bars.map((b, i) =>
   i
@@ -275,6 +299,7 @@ const REF = {
       s = EMA(m, 9);
     return { macd: m, signal: s, hist: sub(m, s) };
   },
+  stc: () => ({ value: STC(C) }),
   cci: () => {
     const s = SMA(HLC3, 20),
       d = DEV(HLC3, 20);

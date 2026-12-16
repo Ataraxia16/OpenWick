@@ -17,6 +17,34 @@ function naiveEma(src, n) {
   }
   return out;
 }
+function naiveStc(src, { fastLength, slowLength, cycleLength, factor }) {
+  const fast = naiveEma(src, fastLength), slow = naiveEma(src, slowLength);
+  const macd = fast.map((v, i) => Number.isFinite(v) && Number.isFinite(slow[i]) ? v - slow[i] : NaN);
+  const stochastic = (values) => {
+    const out = new Array(values.length).fill(NaN);
+    let previous;
+    for (let i = cycleLength - 1; i < values.length; i++) {
+      const window = values.slice(i - cycleLength + 1, i + 1);
+      if (!window.every(Number.isFinite)) continue;
+      const low = Math.min(...window), high = Math.max(...window);
+      const value = high === low ? (Number.isFinite(previous) ? previous : 0) : 100 * (values[i] - low) / (high - low);
+      out[i] = Math.max(0, Math.min(100, value));
+      previous = out[i];
+    }
+    return out;
+  };
+  const smooth = (values) => {
+    const out = new Array(values.length).fill(NaN);
+    let previous;
+    for (let i = 0; i < values.length; i++) {
+      if (!Number.isFinite(values[i])) continue;
+      previous = Number.isFinite(previous) ? previous + factor * (values[i] - previous) : values[i];
+      out[i] = previous;
+    }
+    return out;
+  };
+  return smooth(stochastic(smooth(stochastic(macd))));
+}
 function naiveRsi(src, n) {
   // Wilder's original method: seed with simple averages, then smooth.
   const out = new Array(src.length).fill(NaN);
@@ -66,6 +94,66 @@ test('MACD line is fast EMA minus slow EMA, histogram is MACD minus signal', () 
   const f = naiveEma(close, 12), s = naiveEma(close, 26);
   assert.ok(near(m.macd[999], f[999] - s[999]));
   assert.ok(near(m.hist[999], m.macd[999] - m.signal[999]));
+});
+
+test('Schaff Trend Cycle matches an independent two-stage stochastic reference', () => {
+  const def = I.BY_ID.stc;
+  assert.equal(def.name, 'Schaff Trend Cycle');
+  assert.equal(def.overlay, false);
+  assert.deepEqual(I.defaults('stc'), { fastLength: 23, slowLength: 50, cycleLength: 10, factor: 0.5 });
+  assert.deepEqual(def.scaleRange, [0, 100]);
+  assert.deepEqual(def.levels, [25, 75]);
+  assert.ok(I.INDICATORS.includes(def), 'registered built-ins are available to indicator discovery');
+
+  for (const params of [
+    I.defaults('stc'),
+    { fastLength: 8, slowLength: 21, cycleLength: 5, factor: 0.3 },
+  ]) {
+    const actual = I.compute('stc', bars, params).value;
+    const expected = naiveStc(close, params);
+    assert.equal(actual.length, bars.length);
+    actual.forEach((value, i) => {
+      if (Number.isFinite(expected[i])) assert.ok(near(value, expected[i]), `params=${JSON.stringify(params)} i=${i} ${value} vs ${expected[i]}`);
+      else assert.ok(Number.isNaN(value), `params=${JSON.stringify(params)} i=${i} should be unavailable`);
+    });
+    assert.ok(actual.filter(Number.isFinite).every((value) => value >= 0 && value <= 100));
+  }
+});
+
+test('Schaff Trend Cycle carries prior stochastic values across zero-range windows', () => {
+  // These closes produce MACD values 0, 1, 0, 1, 1, 1 with EMA lengths 1 and 2.
+  const sample = [100, 100, 103, 102, 105, 107, 109].map((c, i) => ({
+    time: 1700000000 + i * 86400, open: c, high: c, low: c, close: c, volume: 1,
+  }));
+  const params = { fastLength: 1, slowLength: 2, cycleLength: 2, factor: 1 };
+  const actual = I.compute('stc', sample, params).value;
+  const expected = naiveStc(sample.map((b) => b.close), params);
+  assert.ok(near(actual[4], 100), `expected a non-flat value before the zero-range window, got ${actual[4]}`);
+  assert.ok(near(actual[5], 100), `expected the prior K2 to carry through, got ${actual[5]}`);
+  assert.ok(near(actual[6], 100), `expected K1 and K2 to carry through, got ${actual[6]}`);
+  actual.forEach((value, i) => {
+    if (Number.isFinite(expected[i])) assert.ok(near(value, expected[i]), `i=${i} ${value} vs ${expected[i]}`);
+    else assert.ok(Number.isNaN(value), `i=${i} should be unavailable`);
+  });
+});
+
+test('Schaff Trend Cycle handles short, constant, and non-finite input safely', () => {
+  const makeBars = (values) => values.map((c, i) => ({
+    time: 1700000000 + i * 86400, open: c, high: c, low: c, close: c, volume: 1,
+  }));
+  const params = { fastLength: 2, slowLength: 3, cycleLength: 2, factor: 0.5 };
+  const short = I.compute('stc', makeBars([1, 2]), params).value;
+  assert.equal(short.length, 2);
+  assert.ok(short.every(Number.isNaN));
+
+  const constant = I.compute('stc', makeBars(new Array(80).fill(42))).value;
+  assert.ok(constant.slice(67).every((value) => value === 0), 'flat MACD windows initialize safely and remain at zero');
+
+  const withInvalid = makeBars([1, 2, 3, 4, Infinity, 6, 7, 8, 9, 10]);
+  const result = I.compute('stc', withInvalid, params).value;
+  assert.equal(result.length, withInvalid.length);
+  assert.ok(result.every((value) => Number.isNaN(value) || Number.isFinite(value)));
+  assert.ok(result.filter(Number.isFinite).every((value) => value >= 0 && value <= 100));
 });
 
 test('Bollinger bands use population standard deviation', () => {
