@@ -1,6 +1,7 @@
 // Korean interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Old paper stop and target orders were canceled. Review your positions.": "모의 거래의 기존 손절 및 목표가 주문을 취소했습니다. 포지션을 확인하세요.",
   "{n} second": "{n}초",
   "{n} seconds": "{n}초",
   "{n} minute": "{n}분",

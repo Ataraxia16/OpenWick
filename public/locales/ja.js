@@ -1,6 +1,7 @@
 // Japanese interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Old paper stop and target orders were canceled. Review your positions.": "ペーパー取引の古いストップ注文と利確注文を取り消しました。ポジションを確認してください。",
   "{n} second": "{n}秒",
   "{n} seconds": "{n}秒",
   "{n} minute": "{n}分",

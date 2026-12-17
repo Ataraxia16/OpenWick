@@ -1,6 +1,7 @@
 // German interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Old paper stop and target orders were canceled. Review your positions.": "Alte Stop- und Zielorders im Papierhandel wurden storniert. Prüfe deine Positionen.",
   "{n} second": "{n} Sekunde",
   "{n} seconds": "{n} Sekunden",
   "{n} minute": "{n} Minute",

@@ -1,6 +1,7 @@
 // Brazilian Portuguese interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Old paper stop and target orders were canceled. Review your positions.": "As ordens antigas de stop e alvo da conta simulada foram canceladas. Confira suas posições.",
   "{n} second": "{n} segundo",
   "{n} seconds": "{n} segundos",
   "{n} minute": "{n} minuto",

@@ -1,6 +1,7 @@
 // Side panel (watchlist, alerts, calendar, news) and bottom panel (tester, paper, editor, seasonals, financials).
 // The screener and heatmap have their own pages (public/screener.html, public/heatmap.html).
 import { countryCode, PICKS, placeName } from "./country.js";
+import { checkLivePaperOrders, livePaperTicket, migrateLivePaperOrders } from "../lib/paper-live-orders.js";
 import { loc, locx } from "./i18n.js";
 import { currencyOf } from "./currency.js";
 import { exchangeOf, dayShift } from "../lib/markets.js";
@@ -1224,38 +1225,24 @@ export function initPanels(app) {
       note,
     });
     p.history = p.history.slice(0, 500);
-    app.persist();
+    // Live-order callers persist the final state after resizing or arming exits.
+    if (!acct) app.persist();
     app.toast(
       loc(side === "buy" ? "Paper buy {qty} {symbol} at {price}" : "Paper sell {qty} {symbol} at {price}", { qty: fmtNum(qty, 4), symbol: ticker(sym), price: fmtPrice(px) }),
     );
   }
+  function cleanLegacyLivePaperOrders(p) {
+    if (!p || !migrateLivePaperOrders(p)) return false;
+    app.persist();
+    app.toast(loc("Old paper stop and target orders were canceled. Review your positions."));
+    return true;
+  }
   function checkOrders(sym, px) {
     const p = app.state.paper;
-    if (!p?.orders.length) return;
-    let changed = false;
-    for (const o of [...p.orders]) {
-      if (o.symbol !== sym) continue;
-      const hit =
-        o.type === "limit"
-          ? o.side === "buy"
-            ? px <= o.price
-            : px >= o.price
-          : o.side === "buy"
-            ? px >= o.price
-            : px <= o.price;
-      if (!hit) continue;
-      p.orders = p.orders.filter((x) => x !== o && (!o.oco || x.oco !== o.oco));
-      fill(
-        sym,
-        o.side,
-        o.qty,
-        o.type === "limit" ? o.price : px,
-        o.note || `${o.type} order`,
-        p,
-      );
-      changed = true;
-    }
-    if (changed && paperOpen()) renderPaper();
+    const migrated = cleanLegacyLivePaperOrders(p);
+    const changed = p && checkLivePaperOrders(p, sym, px, fill);
+    if (changed) app.persist();
+    if ((migrated || changed) && paperOpen()) renderPaper();
   }
   app.priceListeners.add((sym, px) => {
     checkOrders(sym, px);
@@ -1297,8 +1284,10 @@ export function initPanels(app) {
   }
   const sideText = (s) => (s === "buy" ? loc("buy") : s === "sell" ? loc("sell") : esc(s));
   const typeText = (t) => ({ market: loc("Market"), limit: loc("Limit"), stop: loc("Stop") })[t] || esc(t);
+  let liveOrderSeq = 0;
   function renderPaper() {
     const p = paper();
+    if (!replayPane()) cleanLegacyLivePaperOrders(p);
     const sym = app.active?.cfg.symbol || "";
     const px = price(sym) ?? app.active?.bars.at(-1)?.close;
     paperEl.innerHTML = `<div class="tester paper"><div class="left">
@@ -1310,7 +1299,7 @@ export function initPanels(app) {
       <p class="hint-text">${replayPane() ? loc("<b>Replay trading.</b> Orders fill at the replayed bars' prices in a separate practice account. Step or play the replay to fill limit and stop orders. Exit replay to go back to your live paper account.") : loc("Simulated fills at the live price. No real money, no exchange connection.")}</p>
     </div><div class="right"><div class="stats" id="ppEq"></div>
       <h4>${loc("Positions")}</h4><table class="t"><thead><tr><th>${loc("Symbol")}</th><th>${loc("Side")}</th><th>${loc("Qty")}</th><th>${loc("Avg price")}</th><th>${loc("Last")}</th><th>${loc("P&amp;L")}</th><th></th></tr></thead><tbody id="ppPos"></tbody></table>
-      <h4>${loc("Working orders")}</h4><table class="t"><thead><tr><th>${loc("Symbol")}</th><th>${loc("Side")}</th><th>${loc("Type")}</th><th>${loc("Price")}</th><th>${loc("Qty")}</th><th></th></tr></thead><tbody>${p.orders.map((o) => `<tr><td><b>${esc(ticker(o.symbol))}</b></td><td>${sideText(o.side)}</td><td>${typeText(o.type)}${o.oco ? ` ${loc("(bracket)")}` : ""}</td><td>${fmtPrice(o.price)}</td><td>${fmtNum(o.qty, 4)}</td><td><button class="btn small" data-cancel="${o.id}">${loc("Cancel")}</button></td></tr>`).join("") || `<tr><td colspan="6" class="l muted">${loc("None.")}</td></tr>`}</tbody></table>
+      <h4>${loc("Working orders")}</h4><table class="t"><thead><tr><th>${loc("Symbol")}</th><th>${loc("Side")}</th><th>${loc("Type")}</th><th>${loc("Price")}</th><th>${loc("Qty")}</th><th></th></tr></thead><tbody>${p.orders.map((o) => `<tr><td><b>${esc(ticker(o.symbol))}</b></td><td>${sideText(o.side)}</td><td>${typeText(o.type)}${o.oco ? ` ${loc("(bracket)")}` : ""}</td><td>${fmtPrice(o.price)}</td><td>${fmtNum(o.qty, 4)}</td><td><button class="btn small" data-cancel="${esc(o.id)}">${loc("Cancel")}</button></td></tr>`).join("") || `<tr><td colspan="6" class="l muted">${loc("None.")}</td></tr>`}</tbody></table>
       <h4>${loc("History")}</h4><table class="t"><thead><tr><th>${loc("Time")}</th><th>${loc("Symbol")}</th><th>${loc("Side")}</th><th>${loc("Qty")}</th><th>${loc("Price")}</th><th>${loc("Realised")}</th></tr></thead><tbody>${p.history
         .slice(0, 100)
         .map(
@@ -1320,7 +1309,51 @@ export function initPanels(app) {
         .join("")}</tbody></table>
     </div></div>`;
     drawPaperNumbers();
+    const ticketPane = app.active;
+    let liveTicketPending = false;
+    const placeLive = async (side) => {
+      if (liveTicketPending || !sym || app.active !== ticketPane || app.active?.cfg.symbol !== sym) return;
+      const type = $("#ppType").value;
+      const amount = Number($("#ppAmt").value);
+      const requested = Number($("#ppPrice").value);
+      const sl = Number($("#ppSl").value);
+      const tp = Number($("#ppTp").value);
+      if (!(Number.isFinite(amount) && amount > 0))
+        return app.toast(loc("Need a live price and an amount."), "err");
+      let entry = requested;
+      if (type === "market") {
+        entry = price(sym) ?? app.active?.bars.at(-1)?.close;
+        if (!entry) {
+          liveTicketPending = true;
+          try {
+            entry = (await api.quotes([sym]))[sym]?.price;
+          } catch {
+            /* none */
+          } finally {
+            liveTicketPending = false;
+          }
+        }
+        if (replayPane() || app.state.paper !== p || app.active !== ticketPane || app.active?.cfg.symbol !== sym) return;
+        if (!(Number.isFinite(entry) && entry > 0))
+          return app.toast(loc("Need a live price and an amount."), "err");
+      } else if (!(Number.isFinite(entry) && entry > 0)) {
+        return app.toast(loc("Set a price for the order."), "err");
+      }
+      const qty = amount / entry;
+      if (!(Number.isFinite(qty) && qty > 0))
+        return app.toast(loc("Need a live price and an amount."), "err");
+      let id;
+      do { id = `live-${Date.now()}-${++liveOrderSeq}`; }
+      while (p.orders.some((order) => order.id === id || order.oco === id));
+      livePaperTicket(p, { id, symbol: sym, side, type, price: entry, qty, sl, tp }, fill);
+      if (type !== "market")
+        app.toast(loc("{type} {side} order placed.", { type: typeText(type), side: sideText(side) }));
+      app.persist();
+      renderPaper();
+      refreshQuotes();
+    };
     const place = async (side) => {
+      if (!replayPane()) return placeLive(side);
       const type = $("#ppType").value,
         amt = Number($("#ppAmt").value);
       let cur = price(sym) ?? app.active?.bars.at(-1)?.close;

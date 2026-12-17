@@ -1,6 +1,7 @@
 // Simplified Chinese interface text: the English line (as in the code) and its translation.
 // public/js/i18n.js explains the scheme; test/i18n.test.js checks this file against the code.
 export default {
+  "Old paper stop and target orders were canceled. Review your positions.": "旧版模拟交易的止损和止盈订单已取消。请检查持仓。",
   "{n} second": "{n} 秒",
   "{n} seconds": "{n} 秒",
   "{n} minute": "{n} 分钟",
