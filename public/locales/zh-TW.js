@@ -1919,4 +1919,7 @@ export default {
   "{n} perpetual futures on Binance": "幣安 {n} 個永續合約",
   "Binance's perpetual futures for the top 500 coins. A positive rate means traders who are long pay those who are short at each funding time; a negative rate, the other way round. Yearly at this rate repeats today's rate for a year; the rate changes every period. Not investment advice.": "幣安上市值前 500 幣種的永續合約。費率為正時，每次結算由多頭向空頭支付；為負時則相反。「依此費率年化」是把今天的費率延續一年的結果；費率每個週期都會變化。不構成投資建議。",
   "Crypto · OpenWick": "加密貨幣 · OpenWick",
+  "Skip stale quotes": "略過過時行情",
+  "Delayed feeds and feeds without a quote time are still checked unless marked stale.": "延遲行情和沒有報價時間的行情仍會檢查，除非被標記為過時。",
+  "Quote age when the alert fired: {age}": "警示觸發時的行情經過時間：{age}",
 };

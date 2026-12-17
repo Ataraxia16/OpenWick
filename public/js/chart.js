@@ -478,8 +478,22 @@ export class ChartPane {
   }
 
   // ---------- data ----------
+  get chartDataReady() {
+    const loaded = this.loadedChart;
+    return !!loaded && loaded.symbol === this.cfg.symbol &&
+      loaded.tf === this.cfg.tf && this.shown.length > 0;
+  }
+
   async load({ keepView = false } = {}) {
     const token = (this.loadToken = {});
+    const tf = this.cfg.tf;
+    // Don't show or export the previous chart under the new symbol/interval.
+    if (!this.chartDataReady) {
+      this.chartEl.style.visibility = "hidden";
+      this.legendEl.style.visibility = "hidden";
+    }
+    this.loadedChart = null;
+    this.app.syncChartDataActions(this);
     this.stopLive();
     this.quote = null;
     this.refreshQuoteBadge();
@@ -511,13 +525,18 @@ export class ChartPane {
       await this.loadFx();
       if (token !== this.loadToken) return;
       this.render(!keepView);
+      this.loadedChart = { symbol: r.symbol, tf };
+      this.chartEl.style.visibility = "";
+      this.legendEl.style.visibility = "";
       this.startLive();
       this.app.onPaneLoaded(this);
       this.loadJournalMarkers(token);
       if (quick && this.bars.length >= 200) this.moreLoading = this.loadMore(token, limit);
     } catch (e) {
       if (token !== this.loadToken) return;
+      this.loadedChart = null;
       this.bars = [];
+      this.app.syncChartDataActions(this);
       this.render(true);
       this.showMsg(
         `${loc("Couldn't load {symbol} on {tf}.", { symbol: esc(this.cfg.symbol), tf: esc(this.cfg.tf) })}\n${esc(e.message)}`,

@@ -1919,4 +1919,7 @@ export default {
   "{n} perpetual futures on Binance": "Binance の無期限先物 {n} 件",
   "Binance's perpetual futures for the top 500 coins. A positive rate means traders who are long pay those who are short at each funding time; a negative rate, the other way round. Yearly at this rate repeats today's rate for a year; the rate changes every period. Not investment advice.": "上位500コインの Binance 無期限先物。率がプラスなら資金調達のたびにロングがショートに支払い、マイナスならその逆です。「この率で年換算」は今日の率が1年続いた場合の値で、率は期間ごとに変わります。投資助言ではありません。",
   "Crypto · OpenWick": "暗号資産 · OpenWick",
+  "Skip stale quotes": "古い気配値をスキップ",
+  "Delayed feeds and feeds without a quote time are still checked unless marked stale.": "遅延データや時刻のない気配値も、古いと判定されていなければチェックします。",
+  "Quote age when the alert fired: {age}": "アラート発生時の気配値の経過時間: {age}",
 };

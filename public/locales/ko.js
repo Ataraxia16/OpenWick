@@ -1919,4 +1919,7 @@ export default {
   "{n} perpetual futures on Binance": "바이낸스 무기한 선물 {n}개",
   "Binance's perpetual futures for the top 500 coins. A positive rate means traders who are long pay those who are short at each funding time; a negative rate, the other way round. Yearly at this rate repeats today's rate for a year; the rate changes every period. Not investment advice.": "상위 500개 코인의 바이낸스 무기한 선물입니다. 비율이 양수이면 펀딩 때마다 롱 포지션이 숏 포지션에 지불하고, 음수이면 그 반대입니다. '이 비율로 연환산'은 오늘의 비율이 1년 동안 이어진다고 본 값이며, 비율은 주기마다 바뀝니다. 투자 조언이 아닙니다.",
   "Crypto · OpenWick": "암호화폐 · OpenWick",
+  "Skip stale quotes": "오래된 시세 건너뛰기",
+  "Delayed feeds and feeds without a quote time are still checked unless marked stale.": "지연된 시세나 시세 시간이 없는 데이터도 오래된 것으로 표시되지 않았다면 확인합니다.",
+  "Quote age when the alert fired: {age}": "알림이 발생했을 때 시세 경과 시간: {age}",
 };

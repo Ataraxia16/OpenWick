@@ -17,7 +17,7 @@ import {
   compute,
 } from "../lib/indicators.js";
 import { parseTf, toCsv } from "../lib/series.js";
-import { initPanels } from "./panels.js";
+import { alertMarketDataText, initPanels } from "./panels.js";
 import { History, chartSnapshot, UI_ONLY_SETTINGS } from "./history.js";
 import { UNNAMED, cleanName, layoutEntry, describeLayout } from "./layouts.js";
 import { parseIntervalInput, shortcutSections } from "./keys.js";
@@ -778,15 +778,12 @@ class App {
       this.syncToolbar();
       this.persist();
     };
-    $("#snapBtn").onclick = () =>
-      this.active
-        .screenshot()
-        .toBlob((b) =>
-          download(
-            `${ticker(this.active.cfg.symbol)}-${this.active.cfg.tf}.png`,
-            b,
-          ),
-        );
+    $("#snapBtn").onclick = () => {
+      const p = this.active;
+      if (!p?.chartDataReady) return;
+      const name = `${ticker(p.cfg.symbol)}-${p.cfg.tf}.png`;
+      p.screenshot().toBlob((b) => { if (b) download(name, b); });
+    };
     $("#csvBtn").onclick = () => this.exportCsv();
     $("#themeBtn").onclick = () => toggleTheme();
     $("#settingsBtn").onclick = () => this.openSettings();
@@ -812,8 +809,16 @@ class App {
     syncPickMenus(this);
     $("#logBtn").classList.toggle("on", !!p.cfg.log);
     $("#replayBtn").classList.toggle("on", !!p.replay);
-    this.updateTitle();
+    this.syncChartDataActions(p);
     this.updateMarketDot();
+  }
+
+  syncChartDataActions(pane) {
+    if (pane !== this.active) return;
+    const disabled = !pane.chartDataReady;
+    $("#csvBtn").disabled = disabled;
+    $("#snapBtn").disabled = disabled;
+    this.updateTitle();
   }
 
   // The browser tab shows the active chart's symbol, last price and change, like
@@ -822,8 +827,8 @@ class App {
   updateTitle() {
     const p = this.active;
     if (!p) return;
-    const name = $("#symbolLabel").textContent || ticker(p.cfg.symbol);
-    const bars = p.replay ? [] : (p.bars || []).filter((b) => Number.isFinite(b.close));
+    const name = this.panels?.labelOf?.(p.cfg.symbol) || ticker(p.cfg.symbol).replace(/\.(NS|BO)$/, "");
+    const bars = p.chartDataReady && !p.replay ? p.bars.filter((b) => Number.isFinite(b.close)) : [];
     const last = bars.at(-1);
     if (!last) {
       document.title = `${name} · OpenWick`;
@@ -1778,6 +1783,7 @@ class App {
 
   exportCsv() {
     const p = this.active;
+    if (!p?.chartDataReady) return;
     const extra = {};
     for (const ind of p.cfg.indicators) {
       const def = BY_ID[ind.id];
@@ -2050,10 +2056,11 @@ class App {
     });
     es.addEventListener("alert", (m) => {
       const e = JSON.parse(m.data);
-      this.toast(`<b>${loc("Alert")}</b><br>${esc(e.text)}`, "alert", 12000);
+      const marketData = alertMarketDataText(e.marketData);
+      this.toast(`<b>${loc("Alert")}</b><br>${esc(e.text)}${marketData ? `<br>${esc(marketData)}` : ""}`, "alert", 12000);
       this.beep();
       if ("Notification" in window && Notification.permission === "granted")
-        new Notification(loc("OpenWick alert"), { body: e.text });
+        new Notification(loc("OpenWick alert"), { body: marketData ? `${e.text}\n${marketData}` : e.text });
       this.panels?.onAlertFired?.(e);
     });
   }

@@ -1,7 +1,7 @@
 // Side panel (watchlist, alerts, calendar, news) and bottom panel (tester, paper, editor, seasonals, financials).
 // The screener and heatmap have their own pages (public/screener.html, public/heatmap.html).
 import { countryCode, PICKS, placeName } from "./country.js";
-import { loc, locx } from "./i18n.js";
+import { lang, loc, locx } from "./i18n.js";
 import { currencyOf } from "./currency.js";
 import { exchangeOf, dayShift } from "../lib/markets.js";
 import {
@@ -43,6 +43,18 @@ const css = (n) =>
 
 
 // ==========================================================================================
+// Plain, localized text for recent alerts, desktop notifications, and chart toasts.
+export function alertMarketDataText(data) {
+  if (!data) return "";
+  const labels = { live: loc("Live feed"), delayed: loc("Delayed feed"), stale: loc("Stale feed"), unknown: loc("Feed timing unknown") };
+  const time = data.quoteTime == null ? loc("No quote timestamp") : new Date(data.quoteTime * 1000).toLocaleString(lang, { timeZoneName: "short" });
+  const age = data.ageSeconds;
+  const [unit, seconds] = age >= 86400 ? ["day", 86400] : age >= 3600 ? ["hour", 3600] : age >= 60 ? ["minute", 60] : ["second", 1];
+  const elapsed = Number.isFinite(age) ? new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "short" }).format(Math.floor(age / seconds)) : "";
+  return [data.provider, labels[data.status] || labels.unknown, time,
+    elapsed && loc("Quote age when the alert fired: {age}", { age: elapsed })].filter(Boolean).join(" · ");
+}
+
 export function initPanels(app) {
   const side = $("#sideBody"),
     bottom = $("#bottomBody"),
@@ -593,7 +605,7 @@ export function initPanels(app) {
       list
         .map(
           (a) =>
-            `<div class="card" data-id="${a.id}"><div class="top"><div><b>${a.watchlist ? loc("Watchlist: {name}", { name: esc(a.watchlist) }) : esc(ticker(a.symbol))}</b> <span class="muted">${esc(a.tf)}</span><div>${esc(describeAlert(a))}</div><div class="sub">${a.active ? loc("Active") : loc("Stopped")} · ${{ once: loc("only once"), oncePerBar: loc("once per bar"), oncePerBarClose: loc("once per bar close") }[a.trigger] || a.trigger}${a.webhook ? ` · ${loc("webhook")}` : ""}${a.fired ? ` · ${loc("fired {n}x", { n: a.fired })}` : ""}</div></div><div class="row-flex" style="flex-wrap:nowrap"><button class="btn small" data-act="toggle">${a.active ? loc("Stop") : loc("Restart")}</button><button class="btn small danger" data-act="del">${loc("Delete")}</button></div></div></div>`,
+            `<div class="card" data-id="${a.id}"><div class="top"><div><b>${a.watchlist ? loc("Watchlist: {name}", { name: esc(a.watchlist) }) : esc(ticker(a.symbol))}</b> <span class="muted">${esc(a.tf)}</span><div>${esc(describeAlert(a))}</div><div class="sub">${a.active ? loc("Active") : loc("Stopped")} · ${{ once: loc("only once"), oncePerBar: loc("once per bar"), oncePerBarClose: loc("once per bar close") }[a.trigger] || a.trigger}${a.webhook ? ` · ${loc("webhook")}` : ""}${a.fired ? ` · ${loc("fired {n}x", { n: a.fired })}` : ""}</div><label class="sub"><input type="checkbox" data-skip-stale ${a.skipStale ? "checked" : ""}> ${loc("Skip stale quotes")}</label></div><div class="row-flex" style="flex-wrap:nowrap"><button class="btn small" data-act="toggle">${a.active ? loc("Stop") : loc("Restart")}</button><button class="btn small danger" data-act="del">${loc("Delete")}</button></div></div></div>`,
         )
         .join("") ||
       `<div class="pad hint-text">${loc("No alerts yet. They run inside the app, so they keep firing with this tab closed as long as the app is running.")}</div>`;
@@ -601,10 +613,27 @@ export function initPanels(app) {
       log
         .slice(0, 30)
         .map(
-          (e) =>
-            `<div class="card"><div>${esc(e.text)}</div><div class="sub">${new Date(e.at).toLocaleString()}${e.webhook ? ` · webhook ${esc(e.webhook)}` : ""}</div></div>`,
+          (e) => {
+            const data = alertMarketDataText(e.marketData);
+            return `<div class="card"><div>${esc(e.text)}</div><div class="sub">${new Date(e.at).toLocaleString()}${e.webhook ? ` · webhook ${esc(e.webhook)}` : ""}</div>${data ? `<div class="sub">${esc(data)}</div>` : ""}</div>`;
+          },
         )
         .join("") || `<div class="pad hint-text">${loc("Nothing has fired yet.")}</div>`;
+    $("#alList").onchange = async (e) => {
+      const box = e.target.closest("[data-skip-stale]");
+      if (!box) return;
+      const id = box.closest("[data-id]").dataset.id;
+      const skipStale = box.checked;
+      box.disabled = true;
+      try {
+        await api.patch(`/api/alerts/${id}`, { skipStale });
+      } catch (err) {
+        box.checked = !skipStale;
+        app.toast(esc(err.message), "err");
+      } finally {
+        box.disabled = false;
+      }
+    };
     $("#alList").onclick = async (e) => {
       const btn = e.target.closest("[data-act]");
       if (!btn) return;
@@ -681,6 +710,8 @@ export function initPanels(app) {
       <h4>${loc("Conditions")}</h4><div class="rules" id="aRule">${rules.map(ruleHtml).join("")}</div>
       <div class="row-flex"><button class="btn small" id="aAdd">${loc("+ Condition")}</button><label class="field" style="flex-direction:row;align-items:center;gap:6px">${loc("Fire when")}<select id="aMatch"><option value="all">${loc("all are true")}</option><option value="any">${loc("any is true")}</option></select></label><span class="hint-text">${loc("Up to 5.")}</span></div>
       <div class="form-grid"><label class="field">${loc("Trigger")}<select id="aTrig"><option value="once">${loc("Only once")}</option><option value="oncePerBar">${loc("Once per bar")}</option><option value="oncePerBarClose">${loc("Once per bar close")}</option></select></label><label class="field">${loc("Message (optional)")}<input id="aMsg" placeholder="${loc("BTC broke out")}"></label></div>
+      <label class="hint-text"><input type="checkbox" id="aSkipStale"> ${loc("Skip stale quotes")}</label>
+      <p class="hint-text">${loc("Delayed feeds and feeds without a quote time are still checked unless marked stale.")}</p>
       <h4>${loc("Also send to (optional)")}</h4><div class="row-flex"><input class="in" id="aHook" placeholder="${loc("Discord, Slack or Telegram webhook URL")}" style="flex:1"><button class="btn" id="aTest">${loc("Test")}</button></div>
       <p class="hint-text">Telegram: https://api.telegram.org/bot&lt;token&gt;/sendMessage?chat_id=&lt;your id&gt;. ${loc("Alerts are checked every 15 seconds while the app runs.")}</p>`,
       {
@@ -730,6 +761,7 @@ export function initPanels(app) {
           match: card.querySelector("#aMatch").value,
           indicators: c.indicators,
           trigger: card.querySelector("#aTrig").value,
+          skipStale: card.querySelector("#aSkipStale").checked,
           message: card.querySelector("#aMsg").value.trim(),
           webhook: card.querySelector("#aHook").value.trim(),
         });

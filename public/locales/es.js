@@ -1919,4 +1919,7 @@ export default {
   "{n} perpetual futures on Binance": "{n} futuros perpetuos en Binance",
   "Binance's perpetual futures for the top 500 coins. A positive rate means traders who are long pay those who are short at each funding time; a negative rate, the other way round. Yearly at this rate repeats today's rate for a year; the rate changes every period. Not investment advice.": "Futuros perpetuos de Binance para las 500 mayores monedas. Una tasa positiva significa que quienes están en largo pagan a quienes están en corto en cada financiación; una negativa, al revés. «Anual a esta tasa» repite la tasa de hoy durante un año; la tasa cambia en cada periodo. No es asesoramiento de inversión.",
   "Crypto · OpenWick": "Cripto · OpenWick",
+  "Skip stale quotes": "Omitir cotizaciones desactualizadas",
+  "Delayed feeds and feeds without a quote time are still checked unless marked stale.": "Los datos con retraso o sin hora de cotización se siguen comprobando, salvo que se marquen como desactualizados.",
+  "Quote age when the alert fired: {age}": "Antigüedad de la cotización al activarse la alerta: {age}",
 };
